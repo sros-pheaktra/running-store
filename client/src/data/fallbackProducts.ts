@@ -1,0 +1,100 @@
+import { Product } from '../types';
+
+const placeholder = (name: string, bg = '0F1115', fg = 'A3E635') =>
+  `https://placehold.co/800x800/${bg}/${fg}?text=${encodeURIComponent(name)}`;
+
+export const FALLBACK_PRODUCTS: Product[] = [
+  {
+    id: '11111111-1111-4111-8111-111111111111',
+    name: 'Mekong Aero Singlet',
+    description: 'Featherweight 95gsm micro-perforated mesh engineered to dump heat during humid morning tempo runs.',
+    description_km: 'អាវរត់ទម្ងន់ស្រាល 95gsm មានរន្ធខ្យល់តូចៗ ជួយបញ្ចេញកំដៅបានលឿនសម្រាប់ការរត់ពេលព្រឹក។',
+    department: 'APPAREL', audience: 'Unisex', category: 'Running Apparel', base_price: 34,
+    fabric_details: '95gsm micro-perforated recycled polyester mesh with flatlock seams',
+    size_guide_json: { S: { chest: '34-36 in', length: '26.5 in' }, M: { chest: '36-38 in', length: '27.5 in' }, L: { chest: '38-40 in', length: '28.5 in' }, XL: { chest: '40-43 in', length: '29.5 in' } },
+    is_active: true, created_at: '2026-12-15T00:00:00Z',
+    variants: [
+      { id: 'a0000000-0000-4000-8000-000000010001', product_id: '11111111-1111-4111-8111-111111111111', size: 'S', color: 'Volt Black', color_hex: '#0F1115', sku: 'KP-MEK-SINGT-VBK-S', stock_quantity: 16, image_url: placeholder('Mekong Aero Singlet') },
+      { id: 'a0000000-0000-4000-8000-000000010002', product_id: '11111111-1111-4111-8111-111111111111', size: 'M', color: 'Volt Black', color_hex: '#0F1115', sku: 'KP-MEK-SINGT-VBK-M', stock_quantity: 24, image_url: placeholder('Mekong Aero Singlet') },
+      { id: 'a0000000-0000-4000-8000-000000010003', product_id: '11111111-1111-4111-8111-111111111111', size: 'L', color: 'Volt Black', color_hex: '#0F1115', sku: 'KP-MEK-SINGT-VBK-L', stock_quantity: 18, image_url: placeholder('Mekong Aero Singlet') },
+      { id: 'a0000000-0000-4000-8000-000000010004', product_id: '11111111-1111-4111-8111-111111111111', size: 'XL', color: 'Volt Black', color_hex: '#0F1115', sku: 'KP-MEK-SINGT-VBK-XL', stock_quantity: 4, image_url: placeholder('Mekong Aero Singlet') },
+      { id: 'a0000000-0000-4000-8000-000000010005', product_id: '11111111-1111-4111-8111-111111111111', size: 'M', color: 'Mekong Teal', color_hex: '#115E59', sku: 'KP-MEK-SINGT-TEAL-M', stock_quantity: 14, image_url: placeholder('Mekong Aero Singlet Teal', '115E59', 'E2E8F0') },
+    ],
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222222',
+    name: 'Angkor 5" Split Shorts',
+    description: '4-way stretch outer shell with an anti-chafe brief liner and secure rear zip pocket for keys or gels.',
+    description_km: 'ខោរត់យឺត ៤ ទិស មានស្រទាប់ទ្រនាប់ការពារការកកិត និងហោប៉ៅរ៉ូតខាងក្រោយសម្រាប់ដាក់សោ ឬជែល។',
+    department: 'APPAREL', audience: 'Men', category: 'Running Shorts', base_price: 38,
+    fabric_details: '4-way stretch ripstop shell, anti-chafe brief liner, rear zip pocket',
+    size_guide_json: { S: { waist: '28-30 in', hip: '36-38 in', inseam: '5 in' }, M: { waist: '30-32 in', hip: '38-40 in', inseam: '5 in' }, L: { waist: '32-35 in', hip: '40-43 in', inseam: '5 in' }, XL: { waist: '35-38 in', hip: '43-46 in', inseam: '5 in' } },
+    is_active: true, created_at: '2026-12-14T00:00:00Z',
+    variants: [
+      { id: 'a0000000-0000-4000-8000-000000020001', product_id: '22222222-2222-4222-8222-222222222222', size: 'S', color: 'Midnight Slate', color_hex: '#1E242B', sku: 'KP-ANGKOR-SHORT-SLATE-S', stock_quantity: 12, image_url: placeholder('Angkor Split Shorts', '1E242B') },
+      { id: 'a0000000-0000-4000-8000-000000020002', product_id: '22222222-2222-4222-8222-222222222222', size: 'M', color: 'Midnight Slate', color_hex: '#1E242B', sku: 'KP-ANGKOR-SHORT-SLATE-M', stock_quantity: 20, image_url: placeholder('Angkor Split Shorts', '1E242B') },
+      { id: 'a0000000-0000-4000-8000-000000020003', product_id: '22222222-2222-4222-8222-222222222222', size: 'L', color: 'Midnight Slate', color_hex: '#1E242B', sku: 'KP-ANGKOR-SHORT-SLATE-L', stock_quantity: 15, image_url: placeholder('Angkor Split Shorts', '1E242B') },
+      { id: 'a0000000-0000-4000-8000-000000020005', product_id: '22222222-2222-4222-8222-222222222222', size: 'S', color: 'Signal Orange', color_hex: '#FF5500', sku: 'KP-ANGKOR-SHORT-ORG-S', stock_quantity: 3, image_url: placeholder('Angkor Split Shorts Orange', 'FF5500', '0F1115') },
+      { id: 'a0000000-0000-4000-8000-000000020006', product_id: '22222222-2222-4222-8222-222222222222', size: 'M', color: 'Signal Orange', color_hex: '#FF5500', sku: 'KP-ANGKOR-SHORT-ORG-M', stock_quantity: 11, image_url: placeholder('Angkor Split Shorts Orange', 'FF5500', '0F1115') },
+    ],
+  },
+  {
+    id: '33333333-3333-4333-8333-333333333333',
+    name: 'Tonle Pace 2-in-1 Shorts',
+    description: 'High-waisted breathable outer short with a supportive compression inner short and side phone pocket.',
+    description_km: 'ខោរត់ចង្កេះខ្ពស់មានខ្យល់ចេញចូលល្អ ជាមួយខោរឹបខាងក្នុង និងហោប៉ៅចំហៀងសម្រាប់ដាក់ទូរស័ព្ទ។',
+    department: 'APPAREL', audience: 'Women', category: 'Running Shorts', base_price: 42,
+    fabric_details: 'Lightweight woven outer short with supportive 4-way stretch compression liner',
+    size_guide_json: { XS: { waist: '24-26 in', hip: '34-36 in', inseam: '4 in' }, S: { waist: '26-28 in', hip: '36-38 in', inseam: '4 in' }, M: { waist: '28-30 in', hip: '38-40 in', inseam: '4 in' }, L: { waist: '30-33 in', hip: '40-43 in', inseam: '4 in' } },
+    is_active: true, created_at: '2026-12-13T00:00:00Z',
+    variants: [
+      { id: 'a0000000-0000-4000-8000-000000030001', product_id: '33333333-3333-4333-8333-333333333333', size: 'XS', color: 'Deep Teal', color_hex: '#115E59', sku: 'KP-TONLE-SHORT-TEAL-XS', stock_quantity: 8, image_url: placeholder('Tonle Pace Shorts', '115E59', 'E2E8F0') },
+      { id: 'a0000000-0000-4000-8000-000000030002', product_id: '33333333-3333-4333-8333-333333333333', size: 'S', color: 'Deep Teal', color_hex: '#115E59', sku: 'KP-TONLE-SHORT-TEAL-S', stock_quantity: 16, image_url: placeholder('Tonle Pace Shorts', '115E59', 'E2E8F0') },
+      { id: 'a0000000-0000-4000-8000-000000030003', product_id: '33333333-3333-4333-8333-333333333333', size: 'M', color: 'Deep Teal', color_hex: '#115E59', sku: 'KP-TONLE-SHORT-TEAL-M', stock_quantity: 22, image_url: placeholder('Tonle Pace Shorts', '115E59', 'E2E8F0') },
+      { id: 'a0000000-0000-4000-8000-000000030006', product_id: '33333333-3333-4333-8333-333333333333', size: 'XS', color: 'Plum', color_hex: '#7E22CE', sku: 'KP-TONLE-SHORT-PLUM-XS', stock_quantity: 5, image_url: placeholder('Tonle Pace Shorts Plum', '7E22CE', 'F5F3FF') },
+    ],
+  },
+  {
+    id: '44444444-4444-4444-8444-444444444444',
+    name: 'Zero-Bounce Running Belt',
+    description: 'Sweat-resistant tubular waist pack that holds a 6.7" phone, keys, and two energy gels with zero bounce.',
+    description_km: 'ខ្សែក្រវាត់រត់ការពារញើស មិនរលាក់ អាចដាក់ទូរស័ព្ទ 6.7 អ៊ីញ សោ និងជែលថាមពលបានពីរកញ្ចប់។',
+    department: 'ACCESSORIES', audience: 'Accessories', category: 'Accessories & Belts', base_price: 28,
+    fabric_details: 'Sweat-resistant stretch polyester with silicone grip hem and waterproof zip pocket',
+    size_guide_json: { OS: { phone_fit: 'Up to 6.7 in', capacity: 'Keys + 2 gels', fit: '26-42 in waist' } },
+    is_active: true, created_at: '2026-12-12T00:00:00Z',
+    variants: [
+      { id: 'a0000000-0000-4000-8000-000000040001', product_id: '44444444-4444-4444-8444-444444444444', size: 'OS', color: 'Volt Black', color_hex: '#0F1115', sku: 'KP-ZERO-BELT-VBK-OS', stock_quantity: 30, image_url: placeholder('Zero-Bounce Running Belt') },
+      { id: 'a0000000-0000-4000-8000-000000040002', product_id: '44444444-4444-4444-8444-444444444444', size: 'OS', color: 'Signal Orange', color_hex: '#FF5500', sku: 'KP-ZERO-BELT-ORG-OS', stock_quantity: 14, image_url: placeholder('Zero-Bounce Running Belt Orange', 'FF5500', '0F1115') },
+    ],
+  },
+  {
+    id: '55555555-5555-4555-8555-555555555555',
+    name: '500ml Soft Flask',
+    description: 'BPA-free collapsible TPU hydration flask with a high-flow bite valve that shrinks as you drink.',
+    description_km: 'ដបទឹកទន់ TPU គ្មានសារធាតុ BPA ងាយស្រួលបត់ និងមានក្បាលបឺតទឹកហូរលឿន។',
+    department: 'ACCESSORIES', audience: 'Accessories', category: 'Hydration & Packs', base_price: 19,
+    fabric_details: 'BPA-free collapsible TPU body with high-flow silicone bite valve',
+    size_guide_json: { OS: { capacity: '500 ml', weight: '42 g', valve: 'High-flow bite valve' } },
+    is_active: true, created_at: '2026-12-11T00:00:00Z',
+    variants: [
+      { id: 'a0000000-0000-4000-8000-000000050001', product_id: '55555555-5555-4555-8555-555555555555', size: 'OS', color: 'Smoke Grey', color_hex: '#6B7280', sku: 'KP-SOFTFLASK-500-GRY-OS', stock_quantity: 22, image_url: placeholder('500ml Soft Flask', '6B7280', 'FFFFFF') },
+      { id: 'a0000000-0000-4000-8000-000000050002', product_id: '55555555-5555-4555-8555-555555555555', size: 'OS', color: 'Volt', color_hex: '#A3E635', sku: 'KP-SOFTFLASK-500-VLT-OS', stock_quantity: 4, image_url: placeholder('500ml Soft Flask Volt', 'A3E635', '0F1115') },
+    ],
+  },
+  {
+    id: '66666666-6666-4666-8666-666666666666',
+    name: 'Ultra-Light Running Cap',
+    description: 'Quick-dry laser-vented 5-panel cap with a dark underbrim to cut tropical sun glare.',
+    description_km: 'មួករត់ស្ងួតរហ័ស មានរន្ធខ្យល់ឡាស៊ែរ ជួយកាត់បន្ថយពន្លឺថ្ងៃចាំងភ្នែក។',
+    department: 'ACCESSORIES', audience: 'Unisex', category: 'Accessories & Belts', base_price: 24,
+    fabric_details: 'Quick-dry recycled ripstop with laser-cut ventilation and dark anti-glare underbrim',
+    size_guide_json: { OS: { fit: 'Adjustable 54-60 cm', weight: '48 g', visor: 'Dark underbrim' } },
+    is_active: true, created_at: '2026-12-10T00:00:00Z',
+    variants: [
+      { id: 'a0000000-0000-4000-8000-000000060001', product_id: '66666666-6666-4666-8666-666666666666', size: 'OS', color: 'Stone', color_hex: '#D6D3D1', sku: 'KP-ULTRACAP-STN-OS', stock_quantity: 15, image_url: placeholder('Ultra-Light Running Cap', 'D6D3D1', '0F1115') },
+      { id: 'a0000000-0000-4000-8000-000000060002', product_id: '66666666-6666-4666-8666-666666666666', size: 'OS', color: 'Black', color_hex: '#0F1115', sku: 'KP-ULTRACAP-BLK-OS', stock_quantity: 22, image_url: placeholder('Ultra-Light Running Cap') },
+      { id: 'a0000000-0000-4000-8000-000000060003', product_id: '66666666-6666-4666-8666-666666666666', size: 'OS', color: 'Signal Orange', color_hex: '#FF5500', sku: 'KP-ULTRACAP-ORG-OS', stock_quantity: 3, image_url: placeholder('Ultra-Light Running Cap Orange', 'FF5500', '0F1115') },
+    ],
+  },
+];

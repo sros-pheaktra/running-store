@@ -1,0 +1,41 @@
+@import url('https://fonts.googleapis.com/css2?family=Bayon&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Kantumruy+Pro:ital,wght@0,100..700;1,100..700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    @apply bg-stone-50 text-brand-black antialiased selection:bg-brand-volt selection:text-brand-black;
+  }
+}
+
+/* Khmer script: Inter handles Latin numbers/words, Kantumruy Pro handles Khmer body text */
+html[lang='km'] body {
+  font-family: 'Inter', 'Kantumruy Pro', 'Khmer OS Battambang', system-ui, sans-serif;
+  line-height: 1.75;
+}
+
+/* Bayon for Khmer headings & display elements */
+html[lang='km'] h1,
+html[lang='km'] h2,
+html[lang='km'] h3,
+html[lang='km'] h4,
+html[lang='km'] .font-display {
+  font-family: 'Bayon', 'Inter', sans-serif;
+  font-weight: 400; /* Bayon only has a 400 weight; prevents faux-bold distortion */
+  line-height: 1.45;
+}
+
+html[lang='km'] .uppercase {
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+
+html[lang='km'] .tracking-tight,
+html[lang='km'] .tracking-tighter,
+html[lang='km'] .tracking-wide,
+html[lang='km'] .tracking-wider {
+  letter-spacing: 0.01em;
+}
