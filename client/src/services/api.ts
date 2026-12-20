@@ -16,7 +16,7 @@ const env = (
 const rawApiBase = (
   env.VITE_API_URL ||
   env.VITE_API_BASE_URL ||
-  'http://localhost:5000/api'
+  'http://localhost:5000'
 )
   .trim()
   .replace(/\/+$/, '');
@@ -26,9 +26,17 @@ const rawApiBase = (
 export const API_ORIGIN = rawApiBase.replace(/\/api$/i, '');
 export const API_BASE = `${API_ORIGIN}/api`;
 
-export async function getAuthHeaders(): Promise<Record<string, string>> {
+export async function getAuthHeaders(forceRefresh = false): Promise<Record<string, string>> {
   try {
-    const { data } = await supabase.auth.getSession();
+    let { data } = forceRefresh
+      ? await supabase.auth.refreshSession()
+      : await supabase.auth.getSession();
+
+    // If no usable session is cached, try refreshing once before giving up.
+    if (!data.session?.access_token && !forceRefresh) {
+      ({ data } = await supabase.auth.refreshSession());
+    }
+
     const token = data.session?.access_token;
     return token ? { Authorization: `Bearer ${token}` } : {};
   } catch {
@@ -70,11 +78,17 @@ export const api = {
   getProducts: (params?: {
     department?: string;
     category?: string;
+    categories?: string[];
+    audience?: string;
+    sort?: string;
     search?: string;
   }): Promise<Product[]> => {
     const qs = new URLSearchParams();
     if (params?.department) qs.set('department', params.department);
     if (params?.category) qs.set('category', params.category);
+    if (params?.categories?.length) qs.set('categories', params.categories.join(','));
+    if (params?.audience) qs.set('audience', params.audience);
+    if (params?.sort) qs.set('sort', params.sort);
     if (params?.search) qs.set('search', params.search);
     const queryString = qs.toString() ? `?${qs.toString()}` : '';
     return request<Product[]>(`/products${queryString}`);

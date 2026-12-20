@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="KHMER PACE">
+  <rect width="128" height="128" rx="30" fill="#0F1115"/>
+  <path d="M30 44 L58 74 L30 104" fill="none" stroke="#A3E635" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M64 44 L92 74 L64 104" fill="none" stroke="#A3E635" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="100" cy="32" r="9" fill="#FF5500"/>
+</svg>

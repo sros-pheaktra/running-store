@@ -1,12 +1,22 @@
 import { Request, Response, NextFunction } from 'express';
 import { supabaseAdmin } from '../config/supabase';
 
+export type AppRole = 'admin' | 'staff' | 'customer';
+
 export interface AuthenticatedRequest extends Request {
   user?: {
     id: string;
     email?: string;
-    role?: string;
+    role?: AppRole;
   };
+}
+
+/** Normalizes app_metadata.role case-insensitively; anything unknown is a customer. */
+export function normalizeRole(raw: unknown): AppRole {
+  const value = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (value === 'admin') return 'admin';
+  if (value === 'staff') return 'staff';
+  return 'customer';
 }
 
 async function resolveUser(req: AuthenticatedRequest) {
@@ -18,11 +28,46 @@ async function resolveUser(req: AuthenticatedRequest) {
 
   const { data, error } = await supabaseAdmin.auth.getUser(token);
   if (error || !data.user) return null;
+  if (data.user.banned_until && new Date(data.user.banned_until).getTime() > Date.now()) {
+    return null;
+  }
 
   return {
     id: data.user.id,
     email: data.user.email,
-    role: data.user.app_metadata?.role,
+    role: normalizeRole(data.user.app_metadata?.role),
+  };
+}
+
+async function authenticate(req: AuthenticatedRequest): Promise<
+  | { ok: true; user: { id: string; email?: string; role: AppRole } }
+  | { ok: false; status: 401; message: string }
+> {
+  const authHeader = req.headers.authorization;
+  if (!authHeader?.startsWith('Bearer ')) {
+    return { ok: false, status: 401, message: 'Missing authorization token' };
+  }
+
+  const token = authHeader.slice('Bearer '.length).trim();
+  if (!token) {
+    return { ok: false, status: 401, message: 'Missing authorization token' };
+  }
+
+  const { data, error } = await supabaseAdmin.auth.getUser(token);
+  if (error || !data.user) {
+    return { ok: false, status: 401, message: 'Invalid or expired token' };
+  }
+  if (data.user.banned_until && new Date(data.user.banned_until).getTime() > Date.now()) {
+    return { ok: false, status: 401, message: 'Account is deactivated' };
+  }
+
+  return {
+    ok: true,
+    user: {
+      id: data.user.id,
+      email: data.user.email,
+      role: normalizeRole(data.user.app_metadata?.role),
+    },
   };
 }
 
@@ -47,54 +92,59 @@ export async function requireAuth(
   res: Response,
   next: NextFunction
 ) {
-  const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith('Bearer ')) {
-    return res.status(401).json({ success: false, message: 'Please sign in to continue' });
+  const auth = await authenticate(req);
+  if (!auth.ok) {
+    return res.status(auth.status).json({
+      success: false,
+      message:
+        auth.message === 'Missing authorization token'
+          ? 'Please sign in to continue'
+          : 'Invalid or expired session',
+    });
   }
 
-  const token = authHeader.slice('Bearer '.length).trim();
-  const { data, error } = await supabaseAdmin.auth.getUser(token);
-
-  if (error || !data.user) {
-    return res.status(401).json({ success: false, message: 'Invalid or expired session' });
-  }
-
-  req.user = {
-    id: data.user.id,
-    email: data.user.email,
-    role: data.user.app_metadata?.role,
-  };
+  req.user = auth.user;
   next();
 }
 
 /**
- * Strict Admin Guard requiring valid JWT + app_metadata.role === 'admin'
+ * Strict Admin guard requiring valid JWT + app_metadata.role === 'admin'
  */
 export async function requireAdmin(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
 ) {
-  const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith('Bearer ')) {
-    return res.status(401).json({ success: false, message: 'Missing authorization token' });
+  const auth = await authenticate(req);
+  if (!auth.ok) {
+    return res.status(auth.status).json({ success: false, message: auth.message });
   }
 
-  const token = authHeader.slice('Bearer '.length).trim();
-  const { data, error } = await supabaseAdmin.auth.getUser(token);
-
-  if (error || !data.user) {
-    return res.status(401).json({ success: false, message: 'Invalid or expired token' });
-  }
-
-  if (data.user.app_metadata?.role !== 'admin') {
+  if (auth.user.role !== 'admin') {
     return res.status(403).json({ success: false, message: 'Admin privileges required' });
   }
 
-  req.user = {
-    id: data.user.id,
-    email: data.user.email,
-    role: 'admin',
-  };
+  req.user = auth.user;
+  next();
+}
+
+/**
+ * Staff guard allowing ADMIN or STAFF sessions (blocks CUSTOMER accounts).
+ */
+export async function requireStaff(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+) {
+  const auth = await authenticate(req);
+  if (!auth.ok) {
+    return res.status(auth.status).json({ success: false, message: auth.message });
+  }
+
+  if (auth.user.role !== 'admin' && auth.user.role !== 'staff') {
+    return res.status(403).json({ success: false, message: 'Staff privileges required' });
+  }
+
+  req.user = auth.user;
   next();
 }

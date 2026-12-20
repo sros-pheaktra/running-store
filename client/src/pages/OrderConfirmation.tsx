@@ -53,7 +53,7 @@ export const OrderConfirmation: React.FC = () => {
 
   if (error && !order) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+      <div className="w-full px-4 py-16 text-center">
         <p className="text-sm font-semibold text-red-600">{t('order.loadError')}</p>
         <p className="mt-1 text-xs text-stone-500">{error}</p>
       </div>
@@ -62,7 +62,7 @@ export const OrderConfirmation: React.FC = () => {
 
   if (!order) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-16 text-center text-sm text-stone-500">
+      <div className="w-full px-4 py-16 text-center text-sm text-stone-500">
         {t('order.checking')}
       </div>
     );
@@ -92,7 +92,7 @@ export const OrderConfirmation: React.FC = () => {
       .replace(/\s*\|\s*Color:\s*/i, ` · ${t('cart.color')}: `);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-12">
+    <div className="w-full px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
       <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
         {/* Payment confirmation header */}
         <div

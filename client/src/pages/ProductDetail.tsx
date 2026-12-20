@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Ruler, ShoppingBag, Check, ArrowLeft, Truck } from 'lucide-react';
+import { Ruler, ShoppingBag, Check, ArrowLeft, Truck, Heart } from 'lucide-react';
 import { api } from '../services/api';
 import { Product } from '../types';
 import { useCartStore } from '../store/cartStore';
+import { useFavoritesStore } from '../store/favoritesStore';
 import { SizeGuideModal } from '../components/SizeGuideModal';
 import { FALLBACK_PRODUCTS } from '../data/fallbackProducts';
 import { useLanguage } from '../context/LanguageContext';
@@ -17,6 +18,8 @@ import {
 export const ProductDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const addItem = useCartStore((s) => s.addItem);
+  const favoriteIds = useFavoritesStore((s) => s.productIds);
+  const toggleFavorite = useFavoritesStore((s) => s.toggleFavorite);
   const { language, t } = useLanguage();
 
   const [product, setProduct] = useState<Product | null>(null);
@@ -25,6 +28,25 @@ export const ProductDetail: React.FC = () => {
   const [sizeGuideOpen, setSizeGuideOpen] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [favoriteToast, setFavoriteToast] = useState<string | null>(null);
+  const favoriteToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (favoriteToastTimer.current) clearTimeout(favoriteToastTimer.current);
+    };
+  }, []);
+
+  const handleToggleFavorite = () => {
+    if (!product) return;
+    const added = toggleFavorite(product.id);
+    setFavoriteToast(added ? t('favorite.added') : t('favorite.removed'));
+    if (favoriteToastTimer.current) clearTimeout(favoriteToastTimer.current);
+    favoriteToastTimer.current = setTimeout(() => {
+      setFavoriteToast(null);
+      favoriteToastTimer.current = null;
+    }, 2600);
+  };
 
   useEffect(() => {
     if (!id) return;
@@ -115,7 +137,7 @@ export const ProductDetail: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-12 text-sm text-stone-500">
+      <div className="w-full px-4 py-12 text-sm text-stone-500 sm:px-6 lg:px-8">
         {t('product.loading')}
       </div>
     );
@@ -123,7 +145,7 @@ export const ProductDetail: React.FC = () => {
 
   if (error || !product) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-12">
+      <div className="w-full px-4 py-12 sm:px-6 lg:px-8">
         <p className="text-sm text-red-600">{error || t('product.notFound')}</p>
         <Link
           to="/catalog"
@@ -138,9 +160,10 @@ export const ProductDetail: React.FC = () => {
 
   const currentStock = activeVariant?.stock_quantity ?? 0;
   const localizedDescription = getLocalizedDescription(product, language);
+  const isFavorite = favoriteIds.includes(product.id);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="w-full px-4 py-8 sm:px-6 lg:px-8">
       <Link
         to="/catalog"
         className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-500 transition hover:text-brand-black"
@@ -270,15 +293,34 @@ export const ProductDetail: React.FC = () => {
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={currentStock <= 0 || !activeVariant}
-            onClick={handleAddToCart}
-            className="mt-8 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-black py-3.5 text-sm font-extrabold text-white transition hover:bg-brand-slate disabled:cursor-not-allowed disabled:bg-stone-300"
-          >
-            <ShoppingBag className="h-4 w-4 text-brand-volt" />
-            {currentStock > 0 ? t('product.addToCart') : t('stock.out')}
-          </button>
+          <div className="mt-8 flex items-stretch gap-2">
+            <button
+              type="button"
+              disabled={currentStock <= 0 || !activeVariant}
+              onClick={handleAddToCart}
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-black py-3.5 text-sm font-extrabold text-white transition hover:bg-brand-slate disabled:cursor-not-allowed disabled:bg-stone-300"
+            >
+              <ShoppingBag className="h-4 w-4 text-brand-volt" />
+              {currentStock > 0 ? t('product.addToCart') : t('stock.out')}
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleFavorite}
+              title={isFavorite ? t('favorite.remove') : t('favorite.add')}
+              aria-label={`${isFavorite ? t('favorite.remove') : t('favorite.add')}: ${product.name}`}
+              aria-pressed={isFavorite}
+              className={`inline-flex w-12 shrink-0 items-center justify-center rounded-xl border transition ${
+                isFavorite
+                  ? 'border-red-200 bg-red-50 text-red-600 hover:border-red-300 hover:bg-red-100'
+                  : 'border-stone-300 bg-white text-brand-black hover:border-brand-black hover:bg-stone-50'
+              }`}
+            >
+              <Heart
+                className={`h-5 w-5 ${isFavorite ? 'fill-current' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
 
           <div className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-stone-500">
             <Truck className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange" />
@@ -294,6 +336,17 @@ export const ProductDetail: React.FC = () => {
         productName={product.name}
         sizeGuideJson={product.size_guide_json || {}}
       />
+
+      {favoriteToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 left-1/2 z-[80] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full bg-brand-black px-4 py-2.5 text-xs font-extrabold text-white shadow-2xl ring-1 ring-white/10"
+        >
+          <Heart className="h-3.5 w-3.5 shrink-0 fill-current text-red-400" aria-hidden="true" />
+          <span>{favoriteToast}</span>
+        </div>
+      )}
     </div>
   );
 };

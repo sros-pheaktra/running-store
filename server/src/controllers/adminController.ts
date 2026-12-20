@@ -2,10 +2,101 @@ import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
 import { paywayConfig } from '../config/payway';
 import { PaymentSyncError, syncPayWayPayment } from '../services/paymentSync';
+import { AuthenticatedRequest, normalizeRole } from '../middleware/authMiddleware';
 
-const ALLOWED_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'S/M', 'L/XL', 'OS'];
-const ACCESSORY_CATEGORIES = ['Accessories & Belts', 'Hydration & Packs'];
+const ALLOWED_SIZES = [
+  'XS',
+  'S',
+  'M',
+  'L',
+  'XL',
+  'S/M',
+  'L/XL',
+  'OS',
+  'EU 38',
+  'EU 39',
+  'EU 40',
+  'EU 41',
+  'EU 42',
+  'EU 43',
+  'EU 44',
+  'EU 45',
+  'EU 46',
+];
+const APPAREL_CATEGORIES = [
+  'Short Sleeves T-Shirt',
+  'Shorts',
+  'Sports Bra',
+  'Tank Top',
+  'Boxer Shorts',
+  'Long-Sleeved T-Shirt',
+  'Trousers',
+  'Windbreaker',
+  'Running Tights',
+  'Full Briefs',
+  'running mid tight',
+  'Running Apparel',
+  'Running Shorts',
+  'Tops',
+  'T-Shirts',
+  'Tights',
+];
+const FOOTWEAR_CATEGORIES = [
+  'Trainers',
+  'Socks',
+  'Compression Socks',
+  'Daily trainers',
+  'Tempo / speed shoes',
+  'Race-day carbon-plated shoes',
+  'Trail runners',
+  'Recovery slides',
+];
+const ACCESSORY_CATEGORIES = [
+  'Smartphone Armband',
+  'Smartphone Belt',
+  'Hydration Vest',
+  'Watch',
+  'Backpack',
+  'Cap',
+  'Headband',
+  'Massage Roller',
+  'Hand Massager',
+  'Sunglasses',
+  'Massage Ball',
+  'Visor',
+  'Flask',
+  'Accessories & Belts',
+  'Hydration & Packs',
+  'Hats',
+  'Bags',
+  'Running Belts',
+  'Armbands',
+  'Running Packs',
+];
+const SUPPORT_CATEGORIES = [
+  'Knee Support',
+  'Ankle Brace Support',
+  'Kinesiology Tape',
+  'Support Strip',
+  'Thigh Brace Support',
+  'Calf Support',
+];
 const ALLOWED_AUDIENCES = ['Unisex', 'Men', 'Women', 'Accessories'];
+const ALLOWED_DEPARTMENTS = ['APPAREL', 'FOOTWEAR', 'ACCESSORIES', 'SUPPORT'];
+
+function inferDepartmentFromCategory(category: string): string | null {
+  const key = category.trim().toLowerCase();
+  const groups: Array<{ department: string; categories: string[] }> = [
+    { department: 'APPAREL', categories: APPAREL_CATEGORIES },
+    { department: 'FOOTWEAR', categories: FOOTWEAR_CATEGORIES },
+    { department: 'ACCESSORIES', categories: ACCESSORY_CATEGORIES },
+    { department: 'SUPPORT', categories: SUPPORT_CATEGORIES },
+  ];
+  const match = groups.find((group) =>
+    group.categories.some((value) => value.toLowerCase() === key)
+  );
+  return match ? match.department : null;
+}
 
 const COLOR_HEX_MAP: Record<string, string> = {
   black: '#0F1115',
@@ -27,12 +118,76 @@ const COLOR_HEX_MAP: Record<string, string> = {
 };
 
 function normalizeSize(raw: unknown): string {
-  const value = String(raw ?? 'M').trim().toUpperCase();
+  const value = String(raw ?? 'M')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toUpperCase();
   if (/^(OS|ONE SIZE|ONE-SIZE)$/.test(value)) return 'OS';
   if (!ALLOWED_SIZES.includes(value)) {
     throw new Error(`Invalid size "${raw}". Allowed sizes: ${ALLOWED_SIZES.join(', ')}`);
   }
   return value;
+}
+
+function trimOrNull(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  const text = String(value).trim();
+  return text || null;
+}
+
+function parseOptionalNonNegative(value: unknown, label: string): number | null {
+  if (value === undefined || value === null || String(value).trim() === '') return null;
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new Error(`${label} must be a valid non-negative number`);
+  }
+  return Number(amount.toFixed(2));
+}
+
+function slugifyValue(value: unknown): string {
+  return String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 255);
+}
+
+interface NormalizedColorImage {
+  color: string;
+  hex: string;
+  image_url: string;
+}
+
+function sanitizeColorImages(raw: unknown): NormalizedColorImage[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: NormalizedColorImage[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const item = entry as Record<string, unknown>;
+    const color = String(item.color ?? '').trim();
+    const imageUrl = String(item.image_url ?? '').trim();
+    if (!color || !imageUrl) continue;
+    const key = color.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({
+      color,
+      hex: resolveColorHex(color, item.hex),
+      image_url: imageUrl,
+    });
+  }
+  return result;
+}
+
+function findColorImage(
+  colorImages: NormalizedColorImage[],
+  color: string
+): string | null {
+  const key = color.trim().toLowerCase();
+  if (!key) return null;
+  return colorImages.find((item) => item.color.toLowerCase() === key)?.image_url || null;
 }
 
 function resolveColorHex(color: string, explicitHex?: unknown): string {
@@ -112,16 +267,25 @@ export async function createProductWithVariants(req: Request, res: Response) {
   try {
     const {
       name,
+      name_km,
+      slug,
       category,
       department,
       audience,
       description,
       description_km,
       base_price,
+      compare_at_price,
       image_url,
+      color_images,
+      material_tech,
+      fit_note,
+      capacity_weight,
       fabric_details,
       size_guide_json,
       is_active = true,
+      is_featured = false,
+      is_best_seller = false,
       variants = [],
     } = req.body;
 
@@ -140,14 +304,18 @@ export async function createProductWithVariants(req: Request, res: Response) {
       });
     }
 
+    let compareAtPrice: number | null;
+    try {
+      compareAtPrice = parseOptionalNonNegative(compare_at_price, 'compare_at_price');
+    } catch (validationError: any) {
+      return res.status(400).json({ success: false, message: validationError.message });
+    }
+
     const normalizedCategory = String(category).trim();
     const rawDepartment = String(department || '').trim().toUpperCase();
-    const resolvedDepartment =
-      rawDepartment === 'APPAREL' || rawDepartment === 'ACCESSORIES'
-        ? rawDepartment
-        : ACCESSORY_CATEGORIES.includes(normalizedCategory)
-          ? 'ACCESSORIES'
-          : 'APPAREL';
+    const resolvedDepartment = ALLOWED_DEPARTMENTS.includes(rawDepartment)
+      ? rawDepartment
+      : inferDepartmentFromCategory(normalizedCategory) || 'APPAREL';
 
     const resolvedAudience = ALLOWED_AUDIENCES.includes(String(audience))
       ? String(audience)
@@ -156,27 +324,43 @@ export async function createProductWithVariants(req: Request, res: Response) {
         : 'Unisex';
 
     const productName = String(name).trim();
-    const fallbackImage = image_url || placeholderImageUrl(productName);
-    const skuPrefix = productName
-      .toUpperCase()
-      .replace(/[^A-Z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '')
-      .slice(0, 14);
+    const normalizedColorImages = sanitizeColorImages(color_images);
+    const productSlug = slugifyValue(slug) || slugifyValue(productName) || null;
+    const fallbackImage =
+      trimOrNull(image_url) ||
+      normalizedColorImages[0]?.image_url ||
+      placeholderImageUrl(productName);
+    const skuPrefix =
+      slugifyValue(productName)
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '')
+        .slice(0, 14) || 'KP';
 
     const { data: product, error: productError } = await supabaseAdmin
       .from('products')
       .insert({
         name: productName,
+        name_km: trimOrNull(name_km),
+        slug: productSlug,
         description: description?.trim() || '',
-        description_km: description_km?.trim() || null,
+        description_km: trimOrNull(description_km),
         category: normalizedCategory,
         department: resolvedDepartment,
         audience: resolvedAudience,
         base_price: price,
-        fabric_details: fabric_details?.trim() || null,
+        compare_at_price: compareAtPrice,
+        image_url: fallbackImage,
+        color_images: normalizedColorImages,
+        material_tech: trimOrNull(material_tech),
+        fit_note: trimOrNull(fit_note),
+        capacity_weight: trimOrNull(capacity_weight),
+        fabric_details: trimOrNull(fabric_details),
         size_guide_json:
           size_guide_json && typeof size_guide_json === 'object' ? size_guide_json : {},
         is_active: Boolean(is_active),
+        is_featured: Boolean(is_featured),
+        is_best_seller: Boolean(is_best_seller),
       })
       .select('*')
       .single();
@@ -185,12 +369,21 @@ export async function createProductWithVariants(req: Request, res: Response) {
       throw new Error(productError?.message || 'Failed to create product');
     }
 
-    const rawVariants: any[] =
-      Array.isArray(variants) && variants.length > 0
-        ? variants
-        : [{ size: 'M', color: 'Black', stock_quantity: 10 }];
+    // Variants are added through POST /admin/products/:productId/variants by
+    // the create form. When variants are supplied inline, keep supporting them.
+    const rawVariants: any[] = Array.isArray(variants) ? variants : [];
+    if (rawVariants.length === 0) {
+      return res.status(201).json({
+        success: true,
+        data: {
+          ...product,
+          variants: [],
+        },
+      });
+    }
 
     const seen = new Set<string>();
+    const seenSkus = new Set<string>();
     let variantRows: Array<Record<string, unknown>>;
     try {
       variantRows = rawVariants.map((v: any, idx: number) => {
@@ -202,19 +395,27 @@ export async function createProductWithVariants(req: Request, res: Response) {
         }
         seen.add(key);
 
+        const generatedSku =
+          String(v.sku || '').trim() ||
+          `${skuPrefix}-${idx + 1}-${size.replace(/[^A-Z0-9]/gi, '')}-${Math.floor(
+            1000 + Math.random() * 9000
+          )}`.slice(0, 100);
+        if (seenSkus.has(generatedSku.toLowerCase())) {
+          throw new Error(`Duplicate SKU "${generatedSku}"`);
+        }
+        seenSkus.add(generatedSku.toLowerCase());
+
         const stock = Number(v.stock_quantity ?? 0);
         return {
           product_id: product.id,
           size,
           color,
           color_hex: resolveColorHex(color, v.color_hex),
-          sku:
-            String(v.sku || '').trim() ||
-            `${skuPrefix || 'KP'}-${idx + 1}-${size.replace('/', '')}-${Math.floor(
-              1000 + Math.random() * 9000
-            )}`.slice(0, 100),
+          sku: generatedSku,
           stock_quantity: Number.isFinite(stock) ? Math.max(0, Math.floor(stock)) : 0,
-          image_url: String(v.image_url || '').trim() || fallbackImage,
+          price_override: parseOptionalNonNegative(v.price_override, 'price_override'),
+          image_url:
+            trimOrNull(v.image_url) || findColorImage(normalizedColorImages, color) || fallbackImage,
         };
       });
     } catch (validationError: any) {
@@ -242,6 +443,265 @@ export async function createProductWithVariants(req: Request, res: Response) {
     });
   } catch (err: any) {
     console.error('Create product error:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+export async function updateAdminProduct(req: Request, res: Response) {
+  try {
+    const { productId } = req.params;
+    if (!productId) {
+      return res.status(400).json({ success: false, message: 'productId is required' });
+    }
+
+    const { data: existing, error: existingError } = await supabaseAdmin
+      .from('products')
+      .select('*')
+      .eq('id', productId)
+      .maybeSingle();
+
+    if (existingError) throw new Error(existingError.message);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
+    }
+
+    const body = req.body || {};
+    const updates: Record<string, unknown> = {};
+
+    if (body.name !== undefined) {
+      const productName = String(body.name).trim();
+      if (!productName) {
+        return res.status(400).json({ success: false, message: 'Product name is required' });
+      }
+      updates.name = productName;
+    }
+
+    if (body.name_km !== undefined) {
+      updates.name_km = trimOrNull(body.name_km);
+    }
+
+    if (body.slug !== undefined) {
+      updates.slug = slugifyValue(body.slug) || null;
+    }
+
+    if (body.compare_at_price !== undefined) {
+      try {
+        updates.compare_at_price = parseOptionalNonNegative(
+          body.compare_at_price,
+          'compare_at_price'
+        );
+      } catch (validationError: any) {
+        return res.status(400).json({ success: false, message: validationError.message });
+      }
+    }
+
+    if (body.color_images !== undefined) {
+      updates.color_images = sanitizeColorImages(body.color_images);
+    }
+
+    if (body.material_tech !== undefined) {
+      updates.material_tech = trimOrNull(body.material_tech);
+    }
+    if (body.fit_note !== undefined) {
+      updates.fit_note = trimOrNull(body.fit_note);
+    }
+    if (body.capacity_weight !== undefined) {
+      updates.capacity_weight = trimOrNull(body.capacity_weight);
+    }
+    if (body.is_featured !== undefined) {
+      updates.is_featured = Boolean(body.is_featured);
+    }
+    if (body.is_best_seller !== undefined) {
+      updates.is_best_seller = Boolean(body.is_best_seller);
+    }
+
+    if (body.category !== undefined) {
+      const category = String(body.category).trim();
+      if (!category) {
+        return res.status(400).json({ success: false, message: 'Category is required' });
+      }
+      updates.category = category;
+    }
+
+    if (body.department !== undefined) {
+      const department = String(body.department).trim().toUpperCase();
+      if (!ALLOWED_DEPARTMENTS.includes(department)) {
+        return res.status(400).json({
+          success: false,
+          message: `department must be one of: ${ALLOWED_DEPARTMENTS.join(', ')}`,
+        });
+      }
+      updates.department = department;
+    } else if (body.category !== undefined) {
+      const inferred = inferDepartmentFromCategory(String(body.category).trim());
+      if (inferred) {
+        updates.department = inferred;
+      } else {
+        const existingDepartment = String(existing.department || '').trim().toUpperCase();
+        if (existingDepartment !== 'FOOTWEAR' && existingDepartment !== 'SUPPORT') {
+          updates.department = 'APPAREL';
+        }
+      }
+    }
+
+    if (body.audience !== undefined) {
+      const audience = String(body.audience).trim();
+      if (!ALLOWED_AUDIENCES.includes(audience)) {
+        return res.status(400).json({
+          success: false,
+          message: `audience must be one of: ${ALLOWED_AUDIENCES.join(', ')}`,
+        });
+      }
+      updates.audience = audience;
+    }
+
+    if (body.base_price !== undefined) {
+      const price = Number(body.base_price);
+      if (!Number.isFinite(price) || price < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'base_price must be a valid non-negative number',
+        });
+      }
+      updates.base_price = price;
+    }
+
+    if (body.description !== undefined) {
+      updates.description = body.description === null ? '' : String(body.description).trim();
+    }
+    if (body.description_km !== undefined) {
+      const descriptionKm =
+        body.description_km === null ? '' : String(body.description_km).trim();
+      updates.description_km = descriptionKm || null;
+    }
+    if (body.fabric_details !== undefined) {
+      const fabricDetails =
+        body.fabric_details === null ? '' : String(body.fabric_details).trim();
+      updates.fabric_details = fabricDetails || null;
+    }
+    if (body.is_active !== undefined) {
+      updates.is_active = Boolean(body.is_active);
+    }
+    if (Object.prototype.hasOwnProperty.call(body, 'image_url')) {
+      const rawImage = typeof body.image_url === 'string' ? body.image_url.trim() : '';
+      updates.image_url = rawImage || placeholderImageUrl(String(updates.name ?? existing.name));
+    }
+
+    let product = existing;
+    if (Object.keys(updates).length > 0) {
+      const { data, error } = await supabaseAdmin
+        .from('products')
+        .update(updates)
+        .eq('id', productId)
+        .select('*')
+        .single();
+
+      if (error || !data) {
+        if (error?.code === 'PGRST116') {
+          return res.status(404).json({ success: false, message: 'Product not found' });
+        }
+        throw new Error(error?.message || 'Failed to update product');
+      }
+      product = data;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body, 'image_url')) {
+      const imageUrl = String(updates.image_url);
+      const { error: variantImageError } = await supabaseAdmin
+        .from('product_variants')
+        .update({ image_url: imageUrl })
+        .eq('product_id', productId);
+      if (variantImageError) throw new Error(variantImageError.message);
+    }
+
+    const { data: variants, error: variantsError } = await supabaseAdmin
+      .from('product_variants')
+      .select('*')
+      .eq('product_id', productId);
+
+    if (variantsError) throw new Error(variantsError.message);
+
+    return res.json({
+      success: true,
+      data: {
+        ...product,
+        variants: variants || [],
+      },
+    });
+  } catch (err: any) {
+    console.error('Update product error:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+export async function deleteAdminProduct(req: Request, res: Response) {
+  try {
+    const { productId } = req.params;
+    if (!productId) {
+      return res.status(400).json({ success: false, message: 'productId is required' });
+    }
+
+    const { data: existing, error: existingError } = await supabaseAdmin
+      .from('products')
+      .select('id, name')
+      .eq('id', productId)
+      .maybeSingle();
+
+    if (existingError) throw new Error(existingError.message);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
+    }
+
+    // Order history references variants with ON DELETE RESTRICT, so block deletion
+    // when any of this product's variants appear in existing orders.
+    const { data: variants, error: variantsError } = await supabaseAdmin
+      .from('product_variants')
+      .select('id')
+      .eq('product_id', productId);
+
+    if (variantsError) throw new Error(variantsError.message);
+
+    const variantIds = (variants || []).map((v: any) => v.id).filter(Boolean);
+    if (variantIds.length > 0) {
+      const { count, error: refError } = await supabaseAdmin
+        .from('order_items')
+        .select('id', { count: 'exact', head: true })
+        .in('variant_id', variantIds);
+
+      if (refError) throw new Error(refError.message);
+      if ((count ?? 0) > 0) {
+        return res.status(409).json({
+          success: false,
+          message:
+            'Cannot delete this product because it appears in existing orders. Mark it inactive instead.',
+        });
+      }
+    }
+
+    const { data: deleted, error: deleteError } = await supabaseAdmin
+      .from('products')
+      .delete()
+      .eq('id', productId)
+      .select('id')
+      .maybeSingle();
+
+    if (deleteError) {
+      if (deleteError.code === '23503') {
+        return res.status(409).json({
+          success: false,
+          message:
+            'Cannot delete this product because it is referenced by existing records. Mark it inactive instead.',
+        });
+      }
+      throw new Error(deleteError.message);
+    }
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
+    }
+
+    return res.json({ success: true, data: { id: deleted.id } });
+  } catch (err: any) {
+    console.error('Delete product error:', err);
     return res.status(500).json({ success: false, message: err.message });
   }
 }
@@ -340,6 +800,46 @@ export async function getAdminOverview(_req: Request, res: Response) {
       (sum: number, order: any) => sum + Number(order.total_amount || 0),
       0
     );
+
+    const cambodiaDateKey = (value: string | Date) => {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return '';
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Phnom_Penh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(date);
+      const get = (type: string) => parts.find((p) => p.type === type)?.value || '';
+      return `${get('year')}-${get('month')}-${get('day')}`;
+    };
+    const todayKey = cambodiaDateKey(new Date());
+    const ordersToday = allOrders.filter(
+      (o: any) => cambodiaDateKey(o.created_at) === todayKey
+    ).length;
+
+    let activeUsers = 0;
+    try {
+      const perPage = 1000;
+      let page = 1;
+      let hasMore = true;
+      while (hasMore) {
+        const { data: usersPage, error: usersError } =
+          await supabaseAdmin.auth.admin.listUsers({ page, perPage });
+        if (usersError) throw new Error(usersError.message);
+        const users = usersPage?.users || [];
+        activeUsers += users.filter((u: any) => {
+          if (normalizeRole(u.app_metadata?.role) !== 'customer') return false;
+          if (!u.banned_until) return true;
+          return new Date(u.banned_until).getTime() <= Date.now();
+        }).length;
+        hasMore = users.length === perPage;
+        page += 1;
+      }
+    } catch (usersErr) {
+      console.error('Admin overview active users error:', usersErr);
+    }
+
     const phnomPenhOrders = allOrders.filter(
       (o: any) => o.delivery_zone === 'PHNOM_PENH'
     ).length;
@@ -367,6 +867,8 @@ export async function getAdminOverview(_req: Request, res: Response) {
         phnom_penh_orders: phnomPenhOrders,
         province_orders: provinceOrders,
         total_orders: allOrders.length,
+        orders_today: ordersToday,
+        active_users: activeUsers,
         low_stock_variants: lowStockVariants,
         recent_orders: allOrders.slice(0, 8),
       },
@@ -429,7 +931,8 @@ export async function recheckAdminPayment(req: Request, res: Response) {
 export async function addProductVariant(req: Request, res: Response) {
   try {
     const { productId } = req.params;
-    const { size, color, sku, stock_quantity = 0, color_hex, image_url } = req.body;
+    const { size, color, sku, stock_quantity = 0, color_hex, image_url, price_override } =
+      req.body;
 
     if (!productId || !size || !color) {
       return res.status(400).json({
@@ -440,7 +943,7 @@ export async function addProductVariant(req: Request, res: Response) {
 
     const { data: product, error: productError } = await supabaseAdmin
       .from('products')
-      .select('id, name, variants:product_variants(image_url)')
+      .select('id, name, image_url, color_images, variants:product_variants(image_url)')
       .eq('id', productId)
       .single();
 
@@ -455,12 +958,22 @@ export async function addProductVariant(req: Request, res: Response) {
       return res.status(400).json({ success: false, message: validationError.message });
     }
 
+    let normalizedPriceOverride: number | null;
+    try {
+      normalizedPriceOverride = parseOptionalNonNegative(price_override, 'price_override');
+    } catch (validationError: any) {
+      return res.status(400).json({ success: false, message: validationError.message });
+    }
+
     const normalizedColor = String(color).trim();
     const productName = String(product.name || 'KHMER PACE');
+    const colorImages = sanitizeColorImages(product.color_images);
     const existingVariant: any = Array.isArray(product.variants) ? product.variants[0] : null;
     const resolvedImage =
-      String(image_url || '').trim() ||
+      trimOrNull(image_url) ||
+      findColorImage(colorImages, normalizedColor) ||
       existingVariant?.image_url ||
+      trimOrNull(product.image_url) ||
       placeholderImageUrl(productName);
     const resolvedSku =
       String(sku || '').trim() ||
@@ -477,12 +990,21 @@ export async function addProductVariant(req: Request, res: Response) {
         color_hex: resolveColorHex(normalizedColor, color_hex),
         sku: resolvedSku,
         stock_quantity: Math.max(0, Math.floor(Number(stock_quantity) || 0)),
+        price_override: normalizedPriceOverride,
         image_url: resolvedImage,
       })
       .select('*')
       .single();
 
     if (error || !variant) {
+      if (error?.code === '23505') {
+        return res.status(409).json({
+          success: false,
+          message: /sku/i.test(error.message || '')
+            ? `A variant with SKU "${resolvedSku}" already exists.`
+            : `A ${normalizedSize} / ${normalizedColor} variant already exists for this product.`,
+        });
+      }
       throw new Error(error?.message || 'Failed to add product variant');
     }
 
@@ -538,7 +1060,7 @@ export async function listAdminOrders(req: Request, res: Response) {
   }
 }
 
-export async function updateOrderFulfillmentStatus(req: Request, res: Response) {
+export async function updateOrderFulfillmentStatus(req: AuthenticatedRequest, res: Response) {
   try {
     const { id } = req.params;
     const { order_status } = req.body;
@@ -549,6 +1071,13 @@ export async function updateOrderFulfillmentStatus(req: Request, res: Response) 
       return res.status(400).json({
         success: false,
         message: `Invalid order_status. Allowed: ${allowedStatuses.join(', ')}`,
+      });
+    }
+
+    if (order_status === 'CANCELLED' && req.user?.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Only administrators can cancel orders.',
       });
     }
 
@@ -566,6 +1095,227 @@ export async function updateOrderFulfillmentStatus(req: Request, res: Response) 
     return res.json({ success: true, data });
   } catch (err: any) {
     console.error('Update order status error:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+function mapAdminUser(user: any) {
+  const metadata = user?.user_metadata || {};
+  const bannedUntil =
+    user?.banned_until && new Date(user.banned_until).getTime() > Date.now()
+      ? user.banned_until
+      : null;
+  return {
+    id: user.id,
+    email: user.email || '',
+    full_name: String(metadata.full_name || metadata.name || '').trim(),
+    phone: String(metadata.phone || '').trim(),
+    role: normalizeRole(user.app_metadata?.role),
+    created_at: user.created_at || null,
+    last_sign_in_at: user.last_sign_in_at || null,
+    banned_until: bannedUntil,
+    is_active: !bannedUntil,
+  };
+}
+
+export async function listAdminUsers(_req: Request, res: Response) {
+  try {
+    const perPage = 1000;
+    let page = 1;
+    let hasMore = true;
+    const users: any[] = [];
+
+    while (hasMore) {
+      const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage });
+      if (error) throw new Error(error.message);
+      const pageUsers = data?.users || [];
+      users.push(...pageUsers);
+      hasMore = pageUsers.length === perPage;
+      page += 1;
+    }
+
+    const mapped = users
+      .map(mapAdminUser)
+      .sort((a, b) => {
+        const rank: Record<string, number> = { admin: 0, staff: 1, customer: 2 };
+        const diff = (rank[a.role] ?? 3) - (rank[b.role] ?? 3);
+        if (diff !== 0) return diff;
+        return String(a.email).localeCompare(String(b.email));
+      });
+
+    return res.json({ success: true, data: mapped });
+  } catch (err: any) {
+    console.error('List admin users error:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+export async function createAdminUser(req: Request, res: Response) {
+  try {
+    const email = String(req.body?.email ?? '')
+      .trim()
+      .toLowerCase();
+    const password = String(req.body?.password ?? '');
+    const fullName = String(req.body?.full_name ?? '').trim();
+    const phone = String(req.body?.phone ?? '').trim();
+    const role = String(req.body?.role ?? 'staff')
+      .trim()
+      .toLowerCase();
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ success: false, message: 'A valid email is required.' });
+    }
+    if (password.length < 8) {
+      return res
+        .status(400)
+        .json({ success: false, message: 'Password must be at least 8 characters.' });
+    }
+    if (!['admin', 'staff', 'customer'].includes(role)) {
+      return res
+        .status(400)
+        .json({ success: false, message: 'role must be one of: admin, staff, customer' });
+    }
+
+    const { data, error } = await supabaseAdmin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: {
+        ...(fullName ? { full_name: fullName } : {}),
+        ...(phone ? { phone } : {}),
+      },
+      app_metadata: { role },
+    });
+
+    if (error || !data?.user) {
+      const message = error?.message || 'Failed to create user';
+      const status = /already|registered|exists/i.test(message) ? 409 : 400;
+      return res.status(status).json({
+        success: false,
+        message: status === 409 ? 'An account with this email already exists.' : message,
+      });
+    }
+
+    return res.status(201).json({ success: true, data: mapAdminUser(data.user) });
+  } catch (err: any) {
+    console.error('Create admin user error:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+export async function updateAdminUserStatus(req: AuthenticatedRequest, res: Response) {
+  try {
+    const userId = String(req.params.userId || '');
+    const active = req.body?.active;
+
+    if (!userId) {
+      return res.status(400).json({ success: false, message: 'userId is required' });
+    }
+    if (typeof active !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'active must be a boolean' });
+    }
+    if (req.user?.id === userId && !active) {
+      return res.status(400).json({
+        success: false,
+        message: 'You cannot deactivate your own account.',
+      });
+    }
+
+    const { data: existing, error: existingError } =
+      await supabaseAdmin.auth.admin.getUserById(userId);
+    if (existingError || !existing?.user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const { data: updated, error: updateError } =
+      await supabaseAdmin.auth.admin.updateUserById(userId, {
+        ban_duration: active ? 'none' : '876000h',
+      });
+
+    if (updateError || !updated?.user) {
+      throw new Error(updateError?.message || 'Failed to update user status');
+    }
+
+    return res.json({ success: true, data: mapAdminUser(updated.user) });
+  } catch (err: any) {
+    console.error('Update admin user status error:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+export async function deleteAdminUser(req: AuthenticatedRequest, res: Response) {
+  try {
+    const userId = String(req.params.userId || '');
+    if (!userId) {
+      return res.status(400).json({ success: false, message: 'userId is required' });
+    }
+    if (req.user?.id === userId) {
+      return res.status(400).json({
+        success: false,
+        message: 'You cannot delete your own account.',
+      });
+    }
+
+    const { data: existing, error: existingError } =
+      await supabaseAdmin.auth.admin.getUserById(userId);
+    if (existingError || !existing?.user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(userId);
+    if (deleteError) throw new Error(deleteError.message);
+
+    return res.json({ success: true, data: { id: userId } });
+  } catch (err: any) {
+    console.error('Delete admin user error:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+export async function updateAdminUserRole(req: AuthenticatedRequest, res: Response) {
+  try {
+    const userId = String(req.params.userId || '');
+    const requested = String(req.body?.role ?? '')
+      .trim()
+      .toLowerCase();
+
+    if (!userId) {
+      return res.status(400).json({ success: false, message: 'userId is required' });
+    }
+    if (!['admin', 'staff', 'customer'].includes(requested)) {
+      return res.status(400).json({
+        success: false,
+        message: 'role must be one of: admin, staff, customer',
+      });
+    }
+    if (req.user?.id === userId && requested !== 'admin') {
+      return res.status(400).json({
+        success: false,
+        message: 'You cannot demote your own admin account.',
+      });
+    }
+
+    const { data: existing, error: existingError } =
+      await supabaseAdmin.auth.admin.getUserById(userId);
+    if (existingError || !existing?.user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const { data: updated, error: updateError } =
+      await supabaseAdmin.auth.admin.updateUserById(userId, {
+        app_metadata: {
+          ...(existing.user.app_metadata || {}),
+          role: requested,
+        },
+      });
+
+    if (updateError || !updated?.user) {
+      throw new Error(updateError?.message || 'Failed to update user role');
+    }
+
+    return res.json({ success: true, data: mapAdminUser(updated.user) });
+  } catch (err: any) {
+    console.error('Update admin user role error:', err);
     return res.status(500).json({ success: false, message: err.message });
   }
 }

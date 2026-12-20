@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  CreditCard,
+  Boxes,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -9,52 +9,37 @@ import {
   Package,
   ShieldCheck,
   ShoppingCart,
+  UserRound,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { normalizeRole, type AppRole } from '../lib/roles';
 import { AdminSection } from './admin/types';
 import { OverviewSection } from './admin/OverviewSection';
+import { StockSection } from './admin/StockSection';
 import { CatalogSection } from './admin/CatalogSection';
 import { OrdersSection } from './admin/OrdersSection';
-import { PaymentsSection } from './admin/PaymentsSection';
+import { StaffSection } from './admin/StaffSection';
+import { ToastProvider } from './admin/Toast';
 
 const NAV_ITEMS: Array<{
   id: AdminSection;
   label: string;
-  hint: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  {
-    id: 'overview',
-    label: 'Overview',
-    hint: 'Revenue, orders & alerts',
-    icon: LayoutDashboard,
-  },
-  {
-    id: 'catalog',
-    label: 'Catalog & Stock',
-    hint: 'Products, uploads & variants',
-    icon: Package,
-  },
-  {
-    id: 'orders',
-    label: 'Orders',
-    hint: 'Filters, snapshots & status',
-    icon: ShoppingCart,
-  },
-  {
-    id: 'payments',
-    label: 'Payments & Zones',
-    hint: 'KHQR re-check & rates',
-    icon: CreditCard,
-  },
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'stock', label: 'Stock', icon: Boxes },
+  { id: 'catalog', label: 'Product', icon: Package },
+  { id: 'orders', label: 'Order', icon: ShoppingCart },
+  { id: 'staff', label: 'Staff Control', icon: Users },
 ];
 
 export const Admin: React.FC = () => {
-  const { user, loading, isAdmin, signIn, signOut } = useAuth();
+  const { user, loading, isAdmin, canAccessAdmin, signIn, signOut } = useAuth();
   const { t } = useLanguage();
 
-  const [section, setSection] = useState<AdminSection>('overview');
+  const [section, setSection] = useState<AdminSection | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -74,7 +59,8 @@ export const Admin: React.FC = () => {
         );
         return;
       }
-      if (result.user?.app_metadata?.role !== 'admin') {
+      const role: AppRole = normalizeRole(result.user?.app_metadata?.role);
+      if (role !== 'admin' && role !== 'staff') {
         await signOut();
         setError(t('auth.notAdminError'));
       }
@@ -85,7 +71,7 @@ export const Admin: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-md px-4 py-16 text-center text-sm text-stone-500">
+      <div className="w-full px-4 py-16 text-center text-sm text-stone-500">
         {t('order.checking')}
       </div>
     );
@@ -93,8 +79,8 @@ export const Admin: React.FC = () => {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-md px-4 py-14 sm:px-6">
-        <div className="rounded-2xl border border-stone-200 bg-white p-7 shadow-sm">
+      <div className="flex min-h-[calc(100dvh-138px)] w-full items-center justify-center px-4 py-14 sm:px-6 lg:min-h-[calc(100dvh-97px)]">
+        <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-7 shadow-sm">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-black text-brand-volt">
             <ShieldCheck className="h-5 w-5" />
           </div>
@@ -175,10 +161,10 @@ export const Admin: React.FC = () => {
     );
   }
 
-  if (!isAdmin) {
+  if (!canAccessAdmin) {
     return (
-      <div className="mx-auto max-w-md px-4 py-14 sm:px-6">
-        <div className="rounded-2xl border border-stone-200 bg-white p-7 text-center shadow-sm">
+      <div className="flex min-h-[calc(100dvh-138px)] w-full items-center justify-center px-4 py-14 sm:px-6 lg:min-h-[calc(100dvh-97px)]">
+        <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-7 text-center shadow-sm">
           <ShieldCheck className="mx-auto h-10 w-10 text-brand-orange" />
           <h1 className="mt-3 text-xl font-black text-brand-black">
             {t('auth.adminAccessDenied')}
@@ -208,25 +194,37 @@ export const Admin: React.FC = () => {
     );
   }
 
+  const visibleNavItems = isAdmin
+    ? NAV_ITEMS
+    : NAV_ITEMS.filter((item) => item.id === 'orders' || item.id === 'stock');
+  const defaultSection: AdminSection = isAdmin ? 'overview' : 'orders';
+  const activeSection =
+    section && visibleNavItems.some((item) => item.id === section) ? section : defaultSection;
+
   return (
-    <div className="min-h-screen bg-stone-100">
-      <div className="mx-auto flex max-w-[1600px] flex-col lg:flex-row">
-        <aside className="border-b border-stone-200 bg-white lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r">
+    <ToastProvider>
+      <div className="bg-stone-100 lg:h-[calc(100dvh-98px)] lg:overflow-hidden">
+      <div className="flex w-full flex-col lg:h-full lg:flex-row">
+        <aside className="border-b border-stone-200 bg-white lg:h-full lg:w-64 lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r">
           <div className="flex h-full flex-col p-4">
             <div className="hidden px-2 pb-4 lg:block">
-              <div className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-stone-400">
-                KHMER PACE
+              <img
+                src="/khmer-pace-logo.svg"
+                alt="KHMER PACE"
+                className="h-9 w-auto max-w-[160px] object-contain"
+              />
+              <div className="mt-1 text-base font-black text-brand-black">
+                {isAdmin ? 'Admin Dashboard' : 'Staff Dashboard'}
               </div>
-              <div className="text-base font-black text-brand-black">Admin Dashboard</div>
             </div>
 
             <nav
               aria-label="Admin sections"
               className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0"
             >
-              {NAV_ITEMS.map((item) => {
+              {visibleNavItems.map((item) => {
                 const Icon = item.icon;
-                const active = section === item.id;
+                const active = activeSection === item.id;
                 return (
                   <button
                     key={item.id}
@@ -240,69 +238,55 @@ export const Admin: React.FC = () => {
                     }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" />
-                    <span className="min-w-0">
-                      <span className="block whitespace-nowrap text-xs font-extrabold">
-                        {item.label}
-                      </span>
-                      <span
-                        className={`hidden whitespace-nowrap text-[10px] font-medium lg:block ${
-                          active ? 'text-stone-300' : 'text-stone-400'
-                        }`}
-                      >
-                        {item.hint}
-                      </span>
+                    <span className="whitespace-nowrap text-xs font-extrabold">
+                      {item.label}
                     </span>
                   </button>
                 );
               })}
             </nav>
 
-            <div className="mt-4 hidden border-t border-stone-100 pt-4 lg:block">
-              <div className="px-2">
-                <div className="text-[10px] font-extrabold uppercase tracking-wider text-stone-400">
-                  Signed in as
-                </div>
-                <div className="mt-0.5 truncate text-xs font-bold text-stone-800">
-                  {user.email}
-                </div>
-                <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-brand-black px-2 py-0.5 text-[10px] font-extrabold text-brand-volt">
-                  <ShieldCheck className="h-3 w-3" />
-                  Administrator
-                </div>
+            <div className="mt-4 lg:mt-auto lg:pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+                <Link
+                  to="/account"
+                  className="flex min-w-0 items-center gap-2 rounded-lg transition hover:opacity-75"
+                  title={t('nav.account')}
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-stone-500 ring-1 ring-stone-200">
+                    <UserRound className="h-4 w-4" />
+                  </span>
+                  <span className="truncate text-xs font-extrabold text-brand-black">
+                    {user.user_metadata?.full_name || user.email}
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-brand-black px-3 py-1.5 text-[11px] font-extrabold text-brand-volt transition hover:bg-brand-slate"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  {t('auth.signOut')}
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => void signOut()}
-                className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2 text-xs font-bold text-stone-600 transition hover:border-stone-400 hover:text-brand-black"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                {t('auth.signOut')}
-              </button>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between gap-3 border-t border-stone-100 pt-3 lg:hidden">
-              <span className="truncate text-[11px] font-semibold text-stone-500">
-                {user.email}
-              </span>
-              <button
-                type="button"
-                onClick={() => void signOut()}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-[11px] font-bold text-stone-600"
-              >
-                <LogOut className="h-3 w-3" />
-                {t('auth.signOut')}
-              </button>
             </div>
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-          {section === 'overview' && <OverviewSection />}
-          {section === 'catalog' && <CatalogSection />}
-          {section === 'orders' && <OrdersSection />}
-          {section === 'payments' && <PaymentsSection />}
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:overflow-y-auto lg:p-8">
+          {activeSection === 'overview' && isAdmin && <OverviewSection />}
+          {activeSection === 'stock' && <StockSection canManageVariants={isAdmin} />}
+          {activeSection === 'catalog' && isAdmin && <CatalogSection />}
+          {activeSection === 'orders' && (
+            <OrdersSection
+              canManagePayments={isAdmin}
+              canCancelOrders={isAdmin}
+            />
+          )}
+          {activeSection === 'staff' && isAdmin && <StaffSection />}
         </main>
       </div>
-    </div>
+      </div>
+    </ToastProvider>
   );
 };

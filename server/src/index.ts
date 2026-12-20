@@ -16,9 +16,34 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 app.use(helmet());
+
+// CLIENT_URL may contain a comma-separated list of allowed frontend origins.
+const configuredOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const isLocalDevOrigin = (origin: string) =>
+  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(origin);
+
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin(origin, callback) {
+      // Allow same-origin and server-to-server requests that send no Origin header.
+      if (!origin) return callback(null, true);
+
+      const normalized = origin.replace(/\/+$/, '');
+      if (configuredOrigins.includes(normalized)) return callback(null, true);
+
+      // In development, accept the Vite dev server on either localhost or 127.0.0.1,
+      // regardless of which port Vite picks. Without this, visiting the app via
+      // http://127.0.0.1:5173 or a fallback port like 5174 makes every API call fail.
+      if (process.env.NODE_ENV !== 'production' && isLocalDevOrigin(normalized)) {
+        return callback(null, true);
+      }
+
+      return callback(null, false);
+    },
     credentials: true,
   })
 );

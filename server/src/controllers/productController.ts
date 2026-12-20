@@ -3,7 +3,7 @@ import { supabaseAdmin } from '../config/supabase';
 
 export async function getProducts(req: Request, res: Response) {
   try {
-    const { department, category, search } = req.query;
+    const { department, category, categories, audience, search } = req.query;
 
     let query = supabaseAdmin
       .from('products')
@@ -15,8 +15,40 @@ export async function getProducts(req: Request, res: Response) {
       query = query.eq('department', department.toUpperCase());
     }
 
-    if (category && typeof category === 'string') {
+    if (categories && typeof categories === 'string') {
+      const categoryList = categories
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean);
+      if (categoryList.length > 0) {
+        query = query.in('category', categoryList);
+      }
+    } else if (category && typeof category === 'string') {
       query = query.eq('category', category);
+    }
+
+    if (audience && typeof audience === 'string') {
+      const audienceList = audience
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean);
+      if (audienceList.length > 0) {
+        const expanded = new Set<string>();
+        audienceList.forEach((value) => {
+          if (value === 'Men' || value === 'Women') {
+            // Unisex gear should appear in both Men's and Women's collections.
+            expanded.add(value);
+            expanded.add('Unisex');
+          } else {
+            expanded.add(value);
+          }
+        });
+        const values = Array.from(expanded);
+        query =
+          values.length === 1
+            ? query.eq('audience', values[0])
+            : query.in('audience', values);
+      }
     }
 
     if (search && typeof search === 'string') {

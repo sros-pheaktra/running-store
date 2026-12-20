@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { normalizeRole, type AppRole } from '../lib/roles';
 import { api } from '../services/api';
 
 interface AuthResult {
@@ -12,7 +13,10 @@ interface AuthContextValue {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  role: AppRole;
   isAdmin: boolean;
+  isStaff: boolean;
+  canAccessAdmin: boolean;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   register: (
     email: string,
@@ -104,11 +108,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(null);
     };
 
+    const role = normalizeRole(user?.app_metadata?.role);
+    const isAdmin = role === 'admin';
+    const isStaff = role === 'staff';
+
     return {
       user,
       session,
       loading,
-      isAdmin: user?.app_metadata?.role === 'admin',
+      role,
+      isAdmin,
+      isStaff,
+      canAccessAdmin: isAdmin || isStaff,
       signIn,
       register,
       signOut,

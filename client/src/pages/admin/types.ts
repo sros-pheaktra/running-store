@@ -1,4 +1,4 @@
-export type AdminSection = 'overview' | 'catalog' | 'orders' | 'payments';
+export type AdminSection = 'overview' | 'stock' | 'catalog' | 'orders' | 'staff';
 
 export interface AdminVariant {
   id: string;
@@ -9,20 +9,31 @@ export interface AdminVariant {
   sku: string;
   stock_quantity: number;
   image_url: string;
+  price_override?: number | string | null;
 }
 
 export interface AdminProduct {
   id: string;
   name: string;
+  name_km?: string | null;
+  slug?: string | null;
   description: string | null;
   description_km?: string | null;
-  department: 'APPAREL' | 'ACCESSORIES';
+  department: 'APPAREL' | 'FOOTWEAR' | 'ACCESSORIES' | 'SUPPORT';
   audience?: string;
   category: string;
   base_price: number;
+  compare_at_price?: number | string | null;
+  image_url?: string | null;
+  color_images?: Array<{ color: string; hex: string; image_url: string }>;
+  material_tech?: string | null;
+  fit_note?: string | null;
+  capacity_weight?: string | null;
   fabric_details?: string | null;
   size_guide_json?: Record<string, unknown>;
   is_active: boolean;
+  is_featured?: boolean;
+  is_best_seller?: boolean;
   created_at: string;
   variants: AdminVariant[];
 }
@@ -67,6 +78,8 @@ export interface OverviewData {
   phnom_penh_orders: number;
   province_orders: number;
   total_orders: number;
+  orders_today: number;
+  active_users: number;
   low_stock_variants: LowStockVariant[];
   recent_orders: AdminOrder[];
 }
@@ -90,6 +103,18 @@ export interface PaymentsData {
     PHNOM_PENH: number;
     PROVINCE: number;
   };
+}
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  full_name: string;
+  phone: string;
+  role: 'admin' | 'staff' | 'customer';
+  created_at: string | null;
+  last_sign_in_at: string | null;
+  banned_until: string | null;
+  is_active: boolean;
 }
 
 export interface PaymentRecheckResult {

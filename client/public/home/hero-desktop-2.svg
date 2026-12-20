@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 700" width="1920" height="700" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Runner sprinting through humid tropical heat">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#051615"/>
+      <stop offset="0.55" stop-color="#0E2322"/>
+      <stop offset="1" stop-color="#13170F"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#E9FF9A"/>
+      <stop offset="0.38" stop-color="#A3E635"/>
+      <stop offset="0.72" stop-color="#4D7C0F" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#4D7C0F" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0F1B19"/>
+      <stop offset="1" stop-color="#050808"/>
+    </linearGradient>
+    <linearGradient id="haze" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#061413" stop-opacity="0.94"/>
+      <stop offset="0.45" stop-color="#061413" stop-opacity="0.38"/>
+      <stop offset="0.72" stop-color="#061413" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1920" height="700" fill="url(#sky)"/>
+  <circle cx="1430" cy="330" r="380" fill="url(#glow)"/>
+  <circle cx="1430" cy="330" r="154" fill="#B7F23F" opacity="0.9"/>
+
+  <!-- Heat / humidity streaks -->
+  <g stroke="#A3E635" stroke-linecap="round" opacity="0.22">
+    <path d="M980 130 L1500 250" stroke-width="2"/>
+    <path d="M1120 90 L1660 214" stroke-width="2"/>
+    <path d="M900 520 L1540 620" stroke-width="2"/>
+    <path d="M1100 600 L1700 660" stroke-width="2"/>
+  </g>
+
+  <!-- Leafy tropical silhouettes -->
+  <g fill="#07100F" opacity="0.95">
+    <path d="M760 560 C800 470 850 420 930 392 C900 456 886 512 892 560 Z"/>
+    <path d="M850 560 C844 480 862 418 902 366 C900 444 916 508 946 560 Z"/>
+    <path d="M1880 0 C1780 70 1732 160 1722 260 C1784 176 1848 122 1920 92 L1920 0 Z"/>
+    <path d="M1920 190 C1824 206 1752 252 1708 322 C1786 282 1860 268 1920 270 Z"/>
+  </g>
+
+  <!-- Road -->
+  <path d="M0 548 C 540 474 1180 476 1920 532 L1920 700 L0 700 Z" fill="url(#ground)"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M-40 632 C 500 520 1180 504 1980 600" stroke="#A3E635" stroke-width="5" opacity="0.68"/>
+    <path d="M-40 664 C 500 556 1180 540 1980 634" stroke="#FFFFFF" stroke-width="2" opacity="0.16"/>
+    <path d="M-40 602 C 500 490 1180 472 1980 568" stroke="#0EA5A5" stroke-width="3" opacity="0.55"/>
+  </g>
+
+  <!-- Wind swooshes -->
+  <g fill="none" stroke="#E9FF9A" stroke-linecap="round" opacity="0.5">
+    <path d="M1010 330 C 1120 312 1200 314 1290 330" stroke-width="3"/>
+    <path d="M950 386 C 1080 366 1170 370 1270 390" stroke-width="2.5" opacity="0.7"/>
+    <path d="M1050 438 C 1140 424 1210 426 1280 440" stroke-width="2" opacity="0.55"/>
+  </g>
+
+  <!-- Runner -->
+  <g transform="translate(1404 212) scale(1.2)">
+    <ellipse cx="72" cy="298" rx="128" ry="14" fill="#000000" opacity="0.42"/>
+    <g fill="none" stroke="#07100F" stroke-width="27" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M92 114 L68 188"/>
+      <path d="M88 118 L138 150 L174 110"/>
+      <path d="M86 120 L40 146 L4 112"/>
+      <path d="M68 188 L118 234 L160 286"/>
+      <path d="M68 188 L24 234 L-30 252"/>
+    </g>
+    <circle cx="108" cy="76" r="30" fill="#07100F"/>
+    <path d="M86 128 L74 178" stroke="#A3E635" stroke-width="7" stroke-linecap="round" opacity="0.95"/>
+    <path d="M118 234 L160 286" stroke="#FF5500" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
+    <path d="M-30 252 L-56 242" stroke="#A3E635" stroke-width="7" stroke-linecap="round" opacity="0.9"/>
+  </g>
+
+  <rect width="1120" height="700" fill="url(#haze)"/>
+</svg>

@@ -3,16 +3,17 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock, Mail, Phone, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { defaultDestinationForRole } from '../lib/roles';
 
-function safeRedirect(value: string | null): string {
-  if (!value || !value.startsWith('/') || value.startsWith('//')) return '/account';
+function safeRedirect(value: string | null, fallback: string): string {
+  if (!value || !value.startsWith('/') || value.startsWith('//')) return fallback;
   return value;
 }
 
 export const Register: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const redirectTo = safeRedirect(searchParams.get('redirect'));
+  const redirectParam = searchParams.get('redirect');
   const { user, loading, register } = useAuth();
   const { t } = useLanguage();
 
@@ -25,7 +26,9 @@ export const Register: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   if (!loading && user) {
-    return <Navigate to={redirectTo} replace />;
+    return (
+      <Navigate to={safeRedirect(redirectParam, defaultDestinationForRole(user.app_metadata?.role))} replace />
+    );
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -53,15 +56,16 @@ export const Register: React.FC = () => {
         setError(result.error);
         return;
       }
-      navigate(redirectTo, { replace: true });
+      // New customers always land in the catalog (unless an explicit redirect was requested).
+      navigate(safeRedirect(redirectParam, '/catalog'), { replace: true });
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="mx-auto flex max-w-md flex-col px-4 py-14 sm:px-6">
-      <div className="rounded-2xl border border-stone-200 bg-white p-7 shadow-sm">
+    <div className="flex min-h-[calc(100dvh-138px)] w-full flex-col items-center justify-center px-4 py-14 sm:px-6 lg:min-h-[calc(100dvh-97px)]">
+      <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-7 shadow-sm">
         <h1 className="text-2xl font-black tracking-tight text-brand-black">
           {t('auth.registerTitle')}
         </h1>
@@ -188,7 +192,7 @@ export const Register: React.FC = () => {
         <p className="mt-5 text-center text-xs text-stone-600">
           {t('auth.haveAccount')}{' '}
           <Link
-            to={`/login${searchParams.get('redirect') ? `?redirect=${encodeURIComponent(redirectTo)}` : ''}`}
+            to={`/login${redirectParam ? `?redirect=${encodeURIComponent(redirectParam)}` : ''}`}
             className="font-bold text-brand-black underline decoration-brand-volt decoration-2 underline-offset-2"
           >
             {t('auth.goLogin')}

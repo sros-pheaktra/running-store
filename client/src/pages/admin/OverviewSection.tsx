@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  CalendarDays,
   DollarSign,
-  MapPin,
-  QrCode,
   RefreshCw,
+  ShoppingBag,
+  Users,
 } from 'lucide-react';
 import { adminFetch } from './adminApi';
 import { OverviewData } from './types';
@@ -38,23 +39,12 @@ export const OverviewSection: React.FC = () => {
     void load();
   }, [load]);
 
-  const totalZoneOrders = (data?.phnom_penh_orders || 0) + (data?.province_orders || 0);
-  const phnomPenhPct = totalZoneOrders
-    ? Math.round(((data?.phnom_penh_orders || 0) / totalZoneOrders) * 100)
-    : 0;
-  const provincePct = totalZoneOrders ? 100 - phnomPenhPct : 0;
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight text-brand-black sm:text-3xl">
-            Overview
-          </h1>
-          <p className="mt-1 text-sm text-stone-600">
-            Store performance, paid orders, inventory alerts, and delivery split.
-          </p>
-        </div>
+        <h1 className="text-2xl font-black tracking-tight text-brand-black sm:text-3xl">
+          Overview
+        </h1>
         <button
           type="button"
           onClick={() => void load()}
@@ -73,7 +63,7 @@ export const OverviewSection: React.FC = () => {
               <div className="rounded-2xl border border-stone-200 bg-white p-5">
                 <div className="flex items-start justify-between gap-3">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                    Total Revenue (USD)
+                    Total Revenue
                   </span>
                   <span className="rounded-lg bg-emerald-100 p-2 text-emerald-700">
                     <DollarSign className="h-4 w-4" />
@@ -82,84 +72,47 @@ export const OverviewSection: React.FC = () => {
                 <div className="mt-3 text-3xl font-black text-brand-black">
                   {formatUsd(data.total_revenue)}
                 </div>
-                <p className="mt-1 text-xs text-stone-500">Sum of paid orders</p>
               </div>
 
               <div className="rounded-2xl border border-stone-200 bg-white p-5">
                 <div className="flex items-start justify-between gap-3">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                    Paid KHQR Orders
+                    Total Orders
                   </span>
                   <span className="rounded-lg bg-sky-100 p-2 text-sky-700">
-                    <QrCode className="h-4 w-4" />
+                    <ShoppingBag className="h-4 w-4" />
                   </span>
                 </div>
                 <div className="mt-3 text-3xl font-black text-brand-black">
-                  {data.paid_orders}
+                  {data.total_orders}
                 </div>
-                <p className="mt-1 text-xs text-stone-500">
-                  Confirmed payments out of {data.total_orders} orders
-                </p>
               </div>
 
               <div className="rounded-2xl border border-stone-200 bg-white p-5">
                 <div className="flex items-start justify-between gap-3">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                    Low-Stock Variants
+                    Order Today
                   </span>
-                  <span
-                    className={`rounded-lg p-2 ${
-                      data.low_stock_count > 0
-                        ? 'bg-amber-100 text-amber-700'
-                        : 'bg-stone-100 text-stone-500'
-                    }`}
-                  >
-                    <AlertTriangle className="h-4 w-4" />
+                  <span className="rounded-lg bg-amber-100 p-2 text-amber-700">
+                    <CalendarDays className="h-4 w-4" />
                   </span>
                 </div>
-                <div
-                  className={`mt-3 text-3xl font-black ${
-                    data.low_stock_count > 0 ? 'text-amber-700' : 'text-brand-black'
-                  }`}
-                >
-                  {data.low_stock_count}
+                <div className="mt-3 text-3xl font-black text-brand-black">
+                  {data.orders_today}
                 </div>
-                <p className="mt-1 text-xs text-stone-500">Variants with stock &le; 3</p>
               </div>
 
               <div className="rounded-2xl border border-stone-200 bg-white p-5">
                 <div className="flex items-start justify-between gap-3">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                    Delivery Split
+                    Active User
                   </span>
-                  <span className="rounded-lg bg-stone-100 p-2 text-stone-600">
-                    <MapPin className="h-4 w-4" />
+                  <span className="rounded-lg bg-violet-100 p-2 text-violet-700">
+                    <Users className="h-4 w-4" />
                   </span>
                 </div>
-                <div className="mt-3 flex items-baseline gap-2">
-                  <span className="text-2xl font-black text-brand-black">
-                    {data.phnom_penh_orders}
-                  </span>
-                  <span className="text-xs font-bold text-stone-400">Phnom Penh</span>
-                  <span className="text-xs text-stone-300">/</span>
-                  <span className="text-2xl font-black text-brand-black">
-                    {data.province_orders}
-                  </span>
-                  <span className="text-xs font-bold text-stone-400">Provinces</span>
-                </div>
-                <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-stone-100">
-                  <div
-                    className="h-full bg-brand-black transition-all"
-                    style={{ width: `${phnomPenhPct}%` }}
-                  />
-                  <div
-                    className="h-full bg-brand-volt transition-all"
-                    style={{ width: `${provincePct}%` }}
-                  />
-                </div>
-                <div className="mt-2 flex justify-between text-[11px] font-semibold text-stone-500">
-                  <span>Phnom Penh {phnomPenhPct}%</span>
-                  <span>Provinces {provincePct}%</span>
+                <div className="mt-3 text-3xl font-black text-brand-black">
+                  {data.active_users}
                 </div>
               </div>
             </div>
@@ -200,9 +153,6 @@ export const OverviewSection: React.FC = () => {
             <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
               <div className="border-b border-stone-200 px-5 py-4">
                 <h2 className="text-base font-black text-brand-black">Recent Orders</h2>
-                <p className="mt-0.5 text-xs text-stone-500">
-                  Latest {data.recent_orders.length} order{data.recent_orders.length === 1 ? '' : 's'}
-                </p>
               </div>
 
               {data.recent_orders.length === 0 ? (

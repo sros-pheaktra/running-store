@@ -177,7 +177,7 @@ export const Checkout: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="w-full px-4 py-10 sm:px-6 lg:px-8">
       <h1 className="text-3xl font-black tracking-tight text-brand-black">{t('checkout.title')}</h1>
 
       <form onSubmit={handleSubmit} className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3">

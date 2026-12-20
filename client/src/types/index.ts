@@ -1,19 +1,58 @@
-export type Department = 'APPAREL' | 'ACCESSORIES';
+export type Department = 'APPAREL' | 'FOOTWEAR' | 'ACCESSORIES' | 'SUPPORT';
 
 export type Audience = 'Unisex' | 'Men' | 'Women' | 'Accessories';
 
 export type RunningCategory =
+  // APPAREL
+  | 'Short Sleeves T-Shirt'
+  | 'Shorts'
+  | 'Sports Bra'
+  | 'Tank Top'
+  | 'Boxer Shorts'
+  | 'Long-Sleeved T-Shirt'
+  | 'Trousers'
+  | 'Windbreaker'
+  | 'Running Tights'
+  | 'Full Briefs'
+  | 'running mid tight'
+  // FOOTWEAR
+  | 'Trainers'
+  | 'Socks'
+  | 'Compression Socks'
+  | 'Daily trainers'
+  | 'Tempo / speed shoes'
+  | 'Race-day carbon-plated shoes'
+  | 'Trail runners'
+  | 'Recovery slides'
+  // ACCESSORIES
+  | 'Smartphone Armband'
+  | 'Smartphone Belt'
+  | 'Hydration Vest'
+  | 'Watch'
+  | 'Backpack'
+  | 'Cap'
+  | 'Headband'
+  | 'Massage Roller'
+  | 'Hand Massager'
+  | 'Sunglasses'
+  | 'Massage Ball'
+  | 'Visor'
+  | 'Flask'
+  // SUPPORT
+  | 'Knee Support'
+  | 'Ankle Brace Support'
+  | 'Kinesiology Tape'
+  | 'Support Strip'
+  | 'Thigh Brace Support'
+  | 'Calf Support'
+  // Legacy categories remain valid so older catalog rows still render
   | 'Running Apparel'
   | 'Running Shorts'
   | 'Accessories & Belts'
   | 'Hydration & Packs'
-  // Legacy categories remain valid so older catalog rows still render
   | 'Tops'
   | 'T-Shirts'
   | 'Tights'
-  | 'Trousers'
-  | 'Shorts'
-  | 'Socks'
   | 'Hats'
   | 'Bags'
   | 'Running Belts'
@@ -30,6 +69,12 @@ export type OrderStatus =
   | 'DELIVERED'
   | 'CANCELLED';
 
+export interface ColorImage {
+  color: string;
+  hex: string;
+  image_url: string;
+}
+
 export interface ProductVariant {
   id: string;
   product_id: string;
@@ -39,20 +84,31 @@ export interface ProductVariant {
   sku: string;
   stock_quantity: number;
   image_url: string;
+  price_override?: number | string | null;
 }
 
 export interface Product {
   id: string;
   name: string;
+  name_km?: string | null;
+  slug?: string | null;
   description: string | null;
   description_km?: string | null;
   department: Department;
   audience?: Audience;
   category: RunningCategory;
   base_price: number;
+  compare_at_price?: number | string | null;
+  image_url?: string | null;
+  color_images?: ColorImage[];
+  material_tech?: string | null;
+  fit_note?: string | null;
+  capacity_weight?: string | null;
   fabric_details: string | null;
   size_guide_json: Record<string, Record<string, string | number>>;
   is_active: boolean;
+  is_featured?: boolean;
+  is_best_seller?: boolean;
   created_at: string;
   variants: ProductVariant[];
 }

@@ -14,7 +14,7 @@ VALUES
         'Mekong Aero Singlet',
         'Featherweight 95gsm micro-perforated mesh engineered to dump heat during humid morning tempo runs.',
         'អាវរត់ទម្ងន់ស្រាល 95gsm មានរន្ធខ្យល់តូចៗ ជួយបញ្ចេញកំដៅបានលឿនសម្រាប់ការរត់ពេលព្រឹក។',
-        'APPAREL', 'Unisex', 'Running Apparel', 34.00,
+        'APPAREL', 'Unisex', 'Tank Top', 34.00,
         '95gsm micro-perforated recycled polyester mesh with flatlock seams',
         '{"S":{"chest":"34-36 in","length":"26.5 in"},"M":{"chest":"36-38 in","length":"27.5 in"},"L":{"chest":"38-40 in","length":"28.5 in"},"XL":{"chest":"40-43 in","length":"29.5 in"}}'::jsonb,
         true
@@ -24,7 +24,7 @@ VALUES
         'Angkor 5" Split Shorts',
         '4-way stretch outer shell with an anti-chafe brief liner and secure rear zip pocket for keys or gels.',
         'ខោរត់យឺត ៤ ទិស មានស្រទាប់ទ្រនាប់ការពារការកកិត និងហោប៉ៅរ៉ូតខាងក្រោយសម្រាប់ដាក់សោ ឬជែល។',
-        'APPAREL', 'Men', 'Running Shorts', 38.00,
+        'APPAREL', 'Men', 'Shorts', 38.00,
         '4-way stretch ripstop shell, anti-chafe brief liner, rear zip pocket',
         '{"S":{"waist":"28-30 in","hip":"36-38 in","inseam":"5 in"},"M":{"waist":"30-32 in","hip":"38-40 in","inseam":"5 in"},"L":{"waist":"32-35 in","hip":"40-43 in","inseam":"5 in"},"XL":{"waist":"35-38 in","hip":"43-46 in","inseam":"5 in"}}'::jsonb,
         true
@@ -34,7 +34,7 @@ VALUES
         'Tonle Pace 2-in-1 Shorts',
         'High-waisted breathable outer short with a supportive compression inner short and side phone pocket.',
         'ខោរត់ចង្កេះខ្ពស់មានខ្យល់ចេញចូលល្អ ជាមួយខោរឹបខាងក្នុង និងហោប៉ៅចំហៀងសម្រាប់ដាក់ទូរស័ព្ទ។',
-        'APPAREL', 'Women', 'Running Shorts', 42.00,
+        'APPAREL', 'Women', 'Shorts', 42.00,
         'Lightweight woven outer short with supportive 4-way stretch compression liner',
         '{"XS":{"waist":"24-26 in","hip":"34-36 in","inseam":"4 in"},"S":{"waist":"26-28 in","hip":"36-38 in","inseam":"4 in"},"M":{"waist":"28-30 in","hip":"38-40 in","inseam":"4 in"},"L":{"waist":"30-33 in","hip":"40-43 in","inseam":"4 in"},"XL":{"waist":"33-36 in","hip":"43-46 in","inseam":"4 in"}}'::jsonb,
         true
@@ -44,7 +44,7 @@ VALUES
         'Zero-Bounce Running Belt',
         'Sweat-resistant tubular waist pack that holds a 6.7" phone, keys, and two energy gels with zero bounce.',
         'ខ្សែក្រវាត់រត់ការពារញើស មិនរលាក់ អាចដាក់ទូរស័ព្ទ 6.7 អ៊ីញ សោ និងជែលថាមពលបានពីរកញ្ចប់។',
-        'ACCESSORIES', 'Accessories', 'Accessories & Belts', 28.00,
+        'ACCESSORIES', 'Accessories', 'Smartphone Belt', 28.00,
         'Sweat-resistant stretch polyester with silicone grip hem and waterproof zip pocket',
         '{"OS":{"phone_fit":"Up to 6.7 in","capacity":"Keys + 2 gels","fit":"26-42 in waist"}}'::jsonb,
         true
@@ -54,7 +54,7 @@ VALUES
         '500ml Soft Flask',
         'BPA-free collapsible TPU hydration flask with a high-flow bite valve that shrinks as you drink.',
         'ដបទឹកទន់ TPU គ្មានសារធាតុ BPA ងាយស្រួលបត់ និងមានក្បាលបឺតទឹកហូរលឿន។',
-        'ACCESSORIES', 'Accessories', 'Hydration & Packs', 19.00,
+        'ACCESSORIES', 'Accessories', 'Flask', 19.00,
         'BPA-free collapsible TPU body with high-flow silicone bite valve',
         '{"OS":{"capacity":"500 ml","weight":"42 g","valve":"High-flow bite valve"}}'::jsonb,
         true
@@ -64,7 +64,7 @@ VALUES
         'Ultra-Light Running Cap',
         'Quick-dry laser-vented 5-panel cap with a dark underbrim to cut tropical sun glare.',
         'មួករត់ស្ងួតរហ័ស មានរន្ធខ្យល់ឡាស៊ែរ ជួយកាត់បន្ថយពន្លឺថ្ងៃចាំងភ្នែក។',
-        'ACCESSORIES', 'Unisex', 'Accessories & Belts', 24.00,
+        'ACCESSORIES', 'Unisex', 'Cap', 24.00,
         'Quick-dry recycled ripstop with laser-cut ventilation and dark anti-glare underbrim',
         '{"OS":{"fit":"Adjustable 54-60 cm","weight":"48 g","visor":"Dark underbrim"}}'::jsonb,
         true

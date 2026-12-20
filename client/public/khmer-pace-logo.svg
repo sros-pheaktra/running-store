@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 160" width="680" height="160" role="img" aria-label="KHMER PACE">
+  <g>
+    <rect x="6" y="22" width="106" height="116" rx="26" fill="#0F1115"/>
+    <path d="M34 54 L58 80 L34 106" fill="none" stroke="#A3E635" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M62 54 L86 80 L62 106" fill="none" stroke="#A3E635" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="95" cy="40" r="7" fill="#FF5500"/>
+  </g>
+  <text x="136" y="106" font-family="'Arial Black', 'Segoe UI Black', 'Helvetica Neue', Impact, sans-serif" font-size="74" font-weight="900" font-style="italic" letter-spacing="-2" fill="#0F1115" textLength="528" lengthAdjust="spacingAndGlyphs">KHMER PACE</text>
+</svg>

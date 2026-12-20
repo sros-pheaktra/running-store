@@ -21,10 +21,12 @@ export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({
   sizeGuideJson,
 }) => {
   const { t } = useLanguage();
-  const [activeTab, setActiveTab] = useState<'APPAREL' | 'ACCESSORIES'>(department);
+  const [activeTab, setActiveTab] = useState<'APPAREL' | 'ACCESSORIES'>(
+    department === 'ACCESSORIES' ? 'ACCESSORIES' : 'APPAREL'
+  );
 
   React.useEffect(() => {
-    setActiveTab(department);
+    setActiveTab(department === 'ACCESSORIES' ? 'ACCESSORIES' : 'APPAREL');
   }, [department, isOpen]);
 
   if (!isOpen) return null;

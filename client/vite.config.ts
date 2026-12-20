@@ -10,7 +10,10 @@ export default defineConfig({
     },
   },
   server: {
+    host: '127.0.0.1',
     port: 5173,
+    // Fail loudly instead of silently moving to port 5174, which breaks bookmarks and CORS setup.
+    strictPort: true,
     proxy: {
       '/api': {
         target: 'http://localhost:5000',

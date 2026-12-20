@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Loader2, MapPin, Package, RefreshCw } from 'lucide-react';
+import { CheckCircle2, Loader2, MapPin, Package, RefreshCw } from 'lucide-react';
 import { ORDER_STATUSES, ORDER_STATUS_COPY } from '../../i18n/orderStatus';
 import { adminFetch } from './adminApi';
-import { AdminOrder } from './types';
+import { AdminOrder, PaymentRecheckResult } from './types';
 import {
   OrderStatusBadge,
   PaymentStatusBadge,
@@ -10,17 +10,23 @@ import {
   formatDateTime,
   formatUsd,
 } from './AdminBadges';
+import { useToast } from './Toast';
 
 type ZoneFilter = 'ALL' | 'PHNOM_PENH' | 'PROVINCE';
 type StatusFilter = 'ALL' | (typeof ORDER_STATUSES)[number];
 
-export const OrdersSection: React.FC = () => {
+export const OrdersSection: React.FC<{
+  canManagePayments?: boolean;
+  canCancelOrders?: boolean;
+}> = ({ canManagePayments = true, canCancelOrders = true }) => {
+  const { showToast } = useToast();
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [zoneFilter, setZoneFilter] = useState<ZoneFilter>('ALL');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [recheckingId, setRecheckingId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
@@ -60,10 +66,7 @@ export const OrdersSection: React.FC = () => {
         )
       );
       const label = ORDER_STATUS_COPY[nextStatus as keyof typeof ORDER_STATUS_COPY]?.adminLabel;
-      setMessage({
-        type: 'success',
-        text: `Order marked as ${label || nextStatus}.`,
-      });
+      showToast(`Order marked as ${label || nextStatus}.`);
     } catch (err: any) {
       setMessage({ type: 'error', text: err?.message || 'Failed to update order status.' });
     } finally {
@@ -71,18 +74,43 @@ export const OrdersSection: React.FC = () => {
     }
   };
 
+  const handleRecheckPayment = async (order: AdminOrder) => {
+    setRecheckingId(order.id);
+    setMessage(null);
+    try {
+      const result = await adminFetch<PaymentRecheckResult>(
+        `/admin/payments/${encodeURIComponent(order.tran_id)}/recheck`,
+        { method: 'POST' }
+      );
+      setOrders((prev) =>
+        prev.map((item) =>
+          item.id === order.id ? { ...item, payment_status: result.payment_status } : item
+        )
+      );
+      if (result.payment_status === 'FAILED') {
+        setMessage({
+          type: 'error',
+          text: `${order.tran_id}: ${result.message} (${result.payment_status})`,
+        });
+      } else {
+        showToast(`${order.tran_id}: ${result.message} (${result.payment_status})`);
+      }
+    } catch (err: any) {
+      setMessage({
+        type: 'error',
+        text: err?.message || `Failed to re-check payment for ${order.tran_id}.`,
+      });
+    } finally {
+      setRecheckingId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight text-brand-black sm:text-3xl">
-            Orders
-          </h1>
-          <p className="mt-1 text-sm text-stone-600">
-            Filter by delivery zone and fulfillment status, inspect item snapshots, and update
-            status.
-          </p>
-        </div>
+        <h1 className="text-2xl font-black tracking-tight text-brand-black sm:text-3xl">
+          Order
+        </h1>
         <button
           type="button"
           onClick={() => void loadOrders()}
@@ -166,7 +194,6 @@ export const OrdersSection: React.FC = () => {
         onRetry={() => void loadOrders()}
         empty={!loading && !error && orders.length === 0}
         emptyTitle="No orders match these filters"
-        emptyBody="Try clearing the delivery zone or status filter to see more orders."
       >
         <div className="space-y-4">
           {orders.map((order) => {
@@ -185,6 +212,21 @@ export const OrdersSection: React.FC = () => {
                       </span>
                       <PaymentStatusBadge status={order.payment_status} />
                       <OrderStatusBadge status={order.order_status} />
+                      {canManagePayments && order.payment_status !== 'PAID' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRecheckPayment(order)}
+                          disabled={recheckingId === order.id}
+                          className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2 py-1 text-[10px] font-bold text-stone-700 transition hover:bg-stone-50 disabled:opacity-50"
+                        >
+                          {recheckingId === order.id ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="h-3 w-3" />
+                          )}
+                          Re-check payment
+                        </button>
+                      )}
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500">
                       <span className="font-semibold text-stone-700">{order.customer_name}</span>
@@ -225,10 +267,18 @@ export const OrdersSection: React.FC = () => {
                           onChange={(e) => void handleStatusChange(order.id, e.target.value)}
                           className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-800 focus:border-brand-black focus:outline-none disabled:opacity-50"
                         >
-                          {!ORDER_STATUSES.includes(order.order_status as any) && (
-                            <option value={order.order_status}>{order.order_status}</option>
+                          {!(
+                            canCancelOrders ? ORDER_STATUSES : ORDER_STATUSES.filter((s) => s !== 'CANCELLED')
+                          ).includes(order.order_status as any) && (
+                            <option value={order.order_status}>
+                              {ORDER_STATUS_COPY[order.order_status as keyof typeof ORDER_STATUS_COPY]
+                                ?.adminLabel || order.order_status}
+                            </option>
                           )}
-                          {ORDER_STATUSES.map((status) => (
+                          {(canCancelOrders
+                            ? ORDER_STATUSES
+                            : ORDER_STATUSES.filter((s) => s !== 'CANCELLED')
+                          ).map((status) => (
                             <option key={status} value={status}>
                               {ORDER_STATUS_COPY[status].adminLabel}
                             </option>

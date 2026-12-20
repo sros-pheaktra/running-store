@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" width="1080" height="1350" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Runner crossing a Phnom Penh bridge at first light">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#060A14"/>
+      <stop offset="0.55" stop-color="#111A2E"/>
+      <stop offset="1" stop-color="#321A0B"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#FFE1A8"/>
+      <stop offset="0.4" stop-color="#FF8A2B"/>
+      <stop offset="0.72" stop-color="#FF5500" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#FF5500" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#10182A"/>
+      <stop offset="1" stop-color="#04060B"/>
+    </linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#060A14" stop-opacity="0"/>
+      <stop offset="0.58" stop-color="#060A14" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#060A14" stop-opacity="0.97"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1080" height="1350" fill="url(#sky)"/>
+  <circle cx="770" cy="460" r="330" fill="url(#glow)"/>
+  <circle cx="770" cy="460" r="140" fill="#FF8A2B" opacity="0.92"/>
+
+  <!-- Abstract KHQR / city data grid -->
+  <g fill="#A3E635" opacity="0.24">
+    <rect x="120" y="170" width="46" height="46" rx="6"/>
+    <rect x="182" y="170" width="46" height="46" rx="6" opacity="0.4"/>
+    <rect x="244" y="170" width="46" height="46" rx="6"/>
+    <rect x="120" y="232" width="46" height="46" rx="6" opacity="0.4"/>
+    <rect x="182" y="232" width="46" height="46" rx="6"/>
+    <rect x="120" y="294" width="46" height="46" rx="6"/>
+    <rect x="244" y="294" width="46" height="46" rx="6" opacity="0.4"/>
+    <rect x="880" y="170" width="44" height="44" rx="6" opacity="0.5"/>
+    <rect x="936" y="170" width="44" height="44" rx="6"/>
+    <rect x="880" y="226" width="44" height="44" rx="6"/>
+    <rect x="936" y="282" width="44" height="44" rx="6" opacity="0.5"/>
+  </g>
+
+  <!-- Bridge cables -->
+  <g fill="none" stroke="#0A101C" stroke-width="8" opacity="0.9">
+    <path d="M120 900 C 300 770 560 750 760 776 C 900 796 1020 840 1080 872"/>
+    <path d="M300 906 L300 720 M560 906 L560 742 M800 906 L800 782 M1000 906 L1000 846"/>
+  </g>
+  <g stroke="#FF8A2B" stroke-width="2.5" opacity="0.42" fill="none">
+    <path d="M300 726 C 430 812 660 828 800 790"/>
+    <path d="M560 748 C 690 820 890 864 1000 852"/>
+  </g>
+
+  <!-- Road -->
+  <path d="M0 930 C 300 868 760 870 1080 918 L1080 1350 L0 1350 Z" fill="url(#ground)"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M-30 1044 C 280 940 780 928 1110 1014" stroke="#A3E635" stroke-width="5" opacity="0.66"/>
+    <path d="M-30 1088 C 280 990 780 980 1110 1058" stroke="#FFFFFF" stroke-width="2" opacity="0.15"/>
+    <path d="M-30 1000 C 280 898 780 884 1110 974" stroke="#38BDF8" stroke-width="4" opacity="0.5"/>
+  </g>
+
+  <!-- Speed lines -->
+  <g stroke="#A3E635" stroke-linecap="round" opacity="0.4">
+    <path d="M350 480 L520 480" stroke-width="5"/>
+    <path d="M280 536 L470 536" stroke-width="4" opacity="0.7"/>
+    <path d="M410 592 L540 592" stroke-width="4" opacity="0.5"/>
+  </g>
+
+  <!-- Runner -->
+  <g transform="translate(636 356) scale(1.44)">
+    <ellipse cx="72" cy="302" rx="132" ry="16" fill="#000000" opacity="0.45"/>
+    <g fill="none" stroke="#070B12" stroke-width="27" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M92 114 L68 188"/>
+      <path d="M88 118 L138 150 L174 110"/>
+      <path d="M86 120 L40 146 L4 112"/>
+      <path d="M68 188 L118 234 L160 286"/>
+      <path d="M68 188 L24 234 L-30 252"/>
+    </g>
+    <circle cx="108" cy="76" r="30" fill="#070B12"/>
+    <path d="M86 128 L74 178" stroke="#A3E635" stroke-width="7" stroke-linecap="round" opacity="0.95"/>
+    <path d="M118 234 L160 286" stroke="#FF5500" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
+    <path d="M-30 252 L-56 242" stroke="#A3E635" stroke-width="7" stroke-linecap="round" opacity="0.9"/>
+  </g>
+
+  <rect width="1080" height="1350" fill="url(#fade)"/>
+</svg>

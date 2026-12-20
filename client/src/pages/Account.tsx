@@ -8,7 +8,7 @@ import { OrderRecord } from '../types';
 import { ORDER_STATUS_COPY } from '../i18n/orderStatus';
 
 export const Account: React.FC = () => {
-  const { user, loading, isAdmin, signOut } = useAuth();
+  const { user, loading, isAdmin, isStaff, canAccessAdmin, signOut } = useAuth();
   const { t, language } = useLanguage();
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
@@ -41,7 +41,7 @@ export const Account: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-16 text-center text-sm text-stone-500">
+      <div className="w-full px-4 py-16 text-center text-sm text-stone-500">
         {t('order.checking')}
       </div>
     );
@@ -72,7 +72,7 @@ export const Account: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="w-full px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-black tracking-tight text-brand-black">{t('account.title')}</h1>
@@ -108,15 +108,19 @@ export const Account: React.FC = () => {
               )}
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                  isAdmin ? 'bg-brand-black text-brand-volt' : 'bg-stone-100 text-stone-700'
+                  canAccessAdmin ? 'bg-brand-black text-brand-volt' : 'bg-stone-100 text-stone-700'
                 }`}
               >
-                {isAdmin && <ShieldCheck className="h-3 w-3" />}
-                {isAdmin ? t('account.adminRole') : t('account.customerRole')}
+                {canAccessAdmin && <ShieldCheck className="h-3 w-3" />}
+                {isAdmin
+                  ? t('account.adminRole')
+                  : isStaff
+                    ? t('account.staffRole')
+                    : t('account.customerRole')}
               </span>
             </div>
           </div>
-          {isAdmin && (
+          {canAccessAdmin && (
             <Link
               to="/admin"
               className="ml-auto rounded-xl bg-brand-black px-4 py-2 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"

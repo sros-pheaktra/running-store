@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1100" width="900" height="1100" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Runner training on a Phnom Penh track at sunset">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#190B2E"/>
+      <stop offset="0.4" stop-color="#6D28D9"/>
+      <stop offset="0.68" stop-color="#DB2777"/>
+      <stop offset="0.9" stop-color="#FB923C"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#231016"/>
+      <stop offset="1" stop-color="#0A0709"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.42" stop-color="#09090B" stop-opacity="0"/>
+      <stop offset="1" stop-color="#09090B" stop-opacity="0.84"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="1100" fill="url(#sky)"/>
+  <circle cx="280" cy="500" r="260" fill="#FDE68A" opacity="0.24"/>
+  <circle cx="280" cy="500" r="136" fill="#FEF3C7" opacity="0.9"/>
+
+  <!-- distant city -->
+  <g fill="#2B1035" opacity="0.78">
+    <rect x="520" y="790" width="56" height="122"/>
+    <rect x="590" y="750" width="40" height="162"/>
+    <rect x="644" y="812" width="88" height="100"/>
+    <rect x="748" y="762" width="44" height="150"/>
+    <path d="M372 912 L386 822 L392 788 L398 822 L412 912 Z"/>
+    <rect x="356" y="864" width="72" height="48"/>
+  </g>
+
+  <!-- palm silhouettes -->
+  <g fill="#160B20" opacity="0.94">
+    <path d="M0 20 C 110 92 158 196 168 310 C 104 208 46 152 0 124 Z"/>
+    <path d="M0 270 C 112 286 186 342 228 420 C 140 376 66 358 0 352 Z"/>
+    <path d="M900 60 C 788 128 732 228 720 342 C 790 242 854 184 900 154 Z"/>
+    <path d="M900 300 C 794 320 728 372 690 444 C 768 398 838 382 900 378 Z"/>
+  </g>
+
+  <!-- track -->
+  <path d="M0 892 C 240 834 620 834 900 882 L900 1100 L0 1100 Z" fill="url(#ground)"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M-30 972 C 230 898 660 892 940 956" stroke="#A3E635" stroke-width="5" opacity="0.7"/>
+    <path d="M-30 1012 C 230 946 660 940 940 1000" stroke="#FFFFFF" stroke-width="2" opacity="0.18"/>
+    <path d="M-30 1052 C 230 994 660 988 940 1044" stroke="#FB923C" stroke-width="5" opacity="0.45"/>
+  </g>
+
+  <!-- runner -->
+  <g transform="translate(388 392) scale(1.55)">
+    <ellipse cx="72" cy="300" rx="130" ry="15" fill="#000000" opacity="0.4"/>
+    <g fill="none" stroke="#120814" stroke-width="27" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M92 114 L68 188"/>
+      <path d="M88 118 L138 150 L174 110"/>
+      <path d="M86 120 L40 146 L4 112"/>
+      <path d="M68 188 L118 234 L160 286"/>
+      <path d="M68 188 L24 234 L-30 252"/>
+    </g>
+    <circle cx="108" cy="76" r="30" fill="#120814"/>
+    <path d="M86 128 L74 178" stroke="#A3E635" stroke-width="7" stroke-linecap="round"/>
+    <path d="M118 234 L160 286" stroke="#FB923C" stroke-width="6" stroke-linecap="round"/>
+  </g>
+
+  <!-- speed lines -->
+  <g stroke="#FDE68A" stroke-linecap="round" opacity="0.4">
+    <path d="M140 600 L310 600" stroke-width="4"/>
+    <path d="M90 652 L250 652" stroke-width="3" opacity="0.7"/>
+  </g>
+
+  <rect width="900" height="1100" fill="url(#shade)"/>
+</svg>
