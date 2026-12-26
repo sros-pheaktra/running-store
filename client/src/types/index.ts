@@ -59,8 +59,14 @@ export type RunningCategory =
   | 'Armbands'
   | 'Running Packs';
 
-export type DeliveryZone = 'PHNOM_PENH' | 'PROVINCE';
-export type PaymentOption = 'abapay_khqr' | 'cards';
+export type PaymentOption = 'bakong_khqr';
+
+export interface SelectedLocation {
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  mapUrl: string | null;
+}
 
 export type OrderStatus =
   | 'PROCESSING'
@@ -126,25 +132,6 @@ export interface CartItem {
   quantity: number;
 }
 
-export interface PayWayFields {
-  api_url: string;
-  req_time: string;
-  merchant_id: string;
-  tran_id: string;
-  amount: string;
-  items: string;
-  firstname: string;
-  lastname: string;
-  email: string;
-  phone: string;
-  type: string;
-  payment_option: PaymentOption;
-  return_url: string;
-  continue_success_url: string;
-  currency: string;
-  hash: string;
-}
-
 export interface CheckoutResponseData {
   tran_id: string;
   subtotal: number;
@@ -154,10 +141,43 @@ export interface CheckoutResponseData {
   qr_image?: string;
   qrString?: string;
   qr_string?: string;
-  abapay_deeplink?: string;
-  app_store?: string;
-  play_store?: string;
-  payway_fields?: PayWayFields;
+  md5?: string;
+  bakong_deeplink?: string;
+}
+
+export interface PaymentVerificationResult {
+  tran_id: string;
+  payment_status: 'PENDING' | 'PAID' | 'FAILED';
+  is_paid: boolean;
+  already_paid: boolean;
+  message: string;
+}
+
+export type FitVerdictValue = 'small' | 'true' | 'large';
+
+export interface ProductReview {
+  id: string;
+  product_id: string;
+  author_name: string;
+  rating: number;
+  title: string;
+  body: string;
+  fit_verdict: FitVerdictValue;
+  size: string | null;
+  color: string | null;
+  created_at: string;
+  updated_at: string;
+  is_mine?: boolean;
+}
+
+export interface ProductReviewInput {
+  product_id: string;
+  rating: number;
+  title: string;
+  body: string;
+  fit_verdict: FitVerdictValue;
+  size?: string | null;
+  color?: string | null;
 }
 
 export interface OrderItemSnapshot {
@@ -173,12 +193,54 @@ export interface OrderRecord {
   tran_id: string;
   customer_name: string;
   customer_phone: string;
-  delivery_zone: DeliveryZone;
   shipping_address: string;
+  shipping_lat?: number | null;
+  shipping_lng?: number | null;
+  map_url?: string | null;
   shipping_fee: number;
   total_amount: number;
   payment_status: 'PENDING' | 'PAID' | 'FAILED';
   order_status: OrderStatus;
   created_at: string;
   items: OrderItemSnapshot[];
+}
+
+export interface HeroSlide {
+  id: string;
+  desktop_image_url: string;
+  mobile_image_url: string | null;
+  primary_to: string | null;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface EventSlide {
+  id: string;
+  image_url: string;
+  alt_text: string | null;
+  link_url: string | null;
+  title: string | null;
+  description: string | null;
+  date: string | null;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export type AnnouncementIcon = 'none' | 'truck' | 'qrcode' | 'sparkles' | 'tag' | 'megaphone';
+
+export interface AnnouncementItem {
+  id: string;
+  text: string;
+  text_km?: string | null;
+  icon: AnnouncementIcon;
+  link_url?: string | null;
+  sort_order: number;
+  is_active: boolean;
+  updated_at?: string;
+}
+
+export interface HomeContent {
+  hero_slides: HeroSlide[];
+  event_slides: EventSlide[];
+  announcement_items?: AnnouncementItem[];
 }

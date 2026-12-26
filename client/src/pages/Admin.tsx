@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Boxes,
+  Images,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -21,6 +22,7 @@ import { StockSection } from './admin/StockSection';
 import { CatalogSection } from './admin/CatalogSection';
 import { OrdersSection } from './admin/OrdersSection';
 import { StaffSection } from './admin/StaffSection';
+import { HomeContentSection } from './admin/HomeContentSection';
 import { ToastProvider } from './admin/Toast';
 
 const NAV_ITEMS: Array<{
@@ -32,6 +34,7 @@ const NAV_ITEMS: Array<{
   { id: 'stock', label: 'Stock', icon: Boxes },
   { id: 'catalog', label: 'Product', icon: Package },
   { id: 'orders', label: 'Order', icon: ShoppingCart },
+  { id: 'content', label: 'Home Content', icon: Images },
   { id: 'staff', label: 'Staff Control', icon: Users },
 ];
 
@@ -207,16 +210,6 @@ export const Admin: React.FC = () => {
       <div className="flex w-full flex-col lg:h-full lg:flex-row">
         <aside className="border-b border-stone-200 bg-white lg:h-full lg:w-64 lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r">
           <div className="flex h-full flex-col p-4">
-            <div className="hidden px-2 pb-4 lg:block">
-              <img
-                src="/khmer-pace-logo.svg"
-                alt="KHMER PACE"
-                className="h-9 w-auto max-w-[160px] object-contain"
-              />
-              <div className="mt-1 text-base font-black text-brand-black">
-                {isAdmin ? 'Admin Dashboard' : 'Staff Dashboard'}
-              </div>
-            </div>
 
             <nav
               aria-label="Admin sections"
@@ -283,6 +276,7 @@ export const Admin: React.FC = () => {
               canCancelOrders={isAdmin}
             />
           )}
+          {activeSection === 'content' && isAdmin && <HomeContentSection />}
           {activeSection === 'staff' && isAdmin && <StaffSection />}
         </main>
       </div>

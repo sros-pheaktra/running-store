@@ -1,11 +1,8 @@
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
-import { paywayConfig } from '../config/payway';
-import {
-  buildPayWayPurchaseFields,
-  generatePayWayQr,
-  PayWayItem,
-} from '../services/paywayService';
+import { bakongConfig } from '../config/bakong';
+import { generateBakongDeeplink, generateBakongKhqr } from '../services/bakongService';
+import { PaymentSyncError, syncBakongPayment } from '../services/paymentSync';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 
 interface CartRequestItem {
@@ -13,23 +10,53 @@ interface CartRequestItem {
   quantity: number;
 }
 
+function parseOptionalCoordinate(value: unknown, min: number, max: number): number | null {
+  if (value === undefined || value === null || value === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) && num >= min && num <= max ? num : null;
+}
+
+function parseOptionalMapUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim().slice(0, 1000);
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export async function createCheckout(req: AuthenticatedRequest, res: Response) {
   try {
     const {
       customer_name,
       customer_phone,
-      delivery_zone,
       shipping_address,
+      shipping_lat,
+      shipping_lng,
+      map_url,
       items,
-      payment_option = 'abapay_khqr',
     } = req.body;
 
     if (!customer_name || !customer_phone || !shipping_address || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ success: false, message: 'Missing required checkout fields or empty cart' });
     }
 
-    if (!['PHNOM_PENH', 'PROVINCE'].includes(delivery_zone)) {
-      return res.status(400).json({ success: false, message: 'Invalid delivery_zone (must be PHNOM_PENH or PROVINCE)' });
+    const lat = parseOptionalCoordinate(shipping_lat, -90, 90);
+    const lng = parseOptionalCoordinate(shipping_lng, -180, 180);
+    const hasCoords = lat !== null && lng !== null;
+    const cleanMapUrl =
+      parseOptionalMapUrl(map_url) ||
+      (hasCoords ? `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}` : null);
+
+    if (!hasCoords && !cleanMapUrl) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please select your delivery location on Google Maps',
+      });
     }
 
     // 1. Fetch authoritative variant & parent product pricing from Supabase
@@ -52,7 +79,6 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
       quantity: number;
       unit_price: number;
     }> = [];
-    const paywayItems: PayWayItem[] = [];
 
     for (const reqItem of items as CartRequestItem[]) {
       if (!Number.isInteger(reqItem.quantity) || reqItem.quantity <= 0) {
@@ -83,25 +109,20 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
         quantity: reqItem.quantity,
         unit_price: unitPrice,
       });
-
-      paywayItems.push({
-        name: `${product.name} (${variant.size})`,
-        quantity: String(reqItem.quantity),
-        price: unitPrice.toFixed(2),
-      });
     }
 
-    // 3. Calculate localized shipping fee & grand total
-    const shippingFee =
-      delivery_zone === 'PHNOM_PENH'
-        ? paywayConfig.shippingFees.PHNOM_PENH
-        : paywayConfig.shippingFees.PROVINCE;
+    // 3. Flat shipping fee across Phnom Penh and Provinces & grand total
+    const shippingFee = bakongConfig.shippingFee;
     const totalAmount = Number((subtotal + shippingFee).toFixed(2));
 
-    // 4. Generate unique <= 20 char tran_id for ABA PayWay
+    // 4. Generate unique transaction reference for this storefront
     const tranId = `RUN${Date.now().toString().slice(-10)}${Math.floor(100 + Math.random() * 900)}`;
 
-    // 5. Insert PENDING order
+    // 5. Generate dynamic Bakong KHQR for the exact order total + store its MD5
+    const qrResult = await generateBakongKhqr({ tranId, amount: totalAmount });
+    const bakongDeeplink = await generateBakongDeeplink(qrResult.qrString);
+
+    // 6. Insert PENDING order with payment_md5 for Bakong verification
     const { data: createdOrder, error: orderError } = await supabaseAdmin
       .from('orders')
       .insert({
@@ -109,21 +130,36 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
         user_id: req.user?.id || null,
         customer_name,
         customer_phone,
-        delivery_zone,
         shipping_address,
+        shipping_lat: hasCoords ? lat : null,
+        shipping_lng: hasCoords ? lng : null,
+        map_url: cleanMapUrl,
         shipping_fee: shippingFee,
         total_amount: totalAmount,
         payment_status: 'PENDING',
+        payment_provider: 'BAKONG_KHQR',
+        payment_md5: qrResult.md5,
         order_status: 'PROCESSING',
       })
       .select('id, tran_id')
       .single();
 
     if (orderError || !createdOrder) {
-      throw new Error(orderError?.message || 'Failed to create order record');
+      const msg = orderError?.message || 'Failed to create order record';
+      if (/payment_md5|payment_provider/i.test(msg)) {
+        throw new Error(
+          'Bakong payment columns are missing. Apply supabase/migrations/20261225000000_bakong_khqr_payment.sql first.'
+        );
+      }
+      if (/delivery_zone/i.test(msg)) {
+        throw new Error(
+          'Old delivery_zone column is still required. Apply supabase/migrations/20261226000000_flat_shipping_map_location.sql first.'
+        );
+      }
+      throw new Error(msg);
     }
 
-    // 6. Insert order_items snapshots
+    // 7. Insert order_items snapshots
     const itemsWithOrderId = orderItemsToInsert.map((item) => ({
       ...item,
       order_id: createdOrder.id,
@@ -132,44 +168,6 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
     const { error: itemsError } = await supabaseAdmin.from('order_items').insert(itemsWithOrderId);
     if (itemsError) throw itemsError;
 
-   // 7. Generate ABA PayWay KHQR (or signed card fields)
-    const serverBaseUrl = `${req.protocol}://${req.get('host')}`;
-    const returnUrl = `${serverBaseUrl}/api/webhooks/payway`;
-    const continueSuccessUrl = `${paywayConfig.clientUrl}/order-confirmation/${tranId}`;
-
-    if (payment_option === 'abapay_khqr') {
-      const qrResult = await generatePayWayQr({
-        tranId,
-        amount: totalAmount,
-        items: paywayItems,
-        customerName: customer_name,
-        customerPhone: customer_phone,
-        returnUrl,
-      });
-
-      return res.status(201).json({
-        success: true,
-        data: {
-          tran_id: tranId,
-          subtotal: Number(subtotal.toFixed(2)),
-          shipping_fee: shippingFee,
-          total_amount: totalAmount,
-          ...qrResult,
-        },
-      });
-    }
-
-    const paywayFields = buildPayWayPurchaseFields({
-      tranId,
-      amount: totalAmount,
-      items: paywayItems,
-      customerName: customer_name,
-      customerPhone: customer_phone,
-      paymentOption: 'cards',
-      returnUrl,
-      continueSuccessUrl,
-    });
-
     return res.status(201).json({
       success: true,
       data: {
@@ -177,11 +175,32 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
         subtotal: Number(subtotal.toFixed(2)),
         shipping_fee: shippingFee,
         total_amount: totalAmount,
-        payway_fields: paywayFields,
+        qrImage: qrResult.qrImage,
+        qrString: qrResult.qrString,
+        md5: qrResult.md5,
+        bakong_deeplink: bakongDeeplink,
       },
     });
   } catch (err: any) {
     console.error('Checkout creation error:', err);
     return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+/**
+ * Called by the client while the KHQR modal / order confirmation page is open.
+ * Checks the order's MD5 with Bakong Open API and syncs PAID/FAILED idempotently.
+ */
+export async function verifyCheckoutPayment(req: Request, res: Response) {
+  try {
+    const tranId = String(req.body?.tran_id || req.params?.tranId || '');
+    if (!tranId) {
+      return res.status(400).json({ success: false, message: 'tran_id is required' });
+    }
+    const result = await syncBakongPayment(tranId);
+    return res.json({ success: true, data: result });
+  } catch (err: any) {
+    const statusCode = err instanceof PaymentSyncError ? err.statusCode : 500;
+    return res.status(statusCode).json({ success: false, message: err.message });
   }
 }

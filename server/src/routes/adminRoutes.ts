@@ -5,6 +5,7 @@ import {
   createProductWithVariants,
   deleteAdminProduct,
   deleteAdminUser,
+  deleteProductVariant,
   getAdminOverview,
   listAdminOrders,
   listAdminPayments,
@@ -15,9 +16,24 @@ import {
   updateAdminUserRole,
   updateAdminUserStatus,
   updateOrderFulfillmentStatus,
+  updateProductVariant,
   updateVariantStock,
   uploadProductImage,
 } from '../controllers/adminController';
+import {
+  createAnnouncementItem,
+  createEventSlide,
+  createHeroSlide,
+  deleteAnnouncementItem,
+  deleteEventSlide,
+  deleteHeroSlide,
+  listAdminAnnouncementItems,
+  listAdminEventSlides,
+  listAdminHeroSlides,
+  updateAnnouncementItem,
+  updateEventSlide,
+  updateHeroSlide,
+} from '../controllers/homeContentController';
 import { requireAdmin, requireStaff } from '../middleware/authMiddleware';
 
 const router = Router();
@@ -37,9 +53,25 @@ router.post('/products', requireAdmin, createProductWithVariants);
 router.patch('/products/:productId', requireAdmin, updateAdminProduct);
 router.delete('/products/:productId', requireAdmin, deleteAdminProduct);
 router.post('/products/:productId/variants', requireAdmin, addProductVariant);
+router.patch('/products/:productId/variants/:variantId', requireAdmin, updateProductVariant);
+router.delete('/products/:productId/variants/:variantId', requireAdmin, deleteProductVariant);
 router.post('/upload', requireAdmin, uploadProductImage);
 router.get('/payments', requireAdmin, listAdminPayments);
 router.post('/payments/:tranId/recheck', requireAdmin, recheckAdminPayment);
+
+// ADMIN only: home carousel content & top announcement bar
+router.get('/home/announcements', requireAdmin, listAdminAnnouncementItems);
+router.post('/home/announcements', requireAdmin, createAnnouncementItem);
+router.patch('/home/announcements/:id', requireAdmin, updateAnnouncementItem);
+router.delete('/home/announcements/:id', requireAdmin, deleteAnnouncementItem);
+router.get('/home/hero-slides', requireAdmin, listAdminHeroSlides);
+router.post('/home/hero-slides', requireAdmin, createHeroSlide);
+router.patch('/home/hero-slides/:id', requireAdmin, updateHeroSlide);
+router.delete('/home/hero-slides/:id', requireAdmin, deleteHeroSlide);
+router.get('/home/event-slides', requireAdmin, listAdminEventSlides);
+router.post('/home/event-slides', requireAdmin, createEventSlide);
+router.patch('/home/event-slides/:id', requireAdmin, updateEventSlide);
+router.delete('/home/event-slides/:id', requireAdmin, deleteEventSlide);
 
 // ADMIN only: staff & role management
 router.get('/users', requireAdmin, listAdminUsers);

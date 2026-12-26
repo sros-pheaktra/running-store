@@ -1,4 +1,4 @@
-export type AdminSection = 'overview' | 'stock' | 'catalog' | 'orders' | 'staff';
+export type AdminSection = 'overview' | 'stock' | 'catalog' | 'orders' | 'staff' | 'content';
 
 export interface AdminVariant {
   id: string;
@@ -51,8 +51,10 @@ export interface AdminOrder {
   tran_id: string;
   customer_name: string;
   customer_phone: string;
-  delivery_zone: 'PHNOM_PENH' | 'PROVINCE';
   shipping_address?: string;
+  shipping_lat?: number | null;
+  shipping_lng?: number | null;
+  map_url?: string | null;
   shipping_fee: number;
   total_amount: number;
   payment_status: 'PENDING' | 'PAID' | 'FAILED';
@@ -75,8 +77,6 @@ export interface OverviewData {
   total_revenue: number;
   paid_orders: number;
   low_stock_count: number;
-  phnom_penh_orders: number;
-  province_orders: number;
   total_orders: number;
   orders_today: number;
   active_users: number;
@@ -89,20 +89,21 @@ export interface AdminPayment {
   tran_id: string;
   customer_name: string;
   customer_phone: string;
-  delivery_zone: 'PHNOM_PENH' | 'PROVINCE';
+  shipping_lat?: number | null;
+  shipping_lng?: number | null;
+  map_url?: string | null;
   shipping_fee: number;
   total_amount: number;
   payment_status: 'PENDING' | 'PAID' | 'FAILED';
+  payment_provider?: string;
+  payment_md5?: string | null;
   order_status: string;
   created_at: string;
 }
 
 export interface PaymentsData {
   transactions: AdminPayment[];
-  shipping_fees: {
-    PHNOM_PENH: number;
-    PROVINCE: number;
-  };
+  shipping_fee: number;
 }
 
 export interface AdminUser {
@@ -123,4 +124,41 @@ export interface PaymentRecheckResult {
   is_paid: boolean;
   already_paid: boolean;
   message: string;
+}
+
+export interface AdminHeroSlide {
+  id: string;
+  desktop_image_url: string;
+  mobile_image_url: string | null;
+  primary_to: string | null;
+  sort_order: number;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AdminAnnouncementItem {
+  id: string;
+  text: string;
+  text_km: string | null;
+  icon: 'none' | 'truck' | 'qrcode' | 'sparkles' | 'tag' | 'megaphone';
+  link_url: string | null;
+  sort_order: number;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AdminEventSlide {
+  id: string;
+  image_url: string;
+  alt_text: string | null;
+  link_url: string | null;
+  title: string | null;
+  description: string | null;
+  date: string | null;
+  sort_order: number;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
 }

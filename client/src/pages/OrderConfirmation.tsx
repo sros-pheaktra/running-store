@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { CheckCircle2, Clock, XCircle, Check } from 'lucide-react';
+import { CheckCircle2, Clock, ExternalLink, MapPin, XCircle, Check } from 'lucide-react';
 import { api } from '../services/api';
 import { useCartStore } from '../store/cartStore';
 import { OrderRecord } from '../types';
@@ -25,12 +25,15 @@ export const OrderConfirmation: React.FC = () => {
 
     const poll = async () => {
       try {
+        // Ask the server to verify this order's dynamic Bakong KHQR before reading it.
+        const verification = await api.verifyPayment(tranId);
+        if (!active) return;
         const data = await api.getOrderByTranId(tranId);
         if (!active) return;
         setOrder(data);
         setError(null);
 
-        if (data.payment_status === 'PAID') {
+        if (verification.payment_status === 'PAID' || data.payment_status === 'PAID') {
           clearCart();
           return;
         }
@@ -91,6 +94,13 @@ export const OrderConfirmation: React.FC = () => {
       .replace(/Size:\s*/i, `${t('cart.size')}: `)
       .replace(/\s*\|\s*Color:\s*/i, ` · ${t('cart.color')}: `);
 
+  const rawMapUrl =
+    order.map_url ||
+    (typeof order.shipping_lat === 'number' && typeof order.shipping_lng === 'number'
+      ? `https://www.google.com/maps?q=${order.shipping_lat},${order.shipping_lng}`
+      : null);
+  const safeMapUrl = rawMapUrl && /^https?:\/\//i.test(rawMapUrl) ? rawMapUrl : null;
+
   return (
     <div className="w-full px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
       <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
@@ -133,9 +143,21 @@ export const OrderConfirmation: React.FC = () => {
             </div>
             <div className="flex justify-between gap-4">
               <span className="shrink-0 text-stone-500">{t('order.delivery')}</span>
-              <span className="text-right font-semibold">
-                {t(`order.deliveryZone.${order.delivery_zone}`)} — {order.shipping_address}
-              </span>
+              <div className="text-right">
+                <span className="block font-semibold">{order.shipping_address}</span>
+                {safeMapUrl && (
+                  <a
+                    href={safeMapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[#005D7E] hover:underline"
+                  >
+                    <MapPin className="h-3.5 w-3.5" />
+                    {t('order.openInGoogleMaps')}
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
             </div>
             <div className="flex justify-between gap-4">
               <span className="shrink-0 text-stone-500">{t('order.fulfillmentStatus')}</span>

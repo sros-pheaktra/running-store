@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { verifyPayWayTransaction } from './paywayService';
+import { verifyBakongTransactionByMd5 } from './bakongService';
 
 export class PaymentSyncError extends Error {
   statusCode: number;
@@ -20,13 +20,13 @@ export interface PaymentSyncResult {
 }
 
 /**
- * Verifies a PayWay transaction server-to-server and syncs the local order record.
- * Shared by the PayWay webhook and the admin "Re-check status" action.
+ * Verifies a Bakong KHQR transaction server-to-server and syncs the local order record.
+ * Shared by the Bakong webhook and the admin "Re-check status" action.
  */
-export async function syncPayWayPayment(tranId: string): Promise<PaymentSyncResult> {
+export async function syncBakongPayment(tranId: string): Promise<PaymentSyncResult> {
   const { data: order, error: fetchError } = await supabaseAdmin
     .from('orders')
-    .select('id, tran_id, payment_status')
+    .select('id, tran_id, payment_status, payment_md5, total_amount')
     .eq('tran_id', tranId)
     .single();
 
@@ -45,9 +45,29 @@ export async function syncPayWayPayment(tranId: string): Promise<PaymentSyncResu
     };
   }
 
-  const { isPaid } = await verifyPayWayTransaction(tranId);
+  if (!order.payment_md5) {
+    throw new PaymentSyncError('Order has no Bakong KHQR MD5 to verify', 400);
+  }
 
-  if (!isPaid) {
+  let verification;
+  try {
+    verification = await verifyBakongTransactionByMd5(order.payment_md5);
+  } catch (err: any) {
+    throw new PaymentSyncError(err?.message || 'Bakong verification failed', 502);
+  }
+
+  // A pending/unpaid QR returns errorCode 1 (not found) — keep the order PENDING.
+  if (verification.notFound && !verification.isPaid) {
+    return {
+      tran_id: order.tran_id,
+      payment_status: 'PENDING',
+      is_paid: false,
+      already_paid: false,
+      message: 'Transaction not found yet; awaiting Bakong payment',
+    };
+  }
+
+  if (!verification.isPaid) {
     const { error: updateError } = await supabaseAdmin
       .from('orders')
       .update({ payment_status: 'FAILED' })
@@ -62,8 +82,17 @@ export async function syncPayWayPayment(tranId: string): Promise<PaymentSyncResu
       payment_status: 'FAILED',
       is_paid: false,
       already_paid: false,
-      message: 'Transaction not approved by ABA PayWay',
+      message: 'Transaction not approved by Bakong',
     };
+  }
+
+  // Paid transaction found; optionally cross-check currency & amount before fulfilling.
+  const paidData = verification.rawResponse?.data;
+  if (paidData) {
+    const paidAmount = Number(paidData.amount);
+    if (Number.isFinite(paidAmount) && Math.abs(paidAmount - Number(order.total_amount)) > 0.011) {
+      throw new PaymentSyncError('Paid amount does not match order total', 409);
+    }
   }
 
   // Atomically deduct stock via PostgreSQL FOR UPDATE RPC function.
@@ -89,6 +118,6 @@ export async function syncPayWayPayment(tranId: string): Promise<PaymentSyncResu
     payment_status: 'PAID',
     is_paid: true,
     already_paid: false,
-    message: 'Payment verified and stock deducted',
+    message: 'Payment verified via Bakong and stock deducted',
   };
 }

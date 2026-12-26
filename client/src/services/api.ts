@@ -1,9 +1,12 @@
 import {
   CheckoutResponseData,
-  DeliveryZone,
+  HomeContent,
   OrderRecord,
   PaymentOption,
+  PaymentVerificationResult,
   Product,
+  ProductReview,
+  ProductReviewInput,
 } from '../types';
 import { supabase } from '../lib/supabase';
 
@@ -96,12 +99,25 @@ export const api = {
 
   getProductById: (id: string): Promise<Product> => request<Product>(`/products/${id}`),
 
+  getHomeContent: (): Promise<HomeContent> => request<HomeContent>('/home/content'),
+
+  getProductReviews: (productId: string): Promise<ProductReview[]> =>
+    request<ProductReview[]>(`/reviews/${encodeURIComponent(productId)}`),
+
+  submitProductReview: (payload: ProductReviewInput): Promise<ProductReview> =>
+    request<ProductReview>('/reviews', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   createCheckout: (payload: {
     customer_name: string;
     customer_phone: string;
-    delivery_zone: DeliveryZone;
     shipping_address: string;
-    payment_option: PaymentOption;
+    shipping_lat?: number | null;
+    shipping_lng?: number | null;
+    map_url?: string | null;
+    payment_option?: PaymentOption;
     items: Array<{ variant_id: string; quantity: number }>;
   }): Promise<CheckoutResponseData> =>
     request<CheckoutResponseData>('/checkout/create', {
@@ -111,6 +127,12 @@ export const api = {
 
   getOrderByTranId: (tranId: string): Promise<OrderRecord> =>
     request<OrderRecord>(`/orders/${encodeURIComponent(tranId)}`),
+
+  verifyPayment: (tranId: string): Promise<PaymentVerificationResult> =>
+    request<PaymentVerificationResult>('/checkout/verify', {
+      method: 'POST',
+      body: JSON.stringify({ tran_id: tranId }),
+    }),
 
   getMyOrders: (): Promise<OrderRecord[]> => request<OrderRecord[]>('/orders/mine'),
 

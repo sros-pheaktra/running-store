@@ -91,7 +91,7 @@ const SORT_OPTIONS = [
 type SortValue = (typeof SORT_OPTIONS)[number]['value'];
 
 const placeholderImage = (name: string) =>
-  `https://placehold.co/800x800/0F1115/A3E635?text=${encodeURIComponent(name || 'KHMER PACE')}`;
+  `https://placehold.co/800x800/0F1115/A3E635?text=${encodeURIComponent(name || 'Glit')}`;
 
 const handleImageError = (
   event: React.SyntheticEvent<HTMLImageElement>,
@@ -444,29 +444,26 @@ const CatalogProductCard: React.FC<CatalogProductCardProps> = ({
 
       <div className="flex flex-1 flex-col p-2.5 sm:p-3">
         <div className="flex items-center justify-between gap-2 text-[8px] font-extrabold uppercase tracking-wider text-stone-400 sm:text-[9px]">
-          <span
-            className="min-w-0 flex-1 truncate text-left"
-            title={`${categoryLabel} --- ${colorLabel}`}
-          >
-            {categoryLabel} <span className="text-stone-300">---</span> {colorLabel}
+          <span className="min-w-0 flex-1 truncate text-left" title={categoryLabel}>
+            {categoryLabel}
           </span>
           {colors.length > 0 && (
-              <div className="flex items-center -space-x-1">
-                {colors.slice(0, 4).map(([colorName, hex]) => (
-                  <span
-                    key={colorName}
-                    title={colorName}
-                    style={{ backgroundColor: hex || '#D6D3D1' }}
-                    className="h-3 w-3 rounded-full border border-stone-300 ring-1 ring-white sm:h-3.5 sm:w-3.5"
-                  />
-                ))}
-                {colors.length > 4 && (
-                  <span className="flex h-3 min-w-[12px] items-center justify-center rounded-full bg-stone-200 px-0.5 text-[7px] font-extrabold text-stone-600 ring-1 ring-white sm:h-3.5 sm:min-w-[14px]">
-                    +{colors.length - 4}
-                  </span>
-                )}
-              </div>
-            )}
+            <div className="flex shrink-0 items-center -space-x-1">
+              {colors.slice(0, 4).map(([colorName, hex]) => (
+                <span
+                  key={colorName}
+                  title={colorName}
+                  style={{ backgroundColor: hex || '#D6D3D1' }}
+                  className="h-3 w-3 rounded-full border border-stone-300 ring-1 ring-white sm:h-3.5 sm:w-3.5"
+                />
+              ))}
+              {colors.length > 4 && (
+                <span className="flex h-3 min-w-[12px] items-center justify-center rounded-full bg-stone-200 px-0.5 text-[7px] font-extrabold text-stone-600 ring-1 ring-white sm:h-3.5 sm:min-w-[14px]">
+                  +{colors.length - 4}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         <Link to={`/product/${product.id}`} className="mt-1">
@@ -1314,8 +1311,8 @@ export const Catalog: React.FC = () => {
           </div>
         </div>
 
-        {/* Compact local trust strip */}
-        <section aria-label={t('trust.eyebrow')} className="mt-10 sm:mt-12">
+        {/* Compact local whyRun strip */}
+        <section aria-label={t('whyRun.eyebrow')} className="mt-10 sm:mt-12">
           <div className="overflow-hidden rounded-3xl bg-brand-black text-white shadow-lg">
             <div className="grid gap-4 px-4 py-4 sm:grid-cols-2 sm:gap-5 sm:px-6 sm:py-5 lg:grid-cols-[1.1fr_1.1fr_auto] lg:items-center">
               <div className="flex items-start gap-3">
@@ -1324,10 +1321,10 @@ export const Catalog: React.FC = () => {
                 </span>
                 <div className="min-w-0">
                   <p className="text-xs font-black tracking-tight text-white">
-                    {t('trust.item3.title')}
+                    {t('whyRun.item3.title')}
                   </p>
                   <p className="mt-0.5 text-[11px] leading-relaxed text-stone-300 sm:text-xs">
-                    {t('trust.item3.body')}
+                    {t('whyRun.item3.body')}
                   </p>
                 </div>
               </div>
@@ -1338,10 +1335,10 @@ export const Catalog: React.FC = () => {
                 </span>
                 <div className="min-w-0">
                   <p className="text-xs font-black tracking-tight text-white">
-                    {t('trust.item2.title')}
+                    {t('whyRun.item2.title')}
                   </p>
                   <p className="mt-0.5 text-[11px] leading-relaxed text-stone-300 sm:text-xs">
-                    {t('trust.item2.body')}
+                    {t('whyRun.item2.body')}
                   </p>
                 </div>
               </div>
@@ -1378,7 +1375,7 @@ export const Catalog: React.FC = () => {
             <div className="flex items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 py-3.5">
               <div>
                 <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-brand-orange">
-                  KHMER PACE
+                  Glit
                 </p>
                 <h2
                   id="mobile-filters-title"

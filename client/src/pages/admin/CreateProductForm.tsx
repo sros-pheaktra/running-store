@@ -216,12 +216,112 @@ function pickCoverColorId(
 
 interface VariantDraft {
   id: string;
+  existingVariantId?: string;
   colorId: string;
   size: string;
   sku: string;
   skuTouched: boolean;
   stock_quantity: string;
   price_override: string;
+}
+
+function buildInitialEditorState(product?: AdminProduct): {
+  colorways: ColorwayDraft[];
+  coverColorId: string | null;
+  variants: VariantDraft[];
+  nextId: number;
+} {
+  if (!product) {
+    return {
+      colorways: [
+        {
+          id: 'colorway-1',
+          color: '',
+          hex: COLORWAY_SWATCH_PRESETS[0],
+          image_url: '',
+          uploading: false,
+          error: null,
+        },
+      ],
+      coverColorId: 'colorway-1',
+      variants: [],
+      nextId: 1,
+    };
+  }
+
+  let nextId = 0;
+  const colorways: ColorwayDraft[] = [];
+  const colorIdByName = new Map<string, string>();
+
+  const registerColorway = (color: string, hex?: string, imageUrl?: string) => {
+    const cleanColor = color.trim();
+    if (!cleanColor) return '';
+    const key = cleanColor.toLowerCase();
+    const existingId = colorIdByName.get(key);
+    if (existingId) {
+      if (imageUrl) {
+        const match = colorways.find((c) => c.id === existingId);
+        if (match && !match.image_url) match.image_url = imageUrl;
+      }
+      return existingId;
+    }
+    const id = `colorway-${++nextId}`;
+    colorIdByName.set(key, id);
+    colorways.push({
+      id,
+      color: cleanColor,
+      hex: normalizeHex(
+        hex || COLORWAY_SWATCH_PRESETS[(nextId - 1) % COLORWAY_SWATCH_PRESETS.length]
+      ),
+      image_url: (imageUrl || '').trim(),
+      uploading: false,
+      error: null,
+    });
+    return id;
+  };
+
+  for (const entry of product.color_images || []) {
+    registerColorway(entry.color, entry.hex, entry.image_url);
+  }
+  for (const variant of product.variants || []) {
+    registerColorway(variant.color, variant.color_hex, variant.image_url || product.image_url || '');
+  }
+
+  if (colorways.length === 0) {
+    const fallbackId = `colorway-${++nextId}`;
+    colorways.push({
+      id: fallbackId,
+      color: 'Default',
+      hex: COLORWAY_SWATCH_PRESETS[0],
+      image_url: (product.image_url || '').trim(),
+      uploading: false,
+      error: null,
+    });
+  }
+
+  const coverMatch = product.image_url
+    ? colorways.find((c) => c.image_url === product.image_url)
+    : null;
+  const coverColorId = coverMatch?.id || pickCoverColorId(colorways);
+
+  const variants: VariantDraft[] = (product.variants || []).map((variant) => ({
+    id: `variant-${++nextId}`,
+    existingVariantId: variant.id,
+    colorId:
+      colorIdByName.get(String(variant.color || '').trim().toLowerCase()) ||
+      colorways[0]?.id ||
+      '',
+    size: variant.size,
+    sku: variant.sku,
+    skuTouched: true,
+    stock_quantity: String(variant.stock_quantity ?? 0),
+    price_override:
+      variant.price_override === null || variant.price_override === undefined
+        ? ''
+        : String(variant.price_override),
+  }));
+
+  return { colorways, coverColorId, variants, nextId };
 }
 
 function refreshAutoSkus(
@@ -260,48 +360,60 @@ const FormSection: React.FC<{
 );
 
 export interface CreateProductFormProps {
+  initialProduct?: AdminProduct | null;
   onCancel: () => void;
   onCreated: (product: AdminProduct) => void;
 }
 
 export const CreateProductForm: React.FC<CreateProductFormProps> = ({
+  initialProduct = null,
   onCancel,
   onCreated,
 }) => {
+  const isEditing = Boolean(initialProduct);
+  const initialEditorRef = useRef<ReturnType<typeof buildInitialEditorState> | null>(null);
+  if (!initialEditorRef.current) {
+    initialEditorRef.current = buildInitialEditorState(initialProduct || undefined);
+  }
+  const initialEditor = initialEditorRef.current;
+
   const { showToast } = useToast();
-  const idRef = useRef(1);
+  const idRef = useRef(initialEditor.nextId);
   const submittingRef = useRef(false);
 
-  const [name, setName] = useState('');
-  const [nameKm, setNameKm] = useState('');
-  const [slug, setSlug] = useState('');
-  const [slugTouched, setSlugTouched] = useState(false);
-  const [department, setDepartment] = useState<DepartmentValue>('APPAREL');
-  const [category, setCategory] = useState<string>(CREATE_PRODUCT_NATURES.APPAREL[0]);
-  const [audience, setAudience] = useState('Unisex');
-  const [basePrice, setBasePrice] = useState('');
-  const [compareAtPrice, setCompareAtPrice] = useState('');
-  const [description, setDescription] = useState('');
-  const [descriptionKm, setDescriptionKm] = useState('');
-  const [status, setStatus] = useState<PublishStatus>('active');
-  const [isFeatured, setIsFeatured] = useState(false);
-  const [isBestSeller, setIsBestSeller] = useState(false);
-  const [materialTech, setMaterialTech] = useState('');
-  const [fitNote, setFitNote] = useState('');
-  const [capacityWeight, setCapacityWeight] = useState('');
+  const [name, setName] = useState(initialProduct?.name || '');
+  const [nameKm, setNameKm] = useState(initialProduct?.name_km || '');
+  const [slug, setSlug] = useState(initialProduct?.slug || '');
+  const [slugTouched, setSlugTouched] = useState(Boolean(initialProduct?.slug || isEditing));
+  const [department, setDepartment] = useState<DepartmentValue>(
+    initialProduct?.department || 'APPAREL'
+  );
+  const [category, setCategory] = useState<string>(
+    initialProduct?.category || CREATE_PRODUCT_NATURES.APPAREL[0]
+  );
+  const [audience, setAudience] = useState(initialProduct?.audience || 'Unisex');
+  const [basePrice, setBasePrice] = useState(
+    initialProduct ? String(initialProduct.base_price ?? '') : ''
+  );
+  const [compareAtPrice, setCompareAtPrice] = useState(
+    initialProduct?.compare_at_price === null || initialProduct?.compare_at_price === undefined
+      ? ''
+      : String(initialProduct.compare_at_price)
+  );
+  const [description, setDescription] = useState(initialProduct?.description || '');
+  const [descriptionKm, setDescriptionKm] = useState(initialProduct?.description_km || '');
+  const [status, setStatus] = useState<PublishStatus>(
+    initialProduct ? (initialProduct.is_active ? 'active' : 'draft') : 'active'
+  );
+  const [isFeatured, setIsFeatured] = useState(Boolean(initialProduct?.is_featured));
+  const [isBestSeller, setIsBestSeller] = useState(Boolean(initialProduct?.is_best_seller));
+  const [materialTech, setMaterialTech] = useState(initialProduct?.material_tech || '');
+  const [fitNote, setFitNote] = useState(initialProduct?.fit_note || '');
+  const [capacityWeight, setCapacityWeight] = useState(initialProduct?.capacity_weight || '');
 
-  const [colorways, setColorways] = useState<ColorwayDraft[]>([
-    {
-      id: 'colorway-1',
-      color: '',
-      hex: COLORWAY_SWATCH_PRESETS[0],
-      image_url: '',
-      uploading: false,
-      error: null,
-    },
-  ]);
-  const [coverColorId, setCoverColorId] = useState<string | null>('colorway-1');
-  const [variants, setVariants] = useState<VariantDraft[]>([]);
+  const [colorways, setColorways] = useState<ColorwayDraft[]>(initialEditor.colorways);
+  const [coverColorId, setCoverColorId] = useState<string | null>(initialEditor.coverColorId);
+  const [variants, setVariants] = useState<VariantDraft[]>(initialEditor.variants);
   const [generateColorId, setGenerateColorId] = useState('');
   const [dragOverId, setDragOverId] = useState<string | null>(null);
 
@@ -342,12 +454,14 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
 
   const handleDepartmentChange = (nextDepartment: DepartmentValue) => {
     setDepartment(nextDepartment);
-    setCategory(CREATE_PRODUCT_NATURES[nextDepartment][0]);
-    const nextSizes = SIZE_PRESETS[nextDepartment];
     const nextCategory = CREATE_PRODUCT_NATURES[nextDepartment][0];
+    setCategory(nextCategory);
+    const nextSizes = SIZE_PRESETS[nextDepartment];
     setVariants((prev) =>
       refreshAutoSkus(
-        prev.filter((variant) => nextSizes.includes(variant.size)),
+        isEditing
+          ? prev
+          : prev.filter((variant) => nextSizes.includes(variant.size)),
         nextCategory,
         colorways
       )
@@ -666,6 +780,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
     }
 
     const preparedVariants: Array<{
+      existingVariantId?: string;
       size: string;
       color: string;
       color_hex: string;
@@ -687,7 +802,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
         );
         return;
       }
-      if (!sizeOptions.includes(variant.size)) {
+      if (!variant.existingVariantId && !sizeOptions.includes(variant.size)) {
         fail(`${label} has an unsupported size for ${department}.`);
         return;
       }
@@ -727,6 +842,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
       seenSkus.add(sku.toLowerCase());
 
       preparedVariants.push({
+        existingVariantId: variant.existingVariantId,
         size: variant.size,
         color: colorName,
         color_hex: normalizeHex(colorway.hex),
@@ -765,6 +881,75 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
     submittingRef.current = true;
     setSubmitting(true);
     try {
+      if (isEditing && initialProduct) {
+        const originalVariantIds = new Set(
+          (initialProduct.variants || []).map((v) => v.id)
+        );
+        const keptExistingIds = new Set(
+          preparedVariants
+            .map((v) => v.existingVariantId)
+            .filter((id): id is string => Boolean(id))
+        );
+        const deletedVariantIds = [...originalVariantIds].filter(
+          (id) => !keptExistingIds.has(id)
+        );
+
+        // Delete removed variants first so recreated SKUs/size-color combos don't collide.
+        for (let index = 0; index < deletedVariantIds.length; index += 1) {
+          setSubmitStage(
+            `Removing variants ${index + 1} of ${deletedVariantIds.length}...`
+          );
+          await adminFetch<{ id: string }>(
+            `/admin/products/${initialProduct.id}/variants/${deletedVariantIds[index]}`,
+            { method: 'DELETE' }
+          );
+        }
+
+        setSubmitStage('Saving product changes...');
+        const updated = await adminFetch<AdminProduct>(
+          `/admin/products/${initialProduct.id}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify(payload),
+          }
+        );
+
+        const savedVariants: AdminVariant[] = [];
+        for (let index = 0; index < preparedVariants.length; index += 1) {
+          const { existingVariantId, ...variantPayload } = preparedVariants[index];
+          setSubmitStage(`Saving variants ${index + 1} of ${preparedVariants.length}...`);
+          if (existingVariantId) {
+            const saved = await adminFetch<AdminVariant>(
+              `/admin/products/${initialProduct.id}/variants/${existingVariantId}`,
+              {
+                method: 'PATCH',
+                body: JSON.stringify(variantPayload),
+              }
+            );
+            savedVariants.push(saved);
+          } else {
+            const saved = await adminFetch<AdminVariant>(
+              `/admin/products/${initialProduct.id}/variants`,
+              {
+                method: 'POST',
+                body: JSON.stringify(variantPayload),
+              }
+            );
+            savedVariants.push(saved);
+          }
+        }
+
+        const completeProduct: AdminProduct = {
+          ...updated,
+          image_url: coverColorway.image_url.trim(),
+          color_images: payload.color_images,
+          variants: savedVariants,
+        };
+        showToast(`Updated "${updated.name}".`);
+        onCreated(completeProduct);
+        return;
+      }
+
       setSubmitStage('Creating product...');
       const created = await adminFetch<AdminProduct>('/admin/products', {
         method: 'POST',
@@ -775,7 +960,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
       try {
         for (let index = 0; index < preparedVariants.length; index += 1) {
           setSubmitStage(`Saving variants ${index + 1} of ${preparedVariants.length}...`);
-          const variant = preparedVariants[index];
+          const { existingVariantId: _unused, ...variant } = preparedVariants[index];
           const saved = await adminFetch<AdminVariant>(
             `/admin/products/${created.id}/variants`,
             {
@@ -814,7 +999,9 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
       );
       onCreated(completeProduct);
     } catch (err: any) {
-      const text = err?.message || 'Failed to create product.';
+      const text =
+        err?.message ||
+        (isEditing ? 'Failed to update product.' : 'Failed to create product.');
       setFormMessage({ type: 'error', text });
       showToast(text, 'error');
     } finally {
@@ -844,18 +1031,15 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
                 </button>
                 <div>
                   <h1 className="text-2xl font-black tracking-tight text-brand-black sm:text-3xl">
-                    Create Product
+                    {isEditing ? 'Edit Product' : 'Create Product'}
                   </h1>
                   <p className="mt-0.5 text-xs font-medium text-stone-500 sm:text-sm">
-                    Add catalog details, colorway images, and size variants.
+                    {isEditing
+                      ? 'Update catalog details, colorway images, and size variants.'
+                      : 'Add catalog details, colorway images, and size variants.'}
                   </p>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-[11px] font-extrabold text-stone-600 shadow-sm">
-                <ImageIcon className="h-3.5 w-3.5 text-brand-orange" />
-                {colorways.length} colourway{colorways.length === 1 ? '' : 's'} ·{' '}
-                {variants.length} variant{variants.length === 1 ? '' : 's'}
-              </span>
             </div>
 
             {formMessage && (
@@ -986,6 +1170,9 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
                   onChange={(event) => handleCategoryChange(event.target.value)}
                   className={`${inputClass} mt-1.5`}
                 >
+                  {!natureOptions.includes(category) && category && (
+                    <option value={category}>{category}</option>
+                  )}
                   {natureOptions.map((option) => (
                     <option key={option} value={option}>
                       {option}
@@ -1003,6 +1190,9 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
                   onChange={(event) => setAudience(event.target.value)}
                   className={`${inputClass} mt-1.5`}
                 >
+                  {!AUDIENCES.includes(audience) && audience && (
+                    <option value={audience}>{audience}</option>
+                  )}
                   {AUDIENCES.map((option) => (
                     <option key={option} value={option}>
                       {option}
@@ -1749,7 +1939,9 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
             {submitStage ||
               (isUploading
                 ? 'Uploading colourway images...'
-                : 'The product is created first, then its variants are saved.')}
+                : isEditing
+                  ? 'Changes to product details, colorways, and variants are saved together.'
+                  : 'The product is created first, then its variants are saved.')}
           </p>
           <div className="flex items-center gap-2">
             <button
@@ -1767,10 +1959,12 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
             >
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
               {submitting
-                ? submitStage || 'Creating...'
+                ? submitStage || (isEditing ? 'Saving...' : 'Creating...')
                 : isUploading
                   ? 'Uploading images...'
-                  : 'Create Product'}
+                  : isEditing
+                    ? 'Save Changes'
+                    : 'Create Product'}
             </button>
           </div>
         </div>

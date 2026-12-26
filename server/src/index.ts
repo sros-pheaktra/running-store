@@ -7,6 +7,8 @@ import productRoutes from './routes/productRoutes';
 import checkoutRoutes from './routes/checkoutRoutes';
 import webhookRoutes from './routes/webhookRoutes';
 import orderRoutes from './routes/orderRoutes';
+import reviewRoutes from './routes/reviewRoutes';
+import homeRoutes from './routes/homeRoutes';
 import adminRoutes from './routes/adminRoutes';
 import authRoutes from './routes/authRoutes';
 
@@ -59,9 +61,11 @@ app.get('/api/health', (_req, res) => {
 
 // Mount API routes
 app.use('/api/products', productRoutes);
+app.use('/api/home', homeRoutes);
 app.use('/api/checkout', checkoutRoutes);
 app.use('/api/webhooks', webhookRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/reviews', reviewRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 

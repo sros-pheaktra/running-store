@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { handlePayWayWebhook } from '../controllers/webhookController';
+import { handleBakongWebhook } from '../controllers/webhookController';
 
 const router = Router();
-router.post('/payway', handlePayWayWebhook);
+router.post('/bakong', handleBakongWebhook);
 
 export default router;

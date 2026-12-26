@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, MapPin, Package, RefreshCw } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Loader2, MapPin, Package } from 'lucide-react';
 import { ORDER_STATUSES, ORDER_STATUS_COPY } from '../../i18n/orderStatus';
 import { adminFetch } from './adminApi';
 import { AdminOrder, PaymentRecheckResult } from './types';
@@ -10,10 +10,19 @@ import {
   formatDateTime,
   formatUsd,
 } from './AdminBadges';
+import { useAdminRealtime } from './useAdminRealtime';
 import { useToast } from './Toast';
 
-type ZoneFilter = 'ALL' | 'PHNOM_PENH' | 'PROVINCE';
 type StatusFilter = 'ALL' | (typeof ORDER_STATUSES)[number];
+
+function resolveOrderMapUrl(order: AdminOrder): string | null {
+  const raw =
+    order.map_url ||
+    (typeof order.shipping_lat === 'number' && typeof order.shipping_lng === 'number'
+      ? `https://www.google.com/maps?q=${order.shipping_lat},${order.shipping_lng}`
+      : null);
+  return raw && /^https?:\/\//i.test(raw) ? raw : null;
+}
 
 export const OrdersSection: React.FC<{
   canManagePayments?: boolean;
@@ -23,7 +32,6 @@ export const OrdersSection: React.FC<{
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [zoneFilter, setZoneFilter] = useState<ZoneFilter>('ALL');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [recheckingId, setRecheckingId] = useState<string | null>(null);
@@ -31,26 +39,36 @@ export const OrdersSection: React.FC<{
     null
   );
 
-  const loadOrders = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadOrders = useCallback(async (showLoader = true) => {
+    if (showLoader) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const qs = new URLSearchParams();
-      if (zoneFilter !== 'ALL') qs.set('zone', zoneFilter);
       if (statusFilter !== 'ALL') qs.set('status', statusFilter);
       const query = qs.toString() ? `?${qs.toString()}` : '';
       const data = await adminFetch<AdminOrder[]>(`/admin/orders${query}`);
       setOrders(data || []);
+      if (showLoader) setError(null);
     } catch (err: any) {
-      setError(err?.message || 'Failed to load orders.');
+      if (showLoader) {
+        setError(err?.message || 'Failed to load orders.');
+      }
     } finally {
-      setLoading(false);
+      if (showLoader) setLoading(false);
     }
-  }, [zoneFilter, statusFilter]);
+  }, [statusFilter]);
 
   useEffect(() => {
-    void loadOrders();
+    void loadOrders(true);
   }, [loadOrders]);
+
+  useAdminRealtime({
+    channel: 'orders',
+    tables: ['orders', 'order_items'],
+    onUpdate: () => loadOrders(false),
+  });
 
   const handleStatusChange = async (orderId: string, nextStatus: string) => {
     setUpdatingId(orderId);
@@ -111,48 +129,11 @@ export const OrdersSection: React.FC<{
         <h1 className="text-2xl font-black tracking-tight text-brand-black sm:text-3xl">
           Order
         </h1>
-        <button
-          type="button"
-          onClick={() => void loadOrders()}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-50 disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
       </div>
 
       <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="block text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-              Delivery Zone
-            </label>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {(
-                [
-                  { value: 'ALL', label: 'All Zones' },
-                  { value: 'PHNOM_PENH', label: 'Phnom Penh ($1.50)' },
-                  { value: 'PROVINCE', label: 'Provinces ($2.00)' },
-                ] as const
-              ).map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setZoneFilter(option.value)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                    zoneFilter === option.value
-                      ? 'bg-brand-black text-brand-volt'
-                      : 'border border-stone-200 bg-white text-stone-600 hover:border-stone-400'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="w-full max-w-xs">
             <label
               className="block text-[11px] font-extrabold uppercase tracking-wider text-stone-400"
               htmlFor="order-status-filter"
@@ -172,6 +153,10 @@ export const OrdersSection: React.FC<{
                 </option>
               ))}
             </select>
+          </div>
+          <div className="inline-flex items-center gap-1.5 rounded-xl bg-stone-50 px-3 py-2 text-xs font-semibold text-stone-600">
+            <MapPin className="h-3.5 w-3.5 text-brand-orange" />
+            Flat shipping: $2.00 (Phnom Penh &amp; Provinces)
           </div>
         </div>
       </div>
@@ -199,6 +184,7 @@ export const OrdersSection: React.FC<{
           {orders.map((order) => {
             const items = order.order_items || [];
             const updating = updatingId === order.id;
+            const mapUrl = resolveOrderMapUrl(order);
             return (
               <div
                 key={order.id}
@@ -233,13 +219,26 @@ export const OrdersSection: React.FC<{
                       <span>{order.customer_phone}</span>
                       <span className="inline-flex items-center gap-1">
                         <MapPin className="h-3.5 w-3.5 text-stone-400" />
-                        {order.delivery_zone === 'PHNOM_PENH' ? 'Phnom Penh' : 'Provinces'} ·{' '}
-                        {formatUsd(order.shipping_fee)}
+                        Shipping {formatUsd(order.shipping_fee)}
                       </span>
                       <span>{formatDateTime(order.created_at)}</span>
                     </div>
-                    {order.shipping_address && (
-                      <p className="mt-1.5 text-xs text-stone-500">{order.shipping_address}</p>
+                    {(order.shipping_address || mapUrl) && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500">
+                        {order.shipping_address && <span>{order.shipping_address}</span>}
+                        {mapUrl && (
+                          <a
+                            href={mapUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-bold text-[#005D7E] hover:underline"
+                          >
+                            <MapPin className="h-3 w-3" />
+                            Open in Google Maps
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
                     )}
                   </div>
 

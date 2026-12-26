@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Loader2,
   Plus,
-  RefreshCw,
   Save,
   Search,
   ShieldCheck,
@@ -17,6 +16,7 @@ import { useAuth } from '../../context/AuthContext';
 import { adminFetch } from './adminApi';
 import { AdminUser } from './types';
 import { SectionState, formatDateTime } from './AdminBadges';
+import { useAdminRealtime } from './useAdminRealtime';
 import { useToast } from './Toast';
 
 type RoleValue = AdminUser['role'];
@@ -75,22 +75,50 @@ export const StaffSection: React.FC = () => {
   const [createError, setCreateError] = useState<string | null>(null);
 
   const loadUsers = useCallback(async (showLoader = true) => {
-    if (showLoader) setLoading(true);
-    setError(null);
+    if (showLoader) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const data = await adminFetch<AdminUser[]>('/admin/users');
-      setUsers(sortUsers(data || []));
-      setDrafts({});
+      const nextUsers = sortUsers(data || []);
+      setUsers(nextUsers);
+      if (showLoader) {
+        setError(null);
+        setDrafts({});
+      } else {
+        setDrafts((prev) => {
+          const validIds = new Set(nextUsers.map((u) => u.id));
+          let changed = false;
+          const next = { ...prev };
+          for (const [id, role] of Object.entries(prev)) {
+            const match = nextUsers.find((u) => u.id === id);
+            if (!validIds.has(id) || match?.role === role) {
+              delete next[id];
+              changed = true;
+            }
+          }
+          return changed ? next : prev;
+        });
+      }
     } catch (err: any) {
-      setError(err?.message || 'Failed to load user accounts.');
+      if (showLoader) {
+        setError(err?.message || 'Failed to load user accounts.');
+      }
     } finally {
-      setLoading(false);
+      if (showLoader) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadUsers();
+    void loadUsers(true);
   }, [loadUsers]);
+
+  // auth.users is not exposed via Supabase postgres_changes, so sync via polling + focus/visibility
+  useAdminRealtime({
+    channel: 'staff',
+    onUpdate: () => loadUsers(false),
+  });
 
   const stats = useMemo(
     () => ({
@@ -281,15 +309,6 @@ export const StaffSection: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void loadUsers()}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-50 disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
           <button
             type="button"
             onClick={openCreateModal}
@@ -631,7 +650,7 @@ export const StaffSection: React.FC = () => {
                     autoComplete="off"
                     value={createEmail}
                     onChange={(e) => setCreateEmail(e.target.value)}
-                    placeholder="staff@khmerpace.com"
+                    placeholder="staff@glit.com"
                     className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm focus:border-brand-black focus:outline-none"
                   />
                 </div>

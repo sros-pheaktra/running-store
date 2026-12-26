@@ -3,7 +3,8 @@ import {
   AlertTriangle,
   CalendarDays,
   DollarSign,
-  RefreshCw,
+  ExternalLink,
+  MapPin,
   ShoppingBag,
   Users,
 } from 'lucide-react';
@@ -16,28 +17,40 @@ import {
   formatDateTime,
   formatUsd,
 } from './AdminBadges';
+import { useAdminRealtime } from './useAdminRealtime';
 
 export const OverviewSection: React.FC = () => {
   const [data, setData] = useState<OverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(async (showLoader = true) => {
+    if (showLoader) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const result = await adminFetch<OverviewData>('/admin/overview');
       setData(result);
+      if (showLoader) setError(null);
     } catch (err: any) {
-      setError(err?.message || 'Failed to load overview data.');
+      if (showLoader) {
+        setError(err?.message || 'Failed to load overview data.');
+      }
     } finally {
-      setLoading(false);
+      if (showLoader) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void load();
+    void load(true);
   }, [load]);
+
+  useAdminRealtime({
+    channel: 'overview',
+    tables: ['orders', 'order_items', 'products', 'product_variants'],
+    onUpdate: () => load(false),
+  });
 
   return (
     <div className="space-y-6">
@@ -45,15 +58,6 @@ export const OverviewSection: React.FC = () => {
         <h1 className="text-2xl font-black tracking-tight text-brand-black sm:text-3xl">
           Overview
         </h1>
-        <button
-          type="button"
-          onClick={() => void load()}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-50 disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
       </div>
 
       <SectionState loading={loading && !data} error={error} onRetry={load}>
@@ -166,7 +170,7 @@ export const OverviewSection: React.FC = () => {
                       <tr>
                         <th className="px-5 py-3">Transaction</th>
                         <th className="px-4 py-3">Customer</th>
-                        <th className="px-4 py-3">Zone</th>
+                        <th className="px-4 py-3">Location</th>
                         <th className="px-4 py-3">Total</th>
                         <th className="px-4 py-3">Payment</th>
                         <th className="px-4 py-3">Order Status</th>
@@ -187,8 +191,33 @@ export const OverviewSection: React.FC = () => {
                               {order.customer_phone}
                             </div>
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-stone-700">
-                            {order.delivery_zone === 'PHNOM_PENH' ? 'Phnom Penh' : 'Provinces'}
+                          <td className="px-4 py-3 text-stone-700">
+                            {(() => {
+                              const rawMapUrl =
+                                order.map_url ||
+                                (typeof order.shipping_lat === 'number' &&
+                                typeof order.shipping_lng === 'number'
+                                  ? `https://www.google.com/maps?q=${order.shipping_lat},${order.shipping_lng}`
+                                  : null);
+                              const safeMapUrl =
+                                rawMapUrl && /^https?:\/\//i.test(rawMapUrl) ? rawMapUrl : null;
+                              return safeMapUrl ? (
+                                <a
+                                  href={safeMapUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 whitespace-nowrap font-bold text-[#005D7E] hover:underline"
+                                >
+                                  <MapPin className="h-3 w-3" />
+                                  Map
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              ) : (
+                                <span className="line-clamp-1 max-w-[180px] text-stone-500">
+                                  {order.shipping_address || formatUsd(order.shipping_fee)}
+                                </span>
+                              );
+                            })()}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 font-bold text-stone-800">
                             {formatUsd(order.total_amount)}

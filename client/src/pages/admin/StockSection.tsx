@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Loader2, Plus, RefreshCw, Save } from 'lucide-react';
+import { Loader2, Plus, Save } from 'lucide-react';
 import { adminFetch } from './adminApi';
 import { AdminProduct, AdminVariant } from './types';
 import { SectionState } from './AdminBadges';
+import { useAdminRealtime } from './useAdminRealtime';
 import { useToast } from './Toast';
 
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'S/M', 'L/XL', 'OS'];
@@ -306,22 +307,33 @@ export const StockSection: React.FC<{ canManageVariants?: boolean }> = ({
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<StockFilter>('all');
 
-  const loadProducts = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadProducts = useCallback(async (showLoader = true) => {
+    if (showLoader) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const data = await adminFetch<AdminProduct[]>('/admin/products');
       setProducts(data || []);
+      if (showLoader) setError(null);
     } catch (err: any) {
-      setError(err?.message || 'Failed to load stock.');
+      if (showLoader) {
+        setError(err?.message || 'Failed to load stock.');
+      }
     } finally {
-      setLoading(false);
+      if (showLoader) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadProducts();
+    void loadProducts(true);
   }, [loadProducts]);
+
+  useAdminRealtime({
+    channel: 'stock',
+    tables: ['products', 'product_variants'],
+    onUpdate: () => loadProducts(false),
+  });
 
   const stats = useMemo(() => {
     const allVariants = products.flatMap((p) => p.variants || []);
@@ -357,15 +369,6 @@ export const StockSection: React.FC<{ canManageVariants?: boolean }> = ({
         <h1 className="text-2xl font-black tracking-tight text-brand-black sm:text-3xl">
           Stock
         </h1>
-        <button
-          type="button"
-          onClick={() => void loadProducts()}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-50 disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
       </div>
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">

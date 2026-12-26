@@ -3,12 +3,15 @@ import { supabaseAdmin } from '../config/supabase';
 
 export type AppRole = 'admin' | 'staff' | 'customer';
 
+export interface AuthUser {
+  id: string;
+  email?: string;
+  role?: AppRole;
+  user_metadata?: Record<string, unknown>;
+}
+
 export interface AuthenticatedRequest extends Request {
-  user?: {
-    id: string;
-    email?: string;
-    role?: AppRole;
-  };
+  user?: AuthUser;
 }
 
 /** Normalizes app_metadata.role case-insensitively; anything unknown is a customer. */
@@ -36,11 +39,12 @@ async function resolveUser(req: AuthenticatedRequest) {
     id: data.user.id,
     email: data.user.email,
     role: normalizeRole(data.user.app_metadata?.role),
+    user_metadata: data.user.user_metadata,
   };
 }
 
 async function authenticate(req: AuthenticatedRequest): Promise<
-  | { ok: true; user: { id: string; email?: string; role: AppRole } }
+  | { ok: true; user: AuthUser }
   | { ok: false; status: 401; message: string }
 > {
   const authHeader = req.headers.authorization;
@@ -67,6 +71,7 @@ async function authenticate(req: AuthenticatedRequest): Promise<
       id: data.user.id,
       email: data.user.email,
       role: normalizeRole(data.user.app_metadata?.role),
+      user_metadata: data.user.user_metadata,
     },
   };
 }

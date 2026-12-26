@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
-import { paywayConfig } from '../config/payway';
-import { PaymentSyncError, syncPayWayPayment } from '../services/paymentSync';
+import { bakongConfig } from '../config/bakong';
+import { PaymentSyncError, syncBakongPayment } from '../services/paymentSync';
 import { AuthenticatedRequest, normalizeRole } from '../middleware/authMiddleware';
 
 const ALLOWED_SIZES = [
@@ -584,7 +584,15 @@ export async function updateAdminProduct(req: Request, res: Response) {
     }
     if (Object.prototype.hasOwnProperty.call(body, 'image_url')) {
       const rawImage = typeof body.image_url === 'string' ? body.image_url.trim() : '';
-      updates.image_url = rawImage || placeholderImageUrl(String(updates.name ?? existing.name));
+      const colorImagesForFallback =
+        updates.color_images !== undefined
+          ? (updates.color_images as NormalizedColorImage[])
+          : sanitizeColorImages(existing.color_images);
+      updates.image_url =
+        rawImage ||
+        colorImagesForFallback[0]?.image_url ||
+        trimOrNull(existing.image_url) ||
+        placeholderImageUrl(String(updates.name ?? existing.name));
     }
 
     let product = existing;
@@ -605,11 +613,12 @@ export async function updateAdminProduct(req: Request, res: Response) {
       product = data;
     }
 
-    if (Object.prototype.hasOwnProperty.call(body, 'image_url')) {
-      const imageUrl = String(updates.image_url);
+    // Only sync a single image across all variants when explicitly requested.
+    // Otherwise, individual colorway images are preserved per variant.
+    if (body.sync_variant_images === true && updates.image_url) {
       const { error: variantImageError } = await supabaseAdmin
         .from('product_variants')
-        .update({ image_url: imageUrl })
+        .update({ image_url: String(updates.image_url) })
         .eq('product_id', productId);
       if (variantImageError) throw new Error(variantImageError.message);
     }
@@ -768,7 +777,10 @@ export async function getAdminOverview(_req: Request, res: Response) {
         tran_id,
         customer_name,
         customer_phone,
-        delivery_zone,
+        shipping_address,
+        shipping_lat,
+        shipping_lng,
+        map_url,
         shipping_fee,
         total_amount,
         payment_status,
@@ -840,11 +852,6 @@ export async function getAdminOverview(_req: Request, res: Response) {
       console.error('Admin overview active users error:', usersErr);
     }
 
-    const phnomPenhOrders = allOrders.filter(
-      (o: any) => o.delivery_zone === 'PHNOM_PENH'
-    ).length;
-    const provinceOrders = allOrders.filter((o: any) => o.delivery_zone === 'PROVINCE').length;
-
     const lowStockVariants = (lowStockRows || []).map((row: any) => {
       const product = Array.isArray(row.product) ? row.product[0] : row.product;
       return {
@@ -864,8 +871,6 @@ export async function getAdminOverview(_req: Request, res: Response) {
         total_revenue: Number(totalRevenue.toFixed(2)),
         paid_orders: paidOrders.length,
         low_stock_count: lowStockVariants.length,
-        phnom_penh_orders: phnomPenhOrders,
-        province_orders: provinceOrders,
         total_orders: allOrders.length,
         orders_today: ordersToday,
         active_users: activeUsers,
@@ -888,10 +893,14 @@ export async function listAdminPayments(_req: Request, res: Response) {
         tran_id,
         customer_name,
         customer_phone,
-        delivery_zone,
+        shipping_lat,
+        shipping_lng,
+        map_url,
         shipping_fee,
         total_amount,
         payment_status,
+        payment_provider,
+        payment_md5,
         order_status,
         created_at
       `)
@@ -903,7 +912,7 @@ export async function listAdminPayments(_req: Request, res: Response) {
       success: true,
       data: {
         transactions: data || [],
-        shipping_fees: paywayConfig.shippingFees,
+        shipping_fee: bakongConfig.shippingFee,
       },
     });
   } catch (err: any) {
@@ -919,7 +928,7 @@ export async function recheckAdminPayment(req: Request, res: Response) {
       return res.status(400).json({ success: false, message: 'tranId is required' });
     }
 
-    const result = await syncPayWayPayment(tranId);
+    const result = await syncBakongPayment(tranId);
     return res.json({ success: true, data: result });
   } catch (err: any) {
     console.error('Re-check payment error:', err);
@@ -966,7 +975,7 @@ export async function addProductVariant(req: Request, res: Response) {
     }
 
     const normalizedColor = String(color).trim();
-    const productName = String(product.name || 'KHMER PACE');
+    const productName = String(product.name || 'Glit');
     const colorImages = sanitizeColorImages(product.color_images);
     const existingVariant: any = Array.isArray(product.variants) ? product.variants[0] : null;
     const resolvedImage =
@@ -1015,9 +1024,183 @@ export async function addProductVariant(req: Request, res: Response) {
   }
 }
 
+export async function updateProductVariant(req: Request, res: Response) {
+  try {
+    const { productId, variantId } = req.params;
+    if (!productId || !variantId) {
+      return res.status(400).json({
+        success: false,
+        message: 'productId and variantId are required',
+      });
+    }
+
+    const { data: existing, error: existingError } = await supabaseAdmin
+      .from('product_variants')
+      .select('*')
+      .eq('id', variantId)
+      .eq('product_id', productId)
+      .maybeSingle();
+
+    if (existingError) throw new Error(existingError.message);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Variant not found' });
+    }
+
+    const body = req.body || {};
+    const updates: Record<string, unknown> = {};
+
+    if (body.size !== undefined) {
+      try {
+        updates.size = normalizeSize(body.size);
+      } catch (validationError: any) {
+        return res.status(400).json({ success: false, message: validationError.message });
+      }
+    }
+
+    if (body.color !== undefined) {
+      const color = String(body.color).trim();
+      if (!color) {
+        return res.status(400).json({ success: false, message: 'color is required' });
+      }
+      updates.color = color;
+    }
+
+    if (body.color_hex !== undefined || body.color !== undefined) {
+      updates.color_hex = resolveColorHex(
+        String(updates.color ?? existing.color),
+        body.color_hex ?? existing.color_hex
+      );
+    }
+
+    if (body.sku !== undefined) {
+      const sku = String(body.sku).trim();
+      if (!sku) {
+        return res.status(400).json({ success: false, message: 'sku is required' });
+      }
+      updates.sku = sku.slice(0, 100);
+    }
+
+    if (body.stock_quantity !== undefined) {
+      const stock = Number(body.stock_quantity);
+      if (!Number.isFinite(stock) || !Number.isInteger(stock) || stock < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'stock_quantity must be a non-negative integer',
+        });
+      }
+      updates.stock_quantity = stock;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body, 'price_override')) {
+      try {
+        updates.price_override = parseOptionalNonNegative(
+          body.price_override,
+          'price_override'
+        );
+      } catch (validationError: any) {
+        return res.status(400).json({ success: false, message: validationError.message });
+      }
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body, 'image_url')) {
+      const imageUrl = trimOrNull(body.image_url);
+      if (imageUrl) {
+        updates.image_url = imageUrl;
+      }
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.json({ success: true, data: existing });
+    }
+
+    const { data: updated, error } = await supabaseAdmin
+      .from('product_variants')
+      .update(updates)
+      .eq('id', variantId)
+      .eq('product_id', productId)
+      .select('*')
+      .single();
+
+    if (error || !updated) {
+      if (error?.code === '23505') {
+        return res.status(409).json({
+          success: false,
+          message: /sku/i.test(error.message || '')
+            ? `A variant with SKU "${updates.sku ?? existing.sku}" already exists.`
+            : `A ${updates.size ?? existing.size} / ${updates.color ?? existing.color} variant already exists for this product.`,
+        });
+      }
+      throw new Error(error?.message || 'Failed to update product variant');
+    }
+
+    return res.json({ success: true, data: updated });
+  } catch (err: any) {
+    console.error('Update variant error:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+export async function deleteProductVariant(req: Request, res: Response) {
+  try {
+    const { productId, variantId } = req.params;
+    if (!productId || !variantId) {
+      return res.status(400).json({
+        success: false,
+        message: 'productId and variantId are required',
+      });
+    }
+
+    const { data: existing, error: existingError } = await supabaseAdmin
+      .from('product_variants')
+      .select('id, size, color, sku')
+      .eq('id', variantId)
+      .eq('product_id', productId)
+      .maybeSingle();
+
+    if (existingError) throw new Error(existingError.message);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Variant not found' });
+    }
+
+    const { count, error: refError } = await supabaseAdmin
+      .from('order_items')
+      .select('id', { count: 'exact', head: true })
+      .eq('variant_id', variantId);
+
+    if (refError) throw new Error(refError.message);
+    if ((count ?? 0) > 0) {
+      return res.status(409).json({
+        success: false,
+        message: `Cannot delete variant ${existing.size} / ${existing.color} (${existing.sku}) because it appears in existing orders. Set its stock to 0 instead.`,
+      });
+    }
+
+    const { error: deleteError } = await supabaseAdmin
+      .from('product_variants')
+      .delete()
+      .eq('id', variantId)
+      .eq('product_id', productId);
+
+    if (deleteError) {
+      if (deleteError.code === '23503') {
+        return res.status(409).json({
+          success: false,
+          message: `Cannot delete variant ${existing.size} / ${existing.color} because it is referenced by existing records.`,
+        });
+      }
+      throw new Error(deleteError.message);
+    }
+
+    return res.json({ success: true, data: { id: variantId } });
+  } catch (err: any) {
+    console.error('Delete variant error:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
 export async function listAdminOrders(req: Request, res: Response) {
   try {
-    const { status, zone } = req.query;
+    const { status } = req.query;
 
     let query = supabaseAdmin
       .from('orders')
@@ -1026,8 +1209,10 @@ export async function listAdminOrders(req: Request, res: Response) {
         tran_id,
         customer_name,
         customer_phone,
-        delivery_zone,
         shipping_address,
+        shipping_lat,
+        shipping_lng,
+        map_url,
         shipping_fee,
         total_amount,
         payment_status,
@@ -1046,10 +1231,6 @@ export async function listAdminOrders(req: Request, res: Response) {
     if (status && status !== 'ALL') {
       query = query.eq('order_status', String(status));
     }
-    if (zone && zone !== 'ALL') {
-      query = query.eq('delivery_zone', String(zone));
-    }
-
     const { data, error } = await query;
     if (error) throw new Error(error.message);
 

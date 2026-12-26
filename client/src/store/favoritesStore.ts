@@ -25,7 +25,7 @@ export const useFavoritesStore = create<FavoritesStore>()(
       clearFavorites: () => set({ productIds: [] }),
     }),
     {
-      name: 'khmer-pace-favorites-v1',
+      name: 'glit-favorites-v1',
       partialize: (state) => ({ productIds: state.productIds }),
     }
   )

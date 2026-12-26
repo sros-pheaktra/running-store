@@ -13,7 +13,7 @@ interface LanguageContextValue {
   t: (key: TranslationKey, vars?: TranslationVars) => string;
 }
 
-const STORAGE_KEY = 'khmer-pace-language';
+const STORAGE_KEY = 'glit-language';
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 

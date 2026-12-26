@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { X, Plus, Minus, Trash2, ShoppingBag } from 'lucide-react';
 import { useCartStore } from '../store/cartStore';
@@ -8,13 +8,33 @@ export const CartDrawer: React.FC = () => {
   const { items, isOpen, closeCart, updateQuantity, removeItem, getSubtotal } = useCartStore();
   const { t } = useLanguage();
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeCart();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, closeCart]);
+
   if (!isOpen) return null;
 
   const subtotal = getSubtotal();
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[2px]">
-      <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
+    <div
+      data-cart-drawer=""
+      className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[2px]"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) closeCart();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('cart.header')}
+        className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl"
+      >
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <div className="flex items-center gap-2">
             <ShoppingBag className="h-5 w-5 text-brand-black" />
@@ -128,11 +148,11 @@ export const CartDrawer: React.FC = () => {
               {t('cart.deliveryNote')}
             </p>
             <Link
-              to="/checkout"
+              to="/cart"
               onClick={closeCart}
               className="mt-4 block w-full rounded-xl bg-brand-black py-3 text-center text-sm font-bold text-white transition hover:bg-brand-slate"
             >
-              {t('cart.checkout')}
+              {t('cart.viewCart')}
             </Link>
           </div>
         )}

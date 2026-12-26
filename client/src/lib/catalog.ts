@@ -104,14 +104,8 @@ export function getFallbackProducts(filters: CatalogFilters = {}): Product[] {
 
 /** Maps the four Home category tiles to catalog query strings. */
 export const HOME_COLLECTIONS = {
-  tops: `/catalog?department=APPAREL&categories=${encodeURIComponent(
-    'Short Sleeves T-Shirt,Tank Top,Long-Sleeved T-Shirt'
-  )}`,
-  shorts: '/catalog?department=APPAREL&category=Shorts',
-  hydration: `/catalog?department=ACCESSORIES&categories=${encodeURIComponent(
-    'Flask,Hydration Vest,Smartphone Belt'
-  )}`,
-  caps: `/catalog?department=ACCESSORIES&categories=${encodeURIComponent(
-    'Cap,Visor,Sunglasses,Headband'
-  )}`,
+  apparel: '/catalog?department=APPAREL',
+  footwear: '/catalog?department=FOOTWEAR',
+  accessories: '/catalog?department=ACCESSORIES',
+  support: '/catalog?department=SUPPORT',
 } as const;
