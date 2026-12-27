@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
 import { bakongConfig } from '../config/bakong';
 import { PaymentSyncError, syncBakongPayment } from '../services/paymentSync';
+import { reconcilePendingPayments } from '../services/paymentReconciliation';
+import { getBakongQuotaStatus } from '../services/bakongQuota';
 import { AuthenticatedRequest, normalizeRole } from '../middleware/authMiddleware';
 
 const ALLOWED_SIZES = [
@@ -924,16 +926,120 @@ export async function listAdminPayments(_req: Request, res: Response) {
 export async function recheckAdminPayment(req: Request, res: Response) {
   try {
     const tranId = String(req.params.tranId || '');
+    const hash = String(req.body?.hash || req.query?.hash || '');
+    const md5 = String(req.body?.md5 || req.query?.md5 || '');
+    const shortHash = String(req.body?.short_hash || req.body?.shortHash || req.query?.short_hash || '');
+    const fromAccountId = String(req.body?.from_account_id || req.body?.bank_id || req.query?.from_account_id || '');
     if (!tranId) {
       return res.status(400).json({ success: false, message: 'tranId is required' });
     }
 
-    const result = await syncBakongPayment(tranId);
+    const result = await syncBakongPayment(tranId, undefined, hash, md5, shortHash, fromAccountId);
     return res.json({ success: true, data: result });
   } catch (err: any) {
     console.error('Re-check payment error:', err);
     const statusCode = err instanceof PaymentSyncError ? err.statusCode : 500;
     return res.status(statusCode).json({ success: false, message: err.message });
+  }
+}
+
+export function getAdminBakongQuota(_req: Request, res: Response) {
+  return res.json({ success: true, data: getBakongQuotaStatus() });
+}
+
+export async function recheckAllPendingPayments(_req: Request, res: Response) {
+  try {
+    const summary = await reconcilePendingPayments({ limit: 50, bypassCooldown: true });
+    return res.json({ success: true, data: summary });
+  } catch (err: any) {
+    console.error('Recheck all pending payments error:', err);
+    return res.status(500).json({ success: false, message: err?.message || 'Failed to reconcile pending payments' });
+  }
+}
+
+/**
+ * Manual fallback for confirmed-received payments when Bakong verification API is unavailable.
+ * Safe/idempotent: deducts stock via RPC (same as auto verification) then marks PAID.
+ */
+export async function markAdminPaymentPaid(req: Request, res: Response) {
+  try {
+    const tranId = String(req.params.tranId || '').trim();
+    const note = String(req.body?.note || '').trim().slice(0, 500);
+    if (!tranId) {
+      return res.status(400).json({ success: false, message: 'tranId is required' });
+    }
+
+    const { data: order, error: fetchError } = await supabaseAdmin
+      .from('orders')
+      .select('id, tran_id, payment_status, total_amount')
+      .eq('tran_id', tranId)
+      .single();
+
+    if (fetchError || !order) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    if (order.payment_status === 'PAID') {
+      return res.json({
+        success: true,
+        data: {
+          tran_id: order.tran_id,
+          payment_status: 'PAID',
+          is_paid: true,
+          already_paid: true,
+          message: 'Order already marked PAID',
+        },
+      });
+    }
+
+    const { error: stockError } = await supabaseAdmin.rpc('deduct_variant_stock', {
+      p_order_id: order.id,
+    });
+    if (stockError) {
+      return res.status(500).json({
+        success: false,
+        message: `Stock deduction failed: ${stockError.message}`,
+      });
+    }
+
+    const now = new Date().toISOString();
+    const confirmedBy = (req as AuthenticatedRequest).user?.id || null;
+    const baseUpdate: Record<string, unknown> = { payment_status: 'PAID' };
+    // Best-effort audit fields (columns added by migration; ignore if absent).
+    const auditUpdate: Record<string, unknown> = {
+      ...baseUpdate,
+      payment_confirmed_at: now,
+      payment_confirmed_by: confirmedBy,
+      payment_note: note || 'Manually marked paid (funds confirmed)',
+    };
+
+    let { error: updateError } = await supabaseAdmin
+      .from('orders')
+      .update(auditUpdate)
+      .eq('id', order.id);
+
+    if (updateError && /payment_confirmed_at|payment_confirmed_by|payment_note|column/i.test(updateError.message)) {
+      const retry = await supabaseAdmin.from('orders').update(baseUpdate).eq('id', order.id);
+      updateError = retry.error;
+    }
+
+    if (updateError) {
+      return res.status(500).json({ success: false, message: updateError.message });
+    }
+
+    return res.json({
+      success: true,
+      data: {
+        tran_id: order.tran_id,
+        payment_status: 'PAID',
+        is_paid: true,
+        already_paid: false,
+        message: note || 'Order manually marked as PAID (funds confirmed)',
+      },
+    });
+  } catch (err: any) {
+    console.error('Manual mark-paid error:', err);
+    return res.status(500).json({ success: false, message: err.message || 'Failed to mark payment as paid' });
   }
 }
 
@@ -1198,34 +1304,46 @@ export async function deleteProductVariant(req: Request, res: Response) {
   }
 }
 
+const ADMIN_ORDER_SELECT = `
+  id,
+  tran_id,
+  customer_name,
+  customer_phone,
+  shipping_address,
+  shipping_lat,
+  shipping_lng,
+  map_url,
+  shipping_fee,
+  total_amount,
+  payment_status,
+  order_status,
+  payment_note,
+  created_at,
+  order_items (
+    id,
+    variant_id,
+    product_name_snapshot,
+    variant_snapshot,
+    quantity,
+    unit_price,
+    variant:product_variants (
+      id,
+      sku,
+      image_url,
+      size,
+      color,
+      stock_quantity
+    )
+  )
+`;
+
 export async function listAdminOrders(req: Request, res: Response) {
   try {
     const { status } = req.query;
 
     let query = supabaseAdmin
       .from('orders')
-      .select(`
-        id,
-        tran_id,
-        customer_name,
-        customer_phone,
-        shipping_address,
-        shipping_lat,
-        shipping_lng,
-        map_url,
-        shipping_fee,
-        total_amount,
-        payment_status,
-        order_status,
-        created_at,
-        order_items (
-          id,
-          product_name_snapshot,
-          variant_snapshot,
-          quantity,
-          unit_price
-        )
-      `)
+      .select(ADMIN_ORDER_SELECT)
       .order('created_at', { ascending: false });
 
     if (status && status !== 'ALL') {
@@ -1237,6 +1355,31 @@ export async function listAdminOrders(req: Request, res: Response) {
     return res.json({ success: true, data: data || [] });
   } catch (err: any) {
     console.error('List admin orders error:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+export async function getAdminOrderById(req: Request, res: Response) {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      return res.status(400).json({ success: false, message: 'Order id is required' });
+    }
+
+    const { data, error } = await supabaseAdmin
+      .from('orders')
+      .select(ADMIN_ORDER_SELECT)
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error) throw new Error(error.message);
+    if (!data) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    return res.json({ success: true, data });
+  } catch (err: any) {
+    console.error('Get admin order error:', err);
     return res.status(500).json({ success: false, message: err.message });
   }
 }

@@ -144,9 +144,6 @@ export const CartDrawer: React.FC = () => {
                 ${subtotal.toFixed(2)}
               </span>
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-stone-500">
-              {t('cart.deliveryNote')}
-            </p>
             <Link
               to="/cart"
               onClick={closeCart}

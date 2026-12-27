@@ -232,6 +232,8 @@ export const en = {
   'checkout.addressHint': 'Add house number, street, and any landmark. The map pin is saved with your order.',
   'checkout.locationRequired': 'Please enter your delivery address.',
   'checkout.flatShippingNote': 'Flat $2.00 delivery across Phnom Penh and provinces.',
+  'checkout.verifyUnavailable':
+    'Bakong verification is temporarily unavailable. We will keep checking your payment automatically.',
   'checkout.fullName': 'Full Name',
   'checkout.namePlaceholder': 'Sokha Meas',
   'checkout.phone': 'Phone Number',
@@ -289,6 +291,7 @@ export const en = {
   'khqr.expired':
     'KHQR session expired. Please generate a new QR code to complete payment.',
   'khqr.txnId': 'Txn ID',
+  'khqr.expiresIn': 'Expires in',
   'khqr.closeEdit': 'Close & Edit Checkout',
   'khqr.qrAlt': 'Bakong KHQR Payment Code',
 

@@ -38,12 +38,23 @@ export interface AdminProduct {
   variants: AdminVariant[];
 }
 
+export interface AdminOrderItemVariant {
+  id: string;
+  sku: string;
+  image_url: string;
+  size: string;
+  color: string;
+  stock_quantity: number;
+}
+
 export interface AdminOrderItem {
   id: string;
+  variant_id?: string | null;
   product_name_snapshot: string;
   variant_snapshot: string;
   quantity: number;
   unit_price: number;
+  variant?: AdminOrderItemVariant | AdminOrderItemVariant[] | null;
 }
 
 export interface AdminOrder {
@@ -59,6 +70,7 @@ export interface AdminOrder {
   total_amount: number;
   payment_status: 'PENDING' | 'PAID' | 'FAILED';
   order_status: string;
+  payment_note?: string | null;
   created_at: string;
   order_items?: AdminOrderItem[];
 }

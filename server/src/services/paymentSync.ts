@@ -1,5 +1,32 @@
 import { supabaseAdmin } from '../config/supabase';
-import { verifyBakongTransactionByMd5 } from './bakongService';
+import {
+  BakongCheckResult,
+  extractBakongTransactionHash,
+  verifyBakongTransactionByHash,
+  verifyBakongTransactionByMd5,
+  verifyBakongTransactionByShortHash,
+} from './bakongService';
+import { isBakongPaused } from './bakongQuota';
+
+function normalizeFullHash(value: unknown): string | null {
+  const clean = String(value || '').trim().toLowerCase();
+  return /^[a-f0-9]{64}$/.test(clean) ? clean : null;
+}
+
+function normalizeMd5(value: unknown): string | null {
+  const clean = String(value || '').trim().toLowerCase();
+  return /^[a-f0-9]{32}$/.test(clean) ? clean : null;
+}
+
+function normalizeShortHash(value: unknown): string | null {
+  const clean = String(value || '').trim().toLowerCase();
+  return /^[a-f0-9]{8}$/.test(clean) ? clean : null;
+}
+
+function normalizeBankId(value: unknown): string | null {
+  const clean = String(value || '').trim();
+  return clean ? clean.slice(0, 100) : null;
+}
 
 export class PaymentSyncError extends Error {
   statusCode: number;
@@ -23,10 +50,17 @@ export interface PaymentSyncResult {
  * Verifies a Bakong KHQR transaction server-to-server and syncs the local order record.
  * Shared by the Bakong webhook and the admin "Re-check status" action.
  */
-export async function syncBakongPayment(tranId: string): Promise<PaymentSyncResult> {
+export async function syncBakongPayment(
+  tranId: string,
+  verificationOverride?: BakongCheckResult,
+  providedHash?: string,
+  providedMd5?: string,
+  providedShortHash?: string,
+  providedFromAccountId?: string
+): Promise<PaymentSyncResult> {
   const { data: order, error: fetchError } = await supabaseAdmin
     .from('orders')
-    .select('id, tran_id, payment_status, payment_md5, total_amount')
+    .select('id, tran_id, payment_status, payment_md5, payment_hash, total_amount')
     .eq('tran_id', tranId)
     .single();
 
@@ -49,11 +83,104 @@ export async function syncBakongPayment(tranId: string): Promise<PaymentSyncResu
     throw new PaymentSyncError('Order has no Bakong KHQR MD5 to verify', 400);
   }
 
-  let verification;
-  try {
-    verification = await verifyBakongTransactionByMd5(order.payment_md5);
-  } catch (err: any) {
-    throw new PaymentSyncError(err?.message || 'Bakong verification failed', 502);
+  let verification: BakongCheckResult | undefined;
+  const rawManual = String(providedHash || providedMd5 || providedShortHash || '').trim().toLowerCase();
+  const cleanProvidedHash = normalizeFullHash(providedHash) || (normalizeFullHash(rawManual) ?? null);
+  const cleanProvidedMd5 =
+    normalizeMd5(providedMd5) ||
+    normalizeMd5(providedHash) ||
+    normalizeMd5(rawManual) ||
+    null;
+  const cleanProvidedShortHash =
+    normalizeShortHash(providedShortHash) ||
+    // allow short hash typed into the generic proof field
+    ((!cleanProvidedHash && !cleanProvidedMd5 && /^[a-f0-9]{8}$/.test(rawManual)) ? rawManual : null);
+  const cleanFromAccountId = normalizeBankId(providedFromAccountId);
+  const storedHash = normalizeFullHash(order.payment_hash);
+  const hashToCheck = cleanProvidedHash || storedHash;
+  const md5ToCheck = cleanProvidedMd5 || String(order.payment_md5 || '').trim().toLowerCase() || null;
+
+  // If a manual proof was provided, it must be a supported format.
+  if (rawManual && !cleanProvidedHash && !cleanProvidedMd5 && !cleanProvidedShortHash) {
+    throw new PaymentSyncError(
+      'Invalid proof. Enter the 8-character Bakong Hash #, a 32-character MD5, or a 64-character transaction hash.',
+      400
+    );
+  }
+
+  // For manual MD5 input, only allow the MD5 that belongs to this order.
+  if (cleanProvidedMd5 && String(order.payment_md5 || '').trim().toLowerCase() !== cleanProvidedMd5) {
+    throw new PaymentSyncError('The provided MD5 does not match this order.', 400);
+  }
+
+  if (verificationOverride) {
+    verification = verificationOverride;
+  } else {
+    const errors: any[] = [];
+
+    // If the customer provided the 8-char Bakong Hash # from their receipt, verify by short hash.
+    if (cleanProvidedShortHash) {
+      try {
+        const shortResult = await verifyBakongTransactionByShortHash({
+          hash: cleanProvidedShortHash,
+          amount: Number(order.total_amount),
+          currency: 'USD',
+        });
+
+        // Optional safety check: if a bank/account ID was provided, make sure it matches the payer/receiver.
+        if (shortResult.isPaid && cleanFromAccountId) {
+          const paidData = (shortResult.rawResponse as any)?.data;
+          const from = String(paidData?.fromAccountId || '').trim().toLowerCase();
+          const to = String(paidData?.toAccountId || '').trim().toLowerCase();
+          const given = cleanFromAccountId.trim().toLowerCase();
+          if (from && to && given !== from && given !== to) {
+            throw new PaymentSyncError('The provided Bank ID does not match this transaction.', 400);
+          }
+        }
+
+        if (shortResult.isPaid || shortResult.notFound) {
+          verification = shortResult;
+        } else {
+          errors.push(new Error('Bakong short-hash check did not confirm this transaction'));
+        }
+      } catch (err) {
+        if (err instanceof PaymentSyncError) throw err;
+        errors.push(err);
+      }
+    }
+
+    // Prefer explicit MD5 verification (manual MD5 or the order's stored KHQR MD5).
+    if (!verification && md5ToCheck) {
+      try {
+        const md5Result = await verifyBakongTransactionByMd5(md5ToCheck);
+        if (md5Result.isPaid || md5Result.notFound) {
+          verification = md5Result;
+        } else {
+          errors.push(new Error('Bakong MD5 check did not confirm this transaction'));
+        }
+      } catch (err) {
+        errors.push(err);
+      }
+    }
+
+    // Fall back to full hash check when MD5 is unavailable/inconclusive (or when a hash was provided).
+    if ((!verification || (verification.notFound && !verification.isPaid && cleanProvidedHash)) && hashToCheck && !isBakongPaused()) {
+      try {
+        const hashResult = await verifyBakongTransactionByHash(hashToCheck);
+        if (hashResult.isPaid || (hashResult.notFound && !cleanProvidedHash)) {
+          verification = hashResult;
+        } else if (!verification) {
+          errors.push(new Error('Bakong hash check did not find this transaction'));
+        }
+      } catch (err) {
+        errors.push(err);
+      }
+    }
+
+    if (!verification) {
+      const lastError = errors[errors.length - 1];
+      throw new PaymentSyncError(lastError?.message || 'Bakong verification failed', 502);
+    }
   }
 
   // A pending/unpaid QR returns errorCode 1 (not found) — keep the order PENDING.
@@ -104,10 +231,25 @@ export async function syncBakongPayment(tranId: string): Promise<PaymentSyncResu
     throw new PaymentSyncError(`Stock deduction failed: ${stockError.message}`, 500);
   }
 
-  const { error: updateError } = await supabaseAdmin
+  // Persist the full transaction hash so future re-checks can use check_transaction_by_hash.
+  const paidHash =
+    extractBakongTransactionHash(verification.rawResponse) || cleanProvidedHash || storedHash;
+  const paidUpdate: Record<string, unknown> = { payment_status: 'PAID' };
+  if (paidHash) paidUpdate.payment_hash = paidHash;
+
+  let { error: updateError } = await supabaseAdmin
     .from('orders')
-    .update({ payment_status: 'PAID' })
+    .update(paidUpdate)
     .eq('id', order.id);
+
+  // Best-effort if the payment_hash migration has not been applied yet.
+  if (updateError && /payment_hash|column/i.test(updateError.message)) {
+    const retry = await supabaseAdmin
+      .from('orders')
+      .update({ payment_status: 'PAID' })
+      .eq('id', order.id);
+    updateError = retry.error;
+  }
 
   if (updateError) {
     throw new PaymentSyncError(updateError.message, 500);

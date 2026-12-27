@@ -26,6 +26,9 @@ coverage/
 supabase/.temp/
 supabase/.branches/
 
+# Bakong API daily quota state
+.bakong-usage.json
+
 # Logs
 logs/
 *.log

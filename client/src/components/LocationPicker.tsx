@@ -130,6 +130,13 @@ export const LocationPicker: React.FC<Props> = ({
   const [locating, setLocating] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
   const [linkInput, setLinkInput] = useState(value.mapUrl || '');
+  const valueRef = useRef(value);
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => {
+    valueRef.current = value;
+    onChangeRef.current = onChange;
+  }, [value, onChange]);
 
   const lat = typeof value.lat === 'number' ? value.lat : DEFAULT_CENTER.lat;
   const lng = typeof value.lng === 'number' ? value.lng : DEFAULT_CENTER.lng;
@@ -148,8 +155,8 @@ export const LocationPicker: React.FC<Props> = ({
     const roundedLng = Number(nextLng.toFixed(6));
     const nextUrl = buildMapUrl(roundedLat, roundedLng);
     setLinkInput(nextUrl);
-    onChange({
-      address: address ?? value.address,
+    onChangeRef.current({
+      address: address ?? valueRef.current.address,
       lat: roundedLat,
       lng: roundedLng,
       mapUrl: nextUrl,
@@ -165,7 +172,7 @@ export const LocationPicker: React.FC<Props> = ({
         if (status === 'OK' && results?.[0]?.formatted_address) {
           const nextUrl = buildMapUrl(nextLat, nextLng);
           setLinkInput(nextUrl);
-          onChange({
+          onChangeRef.current({
             address: results[0].formatted_address,
             lat: Number(nextLat.toFixed(6)),
             lng: Number(nextLng.toFixed(6)),
@@ -175,6 +182,13 @@ export const LocationPicker: React.FC<Props> = ({
       });
     }, 250);
   };
+
+  const applyCoordsRef = useRef(applyCoords);
+  const reverseGeocodeRef = useRef(reverseGeocode);
+  useEffect(() => {
+    applyCoordsRef.current = applyCoords;
+    reverseGeocodeRef.current = reverseGeocode;
+  });
 
   useEffect(() => {
     if (!apiKey || !mapRef.current) return;
@@ -201,15 +215,15 @@ export const LocationPicker: React.FC<Props> = ({
             const nextLat = e.latLng.lat();
             const nextLng = e.latLng.lng();
             markerObj.current?.setPosition({ lat: nextLat, lng: nextLng });
-            applyCoords(nextLat, nextLng);
-            reverseGeocode(nextLat, nextLng);
+            applyCoordsRef.current(nextLat, nextLng);
+            reverseGeocodeRef.current(nextLat, nextLng);
           });
           markerObj.current.addListener('dragend', (e: any) => {
             if (!e.latLng) return;
             const nextLat = e.latLng.lat();
             const nextLng = e.latLng.lng();
-            applyCoords(nextLat, nextLng);
-            reverseGeocode(nextLat, nextLng);
+            applyCoordsRef.current(nextLat, nextLng);
+            reverseGeocodeRef.current(nextLat, nextLng);
           });
         }
       })

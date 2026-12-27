@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useMatch, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Boxes,
   Images,
@@ -21,6 +21,7 @@ import { OverviewSection } from './admin/OverviewSection';
 import { StockSection } from './admin/StockSection';
 import { CatalogSection } from './admin/CatalogSection';
 import { OrdersSection } from './admin/OrdersSection';
+import { OrderDetailSection } from './admin/OrderDetailSection';
 import { StaffSection } from './admin/StaffSection';
 import { HomeContentSection } from './admin/HomeContentSection';
 import { ToastProvider } from './admin/Toast';
@@ -41,6 +42,11 @@ const NAV_ITEMS: Array<{
 export const Admin: React.FC = () => {
   const { user, loading, isAdmin, canAccessAdmin, signIn, signOut } = useAuth();
   const { t } = useLanguage();
+  const navigate = useNavigate();
+  const orderMatch = useMatch('/admin/orders/:orderId');
+  const orderId = orderMatch?.params.orderId;
+  const [searchParams] = useSearchParams();
+  const requestedSection = searchParams.get('section') as AdminSection | null;
 
   const [section, setSection] = useState<AdminSection | null>(null);
   const [email, setEmail] = useState('');
@@ -201,8 +207,14 @@ export const Admin: React.FC = () => {
     ? NAV_ITEMS
     : NAV_ITEMS.filter((item) => item.id === 'orders' || item.id === 'stock');
   const defaultSection: AdminSection = isAdmin ? 'overview' : 'orders';
-  const activeSection =
-    section && visibleNavItems.some((item) => item.id === section) ? section : defaultSection;
+  const requested = requestedSection && visibleNavItems.some((item) => item.id === requestedSection)
+    ? requestedSection
+    : null;
+  const activeSection = orderId
+    ? 'orders'
+    : section && visibleNavItems.some((item) => item.id === section)
+      ? section
+      : requested || defaultSection;
 
   return (
     <ToastProvider>
@@ -222,7 +234,10 @@ export const Admin: React.FC = () => {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setSection(item.id)}
+                    onClick={() => {
+                      setSection(item.id);
+                      if (orderId) navigate('/admin');
+                    }}
                     aria-current={active ? 'page' : undefined}
                     className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition lg:w-full ${
                       active
@@ -267,17 +282,27 @@ export const Admin: React.FC = () => {
         </aside>
 
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:overflow-y-auto lg:p-8">
-          {activeSection === 'overview' && isAdmin && <OverviewSection />}
-          {activeSection === 'stock' && <StockSection canManageVariants={isAdmin} />}
-          {activeSection === 'catalog' && isAdmin && <CatalogSection />}
-          {activeSection === 'orders' && (
-            <OrdersSection
+          {orderId ? (
+            <OrderDetailSection
+              orderId={orderId}
               canManagePayments={isAdmin}
               canCancelOrders={isAdmin}
             />
+          ) : (
+            <>
+              {activeSection === 'overview' && isAdmin && <OverviewSection />}
+              {activeSection === 'stock' && <StockSection canManageVariants={isAdmin} />}
+              {activeSection === 'catalog' && isAdmin && <CatalogSection />}
+              {activeSection === 'orders' && (
+                <OrdersSection
+                  canManagePayments={isAdmin}
+                  canCancelOrders={isAdmin}
+                />
+              )}
+              {activeSection === 'content' && isAdmin && <HomeContentSection />}
+              {activeSection === 'staff' && isAdmin && <StaffSection />}
+            </>
           )}
-          {activeSection === 'content' && isAdmin && <HomeContentSection />}
-          {activeSection === 'staff' && isAdmin && <StaffSection />}
         </main>
       </div>
       </div>

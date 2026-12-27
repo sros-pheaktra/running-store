@@ -128,10 +128,30 @@ export const api = {
   getOrderByTranId: (tranId: string): Promise<OrderRecord> =>
     request<OrderRecord>(`/orders/${encodeURIComponent(tranId)}`),
 
-  verifyPayment: (tranId: string): Promise<PaymentVerificationResult> =>
+  verifyPayment: (
+    tranId: string,
+    proof?: { md5?: string; hash?: string; short_hash?: string; from_account_id?: string }
+  ): Promise<PaymentVerificationResult> =>
     request<PaymentVerificationResult>('/checkout/verify', {
       method: 'POST',
-      body: JSON.stringify({ tran_id: tranId }),
+      body: JSON.stringify({
+        tran_id: tranId,
+        ...(proof?.md5 ? { md5: proof.md5 } : {}),
+        ...(proof?.hash ? { hash: proof.hash } : {}),
+        ...(proof?.short_hash ? { short_hash: proof.short_hash } : {}),
+        ...(proof?.from_account_id ? { from_account_id: proof.from_account_id } : {}),
+      }),
+    }),
+
+  submitPaymentProof: (input: {
+    tran_id: string;
+    bank_name: string;
+    account_number: string;
+    hash: string;
+  }): Promise<{ tran_id: string; payment_status: string; message: string }> =>
+    request('/checkout/submit-proof', {
+      method: 'POST',
+      body: JSON.stringify(input),
     }),
 
   getMyOrders: (): Promise<OrderRecord[]> => request<OrderRecord[]>('/orders/mine'),
@@ -145,5 +165,11 @@ export const api = {
     request<{ id: string; email?: string }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+
+  telegramAuthenticate: (initData: string): Promise<{ token_hash: string }> =>
+    request<{ token_hash: string }>('/auth/telegram', {
+      method: 'POST',
+      body: JSON.stringify({ initData }),
     }),
 };

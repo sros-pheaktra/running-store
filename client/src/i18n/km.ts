@@ -234,6 +234,8 @@ export const km: Record<TranslationKey, string> = {
   'checkout.addressHint': 'បន្ថែមលេខផ្ទះ ផ្លូវ និងចំណុចសម្គាល់។ ម្ជុលផែនទីនឹងត្រូវរក្សាទុកជាមួយការបញ្ជាទិញ។',
   'checkout.locationRequired': 'សូមបញ្ចូលអាសយដ្ឋានដឹកជញ្ជូនរបស់អ្នក។',
   'checkout.flatShippingNote': 'ថ្លៃដឹកជញ្ជូនថេរ $2.00 ទូទាំងភ្នំពេញ និងតាមខេត្ត។',
+  'checkout.verifyUnavailable':
+    'ប្រព័ន្ធផ្ទៀងផ្ទាត់ Bakong កំពុងមិនអាចប្រើបានជាបណ្ដោះអាសន្ន។ យើងនឹងបន្តពិនិត្យការទូទាត់របស់អ្នកដោយស្វ័យប្រវត្តិ។',
   'checkout.fullName': 'ឈ្មោះពេញ',
   'checkout.namePlaceholder': 'សុខា មាស',
   'checkout.phone': 'លេខទូរស័ព្ទ',
@@ -293,6 +295,7 @@ export const km: Record<TranslationKey, string> = {
   'khqr.expired':
     'សុពលភាព KHQR បានផុតកំណត់។ សូមបង្កើតកូដ QR ថ្មីដើម្បីបន្តការបង់ប្រាក់។',
   'khqr.txnId': 'លេខប្រតិបត្តិការ',
+  'khqr.expiresIn': 'ផុតកំណត់ក្នុង',
   'khqr.closeEdit': "បិទ និងកែការទូទាត់",
   'khqr.qrAlt': "កូដ Bakong KHQR",
 

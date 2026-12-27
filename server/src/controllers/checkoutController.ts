@@ -116,7 +116,7 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
     const totalAmount = Number((subtotal + shippingFee).toFixed(2));
 
     // 4. Generate unique transaction reference for this storefront
-    const tranId = `RUN${Date.now().toString().slice(-10)}${Math.floor(100 + Math.random() * 900)}`;
+    const tranId = `GLIT${Date.now().toString().slice(-10)}${Math.floor(100 + Math.random() * 900)}`;
 
     // 5. Generate dynamic Bakong KHQR for the exact order total + store its MD5
     const qrResult = await generateBakongKhqr({ tranId, amount: totalAmount });
@@ -194,13 +194,82 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
 export async function verifyCheckoutPayment(req: Request, res: Response) {
   try {
     const tranId = String(req.body?.tran_id || req.params?.tranId || '');
+    const hash = String(req.body?.hash || req.query?.hash || '');
+    const md5 = String(req.body?.md5 || req.query?.md5 || '');
+    const shortHash = String(req.body?.short_hash || req.body?.shortHash || req.query?.short_hash || '');
+    const fromAccountId = String(req.body?.from_account_id || req.body?.bank_id || req.query?.from_account_id || '');
     if (!tranId) {
       return res.status(400).json({ success: false, message: 'tran_id is required' });
     }
-    const result = await syncBakongPayment(tranId);
+    const result = await syncBakongPayment(tranId, undefined, hash, md5, shortHash, fromAccountId);
     return res.json({ success: true, data: result });
   } catch (err: any) {
     const statusCode = err instanceof PaymentSyncError ? err.statusCode : 500;
     return res.status(statusCode).json({ success: false, message: err.message });
+  }
+}
+
+export async function submitPaymentProof(req: Request, res: Response) {
+  try {
+    const tranId = String(req.body?.tran_id || '').trim();
+    const bankName = String(req.body?.bank_name || '').trim().slice(0, 100);
+    const accountNumber = String(req.body?.account_number || '').trim().slice(0, 100);
+    const hash = String(req.body?.hash || req.body?.short_hash || '').trim().toLowerCase().slice(0, 128);
+
+    if (!tranId) {
+      return res.status(400).json({ success: false, message: 'tran_id is required' });
+    }
+    if (!bankName || !accountNumber || !hash) {
+      return res.status(400).json({
+        success: false,
+        message: 'Bank name, account number, and Bakong hash are required.',
+      });
+    }
+    if (!/^[a-f0-9]{8}$|^[a-f0-9]{32}$|^[a-f0-9]{64}$/.test(hash)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Hash must be 8, 32, or 64 hexadecimal characters.',
+      });
+    }
+
+    const { data: order, error: fetchError } = await supabaseAdmin
+      .from('orders')
+      .select('id, tran_id, payment_status')
+      .eq('tran_id', tranId)
+      .maybeSingle();
+
+    if (fetchError || !order) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+    if (order.payment_status === 'PAID') {
+      return res.json({ success: true, data: { tran_id: tranId, payment_status: 'PAID', message: 'Order is already paid.' } });
+    }
+
+    const note = JSON.stringify({
+      type: 'PAYMENT_PROOF',
+      bank_name: bankName,
+      account_number: accountNumber,
+      hash,
+      submitted_at: new Date().toISOString(),
+    });
+
+    const { error: updateError } = await supabaseAdmin
+      .from('orders')
+      .update({ payment_note: note })
+      .eq('id', order.id);
+
+    if (updateError) throw new Error(updateError.message);
+
+    return res.json({
+      success: true,
+      data: {
+        tran_id: tranId,
+        payment_status: order.payment_status,
+        message: 'Payment proof submitted. Admin will verify your payment manually.',
+      },
+    });
+  } catch (err: any) {
+    console.error('Submit payment proof error:', err);
+    return res.status(500).json({ success: false, message: err.message || 'Failed to submit payment proof' });
   }
 }

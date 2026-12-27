@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   CalendarDays,
+  ClipboardList,
   DollarSign,
   ExternalLink,
   MapPin,
@@ -9,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { adminFetch } from './adminApi';
+import { formatVariantSnapshot } from './orderItems';
 import { OverviewData } from './types';
 import {
   OrderStatusBadge,
@@ -169,6 +172,7 @@ export const OverviewSection: React.FC = () => {
                     <thead className="bg-stone-50 text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
                       <tr>
                         <th className="px-5 py-3">Transaction</th>
+                        <th className="px-4 py-3">Products</th>
                         <th className="px-4 py-3">Customer</th>
                         <th className="px-4 py-3">Location</th>
                         <th className="px-4 py-3">Total</th>
@@ -180,8 +184,43 @@ export const OverviewSection: React.FC = () => {
                     <tbody className="divide-y divide-stone-100">
                       {data.recent_orders.map((order) => (
                         <tr key={order.id} className="hover:bg-stone-50/70">
-                          <td className="whitespace-nowrap px-5 py-3 font-black text-brand-black">
-                            {order.tran_id}
+                          <td className="whitespace-nowrap px-5 py-3">
+                            <div className="font-black text-brand-black">{order.tran_id}</div>
+                            <Link
+                              to={`/admin/orders/${order.id}`}
+                              className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#005D7E] hover:underline"
+                            >
+                              <ClipboardList className="h-3 w-3" />
+                              Prepare order
+                            </Link>
+                          </td>
+                          <td className="px-4 py-3">
+                            {(() => {
+                              const items = order.order_items || [];
+                              if (items.length === 0) {
+                                return (
+                                  <span className="text-[11px] italic text-stone-400">
+                                    No item snapshots
+                                  </span>
+                                );
+                              }
+                              return (
+                                <div className="space-y-0.5">
+                                  {items.map((item) => (
+                                    <div key={item.id}>
+                                      <div className="font-semibold text-stone-800">
+                                        {item.quantity}× {item.product_name_snapshot}
+                                      </div>
+                                      {item.variant_snapshot && (
+                                        <div className="text-[11px] text-stone-500">
+                                          {formatVariantSnapshot(item.variant_snapshot)}
+                                        </div>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td className="px-4 py-3">
                             <div className="font-semibold text-stone-800">

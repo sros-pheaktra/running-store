@@ -14,6 +14,8 @@ export default defineConfig({
     port: 5173,
     // Fail loudly instead of silently moving to port 5174, which breaks bookmarks and CORS setup.
     strictPort: true,
+    // Allow Cloudflare quick tunnels to serve the Telegram Mini App over HTTPS.
+    allowedHosts: ['localhost', '.localhost', '127.0.0.1', '.trycloudflare.com'],
     proxy: {
       '/api': {
         target: 'http://localhost:5000',

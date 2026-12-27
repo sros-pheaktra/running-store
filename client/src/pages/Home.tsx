@@ -49,6 +49,7 @@ import {
   HOME_COLLECTIONS,
 } from '../lib/catalog';
 import { Footer } from '../components/Footer';
+import { RunnerKitSection } from '../components/RunnerKit'
 
 const CATEGORY_TILES = [
   {
@@ -787,6 +788,8 @@ export const Home: React.FC = () => {
           </div>
         </div>
       </section>
+
+      <RunnerKitSection/>
 
         
 

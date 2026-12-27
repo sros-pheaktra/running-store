@@ -1,0 +1,82 @@
+# Telegram Mini App (GLIT)
+
+The existing React storefront doubles as a Telegram Mini App. When opened inside
+Telegram, it uses a compact mobile shell (header + bottom tabs) instead of the
+desktop navbar, and authenticates via Telegram `initData` into the same Supabase
+account system — so all existing API endpoints, cart, Bakong KHQR checkout,
+orders, and reviews work unchanged.
+
+## Setup
+
+1. **Create a bot** with [@BotFather](https://t.me/BotFather) (`/newbot`) and copy
+   the token into `server/.env`:
+
+   ```env
+   TELEGRAM_BOT_TOKEN=123456:ABC-DEF...
+   # Optional: max age of initData in seconds (default 86400)
+   TELEGRAM_AUTH_MAX_AGE_SECONDS=86400
+   ```
+
+   Keep the token **server-side only**.
+
+2. **Serve the client over HTTPS.** Telegram only loads Mini Apps from HTTPS.
+   Current live tunnel: `https://rome-preventing-indication-cab.trycloudflare.com`
+   → Vite dev server on `127.0.0.1:5173`. `client/vite.config.ts` allows
+   `*.trycloudflare.com` hosts, and `client/.env` uses same-origin `VITE_API_URL=/api`
+   so Vite proxies API calls to the Express server on port 5000 (no mixed content
+   or `localhost` calls from Telegram's WebView).
+   For production, build with `npm run build` and serve `client/dist` behind
+   nginx/Caddy (proxying `/api` to Express).
+   Add the public origin to `CLIENT_URL` in `server/.env` (comma-separated) and
+   restart the server so CORS allows API calls from the Mini App.
+
+3. **Attach the Mini App to the bot** (either or both):
+   - BotFather → `/mybots` → your bot → **Bot Settings** → **Menu Button** →
+     set URL to your HTTPS client URL.
+   - Or set the default menu button via the Bot API:
+
+     ```bash
+     curl -X POST "https://api.telegram.org/bot<TOKEN>/setChatMenuButton" \
+       -H "Content-Type: application/json" \
+       -d '{"menu_button":{"type":"web_app","text":"Shop GLIT","web_app":{"url":"https://rome-preventing-indication-cab.trycloudflare.com"}}}'
+     ```
+   - Or send a message with a Web App button:
+
+     ```bash
+     curl -X POST "https://api.telegram.org/bot<TOKEN>/sendMessage" \
+       -d "chat_id=<CHAT_ID>" \
+       -d "text=Shop GLIT gear" \
+       -d 'reply_markup={"inline_keyboard":[[{"text":"Open GLIT","web_app":{"url":"https://your-domain.example/"}}]]}'
+     ```
+
+4. **Restart the server** so `POST /api/auth/telegram` is active.
+
+## Authentication flow
+
+1. Telegram injects `https://telegram.org/js/telegram-web-app.js` and provides
+   signed `initData` in `window.Telegram.WebApp.initData`.
+2. `client/src/context/AuthContext.tsx` sends `initData` to
+   `POST /api/auth/telegram`.
+3. `server/src/services/telegramAuth.ts` verifies the `auth_date` freshness and
+   validates `initData` using either the classic HMAC-SHA256 `hash` or the newer
+   Ed25519 `signature` derived from `TELEGRAM_BOT_TOKEN`.
+4. The server finds or creates a Supabase Auth user with email
+   `tg<telegram_user_id>@telegram.local`, stores Telegram name/username/photo in
+   `user_metadata`, and returns a one-time magic-link `token_hash`.
+5. The client calls `supabase.auth.verifyOtp({ type: 'magiclink', token_hash })`
+   to obtain a normal Supabase session, so `getAuthHeaders()` and every existing
+   API endpoint work as in the web app.
+
+Telegram login never elevates roles: only existing `admin`/`staff` roles are
+preserved; all new Telegram users are `customer`.
+
+## Files
+
+- `server/src/services/telegramAuth.ts` — `initData` verification + Supabase user mapping
+- `server/src/controllers/authController.ts` — `telegramAuthenticate`
+- `server/src/routes/authRoutes.ts` — `POST /api/auth/telegram`
+- `client/src/lib/telegram.ts` — WebApp SDK helper (ready/expand/haptics/BackButton)
+- `client/src/components/telegram/TelegramShell.tsx` — compact Mini App shell + bottom tabs
+- `client/src/context/AuthContext.tsx` — automatic Telegram sign-in when `initData` is present
+- `client/src/App.tsx` — switches between desktop shell and Telegram shell
+- `client/index.html` — loads Telegram WebApp SDK

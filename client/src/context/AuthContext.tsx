@@ -3,6 +3,9 @@ import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { normalizeRole, type AppRole } from '../lib/roles';
 import { api } from '../services/api';
+import { getTelegramWebApp } from '../lib/telegram';
+
+let telegramAuthPromise: Promise<Session | null> | null = null;
 
 interface AuthResult {
   error?: string;
@@ -17,6 +20,7 @@ interface AuthContextValue {
   isAdmin: boolean;
   isStaff: boolean;
   canAccessAdmin: boolean;
+  telegramError: string | null;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   register: (
     email: string,
@@ -46,16 +50,57 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [telegramError, setTelegramError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
+    const tg = getTelegramWebApp();
+    const initData = tg?.initData || '';
 
-    supabase.auth.getSession().then(({ data }) => {
+    const bootstrap = async () => {
+      // Inside Telegram, always authenticate against the signed initData so the
+      // session belongs to the current Telegram user (works even after sign-out).
+      if (initData) {
+        try {
+          if (!telegramAuthPromise) {
+            telegramAuthPromise = (async () => {
+              const { token_hash } = await api.telegramAuthenticate(initData);
+              const { data, error } = await supabase.auth.verifyOtp({
+                type: 'magiclink',
+                token_hash,
+              });
+              if (error) throw new Error(error.message);
+              return data.session;
+            })().catch((err) => {
+              telegramAuthPromise = null;
+              throw err;
+            });
+          }
+          const tgSession = await telegramAuthPromise;
+          if (!active) return;
+          if (tgSession) {
+            setSession(tgSession);
+            setUser(tgSession.user);
+          }
+          setTelegramError(null);
+          setLoading(false);
+          return;
+        } catch (err: any) {
+          if (!active) return;
+          setTelegramError(err?.message || 'Could not sign in with Telegram.');
+          setLoading(false);
+          return;
+        }
+      }
+
+      const { data } = await supabase.auth.getSession();
       if (!active) return;
       setSession(data.session ?? null);
       setUser(data.session?.user ?? null);
       setLoading(false);
-    });
+    };
+
+    void bootstrap();
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession ?? null);
@@ -120,11 +165,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isAdmin,
       isStaff,
       canAccessAdmin: isAdmin || isStaff,
+      telegramError,
       signIn,
       register,
       signOut,
     };
-  }, [user, session, loading]);
+  }, [user, session, loading, telegramError]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

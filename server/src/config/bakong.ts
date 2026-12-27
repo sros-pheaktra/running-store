@@ -4,7 +4,7 @@ dotenv.config();
 
 export const bakongConfig = {
   accountId: process.env.BAKONG_ACCOUNT_ID || '',
-  merchantName: process.env.BAKONG_MERCHANT_NAME || 'Glit',
+  merchantName: process.env.BAKONG_MERCHANT_NAME || 'Glit Store',
   merchantCity: process.env.BAKONG_MERCHANT_CITY || 'Phnom Penh',
   apiBaseUrl: (process.env.BAKONG_API_BASE_URL || 'https://api-bakong.nbc.gov.kh').replace(/\/+$/, ''),
   accessToken: process.env.BAKONG_ACCESS_TOKEN || '',

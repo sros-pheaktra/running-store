@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
 import { CartDrawer } from './components/CartDrawer';
+import { TelegramShell } from './components/telegram/TelegramShell';
 import { Home } from './pages/Home';
 import { Favorites } from './pages/Favorites';
 import { Catalog } from './pages/Catalog';
@@ -14,29 +15,39 @@ import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { Account } from './pages/Account';
 import { ScrollToTop } from './components/common/ScrollToTop';
+import { isTelegramMiniApp } from './lib/telegram';
+
 export const App: React.FC = () => {
+  const [miniApp] = useState(() => isTelegramMiniApp());
+
+  const routes = (
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/favorites" element={<Favorites />} />
+      <Route path="/catalog" element={<Catalog />} />
+      <Route path="/product/:id" element={<ProductDetail />} />
+      <Route path="/cart" element={<Cart />} />
+      <Route path="/checkout" element={<Checkout />} />
+      <Route path="/order-confirmation/:tranId" element={<OrderConfirmation />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/account" element={<Account />} />
+      <Route path="/admin/*" element={<Admin />} />
+    </Routes>
+  );
+
   return (
     <BrowserRouter>
-    <ScrollToTop/>  
-      <div className="min-h-screen flex flex-col">
-        <Navbar />
-        <CartDrawer />
-        <main className="flex-1">
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/favorites" element={<Favorites />} />
-            <Route path="/catalog" element={<Catalog />} />
-            <Route path="/product/:id" element={<ProductDetail />} />
-            <Route path="/cart" element={<Cart />} />
-            <Route path="/checkout" element={<Checkout />} />
-            <Route path="/order-confirmation/:tranId" element={<OrderConfirmation />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/account" element={<Account />} />
-            <Route path="/admin/*" element={<Admin />} />
-          </Routes>
-        </main>
-      </div>
+      <ScrollToTop />
+      {miniApp ? (
+        <TelegramShell>{routes}</TelegramShell>
+      ) : (
+        <div className="min-h-screen flex flex-col">
+          <Navbar />
+          <CartDrawer />
+          <main className="flex-1">{routes}</main>
+        </div>
+      )}
     </BrowserRouter>
   );
 };

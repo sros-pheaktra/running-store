@@ -6,12 +6,16 @@ import {
   deleteAdminProduct,
   deleteAdminUser,
   deleteProductVariant,
+  getAdminOrderById,
   getAdminOverview,
   listAdminOrders,
   listAdminPayments,
   listAdminProducts,
   listAdminUsers,
   recheckAdminPayment,
+  recheckAllPendingPayments,
+  getAdminBakongQuota,
+  markAdminPaymentPaid,
   updateAdminProduct,
   updateAdminUserRole,
   updateAdminUserStatus,
@@ -45,6 +49,7 @@ router.use(requireStaff);
 router.get('/products', listAdminProducts);
 router.patch('/variants/:variantId', updateVariantStock);
 router.get('/orders', listAdminOrders);
+router.get('/orders/:id', getAdminOrderById);
 router.patch('/orders/:id/status', updateOrderFulfillmentStatus);
 
 // ADMIN only: revenue overview, catalog management, payments audit
@@ -57,7 +62,10 @@ router.patch('/products/:productId/variants/:variantId', requireAdmin, updatePro
 router.delete('/products/:productId/variants/:variantId', requireAdmin, deleteProductVariant);
 router.post('/upload', requireAdmin, uploadProductImage);
 router.get('/payments', requireAdmin, listAdminPayments);
+router.get('/payments/quota', requireAdmin, getAdminBakongQuota);
+router.post('/payments/recheck-pending', requireAdmin, recheckAllPendingPayments);
 router.post('/payments/:tranId/recheck', requireAdmin, recheckAdminPayment);
+router.post('/payments/:tranId/mark-paid', requireAdmin, markAdminPaymentPaid);
 
 // ADMIN only: home carousel content & top announcement bar
 router.get('/home/announcements', requireAdmin, listAdminAnnouncementItems);

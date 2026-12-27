@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
+import { authenticateTelegramInitData } from '../services/telegramAuth';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^\+?[0-9\s().-]{7,20}$/;
@@ -65,5 +66,31 @@ export async function registerCustomer(req: Request, res: Response) {
   } catch (err: any) {
     console.error('Customer registration error:', err);
     return res.status(500).json({ success: false, message: err.message || 'Registration failed' });
+  }
+}
+
+/**
+ * Verifies Telegram Mini App initData and returns a one-time Supabase token_hash
+ * that the client exchanges via supabase.auth.verifyOtp({ type: 'magiclink' }).
+ */
+export async function telegramAuthenticate(req: Request, res: Response) {
+  try {
+    const initData = String(req.body?.initData || '');
+    if (!initData) {
+      return res.status(400).json({ success: false, message: 'initData is required' });
+    }
+    if (!process.env.TELEGRAM_BOT_TOKEN) {
+      return res.status(503).json({
+        success: false,
+        message: 'Telegram Mini App is not configured (missing TELEGRAM_BOT_TOKEN)',
+      });
+    }
+
+    const result = await authenticateTelegramInitData(initData);
+    return res.json({ success: true, data: result });
+  } catch (err: any) {
+    const message = String(err?.message || 'Telegram authentication failed');
+    const status = /invalid or expired/i.test(message) ? 401 : 500;
+    return res.status(status).json({ success: false, message });
   }
 }
