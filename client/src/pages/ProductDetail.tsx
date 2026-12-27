@@ -32,7 +32,6 @@ import {
 import { api } from '../services/api';
 import { Product, ProductReview, ProductVariant } from '../types';
 import { useCartStore } from '../store/cartStore';
-import { useFavoritesStore } from '../store/favoritesStore';
 import { SizeGuideModal } from '../components/SizeGuideModal';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -606,8 +605,6 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const { language, t } = useLanguage();
   const { user } = useAuth();
   const addItem = useCartStore((state) => state.addItem);
-  const favoriteIds = useFavoritesStore((state) => state.productIds);
-  const toggleFavorite = useFavoritesStore((state) => state.toggleFavorite);
 
   const localizedName = getLocalizedProductName(product, language);
   const localizedDescription = getLocalizedDescription(product, language);
@@ -720,7 +717,6 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const productSoldOut = totalStock <= 0;
   const pricing = useMemo(() => getPricing(product, activeVariant), [product, activeVariant]);
   const canAddToCart = !productSoldOut && Boolean(activeVariant) && currentStock > 0;
-  const isFavorite = favoriteIds.includes(product.id);
   const galleryImages = useMemo(
     () => getGalleryImages(product, selectedColor),
     [product, selectedColor]
@@ -834,7 +830,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     setFinderSuggestion(pick);
   };
 
-  const handleAddToCart = () => {
+  const handleAddToBag = () => {
     if (!activeVariant || activeVariant.stock_quantity <= 0 || productSoldOut) return;
     const safeQuantity = Math.max(1, Math.min(quantity, activeVariant.stock_quantity));
     addItem({
@@ -851,10 +847,6 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     });
     setShowToast(true);
     window.setTimeout(() => setShowToast(false), 2600);
-  };
-
-  const handleToggleFavorite = () => {
-    const added = toggleFavorite(product.id);
   };
 
   const toggleAccordion = (id: string) => {
@@ -1167,14 +1159,11 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 </div>
               </div>
 
-              {/* 10. Add to bag -- favorite */}
-              <div className="mt-4 flex items-stretch gap-2.5">
-                <button type="button" disabled={!canAddToCart} onClick={handleAddToCart} className="inline-flex h-[50px] min-w-[180px] flex-1 items-center justify-center gap-2 rounded-xl bg-brand-black px-5 text-sm font-extrabold text-white transition hover:bg-brand-slate focus:outline-none disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-500">
+              {/* 10. Add to bag */}
+              <div className="mt-4">
+                <button type="button" disabled={!canAddToCart} onClick={handleAddToBag} className="inline-flex h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-brand-black px-5 text-sm font-extrabold text-white transition hover:bg-brand-slate focus:outline-none disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-500">
                   <ShoppingBag className={`h-4 w-4 ${canAddToCart ? 'text-brand-volt' : 'text-stone-400'}`} aria-hidden="true" />
                   {canAddToCart ? t('product.addToCart') : t('stock.out')}
-                </button>
-                <button type="button" onClick={handleToggleFavorite} aria-label={`${isFavorite ? t('favorite.remove') : t('favorite.add')}: ${localizedName}`} aria-pressed={isFavorite} title={isFavorite ? t('favorite.remove') : t('favorite.add')} className={`inline-flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-xl border transition focus:outline-none ${isFavorite ? 'border-red-200 bg-red-50 text-red-600 hover:border-red-300 hover:bg-red-100' : 'border-stone-300 bg-white text-brand-black hover:border-brand-black hover:bg-stone-50'}`}>
-                  <Heart className={`h-5 w-5 ${isFavorite ? 'fill-current' : ''}`} aria-hidden="true" />
                 </button>
               </div>
 

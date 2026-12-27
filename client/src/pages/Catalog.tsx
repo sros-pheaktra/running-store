@@ -4,7 +4,6 @@ import {
   Check,
   ChevronDown,
   Flame,
-  Heart,
   QrCode,
   RefreshCw,
   Ruler,
@@ -18,7 +17,6 @@ import { api } from '../services/api';
 import { Product } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { useCartStore } from '../store/cartStore';
-import { useFavoritesStore } from '../store/favoritesStore';
 import {
   getAudienceLabel,
   getCategoryLabel,
@@ -375,16 +373,12 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
 
 interface CatalogProductCardProps {
   product: Product;
-  isFavorite: boolean;
   onAddToBag: (product: Product) => void;
-  onToggleFavorite: (product: Product) => void;
 }
 
 const CatalogProductCard: React.FC<CatalogProductCardProps> = ({
   product,
-  isFavorite,
   onAddToBag,
-  onToggleFavorite,
 }) => {
   const { language, t } = useLanguage();
   const navigate = useNavigate();
@@ -495,27 +489,6 @@ const CatalogProductCard: React.FC<CatalogProductCardProps> = ({
                 {firstAvailable ? t('home.addToBag') : t('stock.out')}
               </span>
             </button>
-
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                onToggleFavorite(product);
-              }}
-              title={isFavorite ? t('favorite.remove') : t('favorite.add')}
-              aria-label={`${isFavorite ? t('favorite.remove') : t('favorite.add')}: ${displayName}`}
-              aria-pressed={isFavorite}
-              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition sm:h-9 sm:w-9 ${
-                isFavorite
-                  ? 'border-red-200 bg-red-50 text-red-600 hover:border-red-300 hover:bg-red-100'
-                  : 'border-stone-200 bg-white text-brand-black hover:border-brand-black hover:bg-stone-50'
-              }`}
-            >
-              <Heart
-                className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isFavorite ? 'fill-current' : ''}`}
-                aria-hidden="true"
-              />
-            </button>
           </div>
         </div>
       </div>
@@ -527,8 +500,6 @@ export const Catalog: React.FC = () => {
   const { t } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const addItem = useCartStore((s) => s.addItem);
-  const favoriteIds = useFavoritesStore((s) => s.productIds);
-  const toggleFavorite = useFavoritesStore((s) => s.toggleFavorite);
 
   const rawDepartment = (searchParams.get('department') || '').trim().toUpperCase();
   const department = rawDepartment === 'ALL' ? '' : rawDepartment;
@@ -969,13 +940,6 @@ export const Catalog: React.FC = () => {
     [addItem, showToast, t]
   );
 
-  const handleToggleFavorite = useCallback(
-    (product: Product) => {
-      const added = toggleFavorite(product.id);
-      showToast(added ? t('favorite.added') : t('favorite.removed'));
-    },
-    [showToast, t, toggleFavorite]
-  );
 
   useEffect(() => {
     if (!filtersOpen) return;
@@ -1301,9 +1265,7 @@ export const Catalog: React.FC = () => {
                   <CatalogProductCard
                     key={product.id}
                     product={product}
-                    isFavorite={favoriteIds.includes(product.id)}
                     onAddToBag={handleAddToBag}
-                    onToggleFavorite={handleToggleFavorite}
                   />
                 ))}
               </div>

@@ -7,6 +7,7 @@ export const en = {
   'nav.cart': 'Cart',
   'nav.login': 'Sign In',
   'nav.account': 'My Orders',
+  'nav.help' : "Help",
   'nav.logout': 'Sign Out',
   'nav.switchToKhmer': 'ភាសាខ្មែរ',
   'nav.switchToEnglish': 'English',
@@ -164,7 +165,7 @@ export const en = {
   'product.oneSize': 'One Size (OS)',
   'product.availableInStock': '{count} available in stock',
   'product.outOfStock': 'Out of stock',
-  'product.addToCart': 'Add to Bag',
+  'product.addToCart': 'Add to bag',
   'product.selectSize': 'Select a size to continue',
   'product.sku': 'SKU',
   'product.deliveryNote':
@@ -184,7 +185,7 @@ export const en = {
     'Flat $2.00 delivery across Cambodia. Select your delivery location at checkout.',
   'cart.checkout': 'Proceed to Checkout',
   'cart.viewCart': 'View Cart',
-  'cart.pageTitle': 'Review Your Cart',
+  'cart.pageTitle': 'Review Your Running Bag',
   'cart.pageSubtitle': 'Verify your items, sizes, and quantities before checkout.',
   'cart.orderSummary': 'Order Summary',
   'cart.itemCount': '{count} items',
@@ -393,9 +394,16 @@ export const en = {
   'account.total': 'Total',
   'account.viewOrder': 'View Order Details',
   'account.signOut': 'Sign Out',
-  'account.payment.PENDING': 'Pending',
   'account.payment.PAID': 'Paid',
+  'account.payment.PENDING': 'Pending',
   'account.payment.FAILED': 'Failed',
+  'account.addresses': 'Addresses',
+  'account.noAddresses': 'No saved addresses yet',
+  'account.noAddressesBody':
+    'Save your Phnom Penh or province delivery address and landmarks for faster checkout.',
+  'account.email': 'Email',
+  'account.phone': 'Phone',
+  'account.phoneMissing': 'Not added',
 
   // Navbar links & announcement bar
   'nav.men': 'Men',
@@ -455,8 +463,8 @@ export const en = {
   'favorites.errorTitle': 'Could not load your favorites',
   'favorites.errorBody':
     'The live store is taking a breather. Try again to see your saved gear.',
-  'home.addToBag': 'Add to Bag',
-  'home.addedToBag': 'Added to your bag',
+  'home.addToBag': 'Add to bag',
+  'home.addedToBag': 'Added to cart',
   'home.outOfStockError': 'This item is currently out of stock.',
   'home.viewDetails': 'View details',
 
@@ -523,7 +531,7 @@ export const en = {
   'product.quantity': 'Quantity',
   'product.decreaseQuantity': 'Decrease quantity',
   'product.increaseQuantity': 'Increase quantity',
-  'product.addedToCart': 'Added to your bag',
+  'product.addedToCart': 'Added to cart',
   'product.colorSoldOut': 'This colorway is sold out. Try another color.',
   'product.quickShipping': 'Flat $2.00 delivery across Phnom Penh & provinces.',
   'product.quickReturns': 'Easy 7-day size exchanges on unworn gear.',

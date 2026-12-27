@@ -4,7 +4,7 @@ import { Navbar } from './components/Navbar';
 import { CartDrawer } from './components/CartDrawer';
 import { TelegramShell } from './components/telegram/TelegramShell';
 import { Home } from './pages/Home';
-import { Favorites } from './pages/Favorites';
+
 import { Catalog } from './pages/Catalog';
 import { ProductDetail } from './pages/ProductDetail';
 import { Checkout } from './pages/Checkout';
@@ -23,7 +23,6 @@ export const App: React.FC = () => {
   const routes = (
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/favorites" element={<Favorites />} />
       <Route path="/catalog" element={<Catalog />} />
       <Route path="/product/:id" element={<ProductDetail />} />
       <Route path="/cart" element={<Cart />} />

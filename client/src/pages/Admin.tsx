@@ -9,7 +9,7 @@ import {
   Mail,
   Package,
   ShieldCheck,
-  ShoppingCart,
+  ShoppingBag,
   UserRound,
   Users,
 } from 'lucide-react';
@@ -34,7 +34,7 @@ const NAV_ITEMS: Array<{
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'stock', label: 'Stock', icon: Boxes },
   { id: 'catalog', label: 'Product', icon: Package },
-  { id: 'orders', label: 'Order', icon: ShoppingCart },
+  { id: 'orders', label: 'Order', icon: ShoppingBag },
   { id: 'content', label: 'Home Content', icon: Images },
   { id: 'staff', label: 'Staff Control', icon: Users },
 ];

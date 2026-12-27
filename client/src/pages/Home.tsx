@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -12,7 +12,6 @@ import {
   Droplets,
   Flame,
   Footprints,
-  Heart,
   Instagram,
   Mail,
   MapPin,
@@ -35,155 +34,118 @@ import {
   Users,
   Compass,
   HeartPulse,
-
-} from 'lucide-react';
-import { api } from '../services/api';
-import { formatEventSchedule } from '../lib/eventSchedule';
-import { HomeContent, Product } from '../types';
-import { useCartStore } from '../store/cartStore';
-import { useFavoritesStore } from '../store/favoritesStore';
-import { useLanguage } from '../context/LanguageContext';
+} from "lucide-react";
+import { api } from "../services/api";
+import { formatEventSchedule } from "../lib/eventSchedule";
+import { HomeContent, Product } from "../types";
+import { useCartStore } from "../store/cartStore";
+import { useLanguage } from "../context/LanguageContext";
 import {
   getCategoryLabel,
   getFallbackProducts,
   HOME_COLLECTIONS,
-} from '../lib/catalog';
-import { Footer } from '../components/Footer';
-import { RunnerKitSection } from '../components/RunnerKit'
+} from "../lib/catalog";
+import { Footer } from "../components/Footer";
+import { RunnerKitSection } from "../components/RunnerKit";
 
 const CATEGORY_TILES = [
   {
-    id: 'apparel',
-    titleKey: 'home.tile.apparel.title',
-    bodyKey: 'home.tile.apparel.body',
+    id: "apparel",
+    titleKey: "home.tile.apparel.title",
+    bodyKey: "home.tile.apparel.body",
     to: HOME_COLLECTIONS.apparel,
-    image: '/home/apparel.jpg',
+    image: "/home/apparel.jpg",
     icon: Shirt,
-    surface: 'border-brand-stone/20 bg-brand-black',
-    iconBox: 'bg-brand-black/90 text-brand-volt backdrop-blur-sm',
-    title: 'text-white',
-    body: 'text-stone-200',
-    index: 'text-white/70',
-    cta: 'text-brand-volt',
+    surface: "border-brand-stone/20 bg-brand-black",
+    iconBox: "bg-brand-black/90 text-brand-volt backdrop-blur-sm",
+    title: "text-white",
+    body: "text-stone-200",
+    index: "text-white/70",
+    cta: "text-brand-volt",
   },
   {
-    id: 'footwear',
-    titleKey: 'home.tile.footwear.title',
-    bodyKey: 'home.tile.footwear.body',
+    id: "footwear",
+    titleKey: "home.tile.footwear.title",
+    bodyKey: "home.tile.footwear.body",
     to: HOME_COLLECTIONS.footwear,
-    image: '/home/footwear.avif',
+    image: "/home/footwear.avif",
     icon: Footprints,
-    surface: 'border-brand-stone/20 bg-brand-black',
-    iconBox: 'bg-brand-black/90 text-brand-volt backdrop-blur-sm',
-    title: 'text-white',
-    body: 'text-stone-200',
-    index: 'text-white/70',
-    cta: 'text-brand-volt',
+    surface: "border-brand-stone/20 bg-brand-black",
+    iconBox: "bg-brand-black/90 text-brand-volt backdrop-blur-sm",
+    title: "text-white",
+    body: "text-stone-200",
+    index: "text-white/70",
+    cta: "text-brand-volt",
   },
   {
-    id: 'accessories',
-    titleKey: 'home.tile.accessories.title',
-    bodyKey: 'home.tile.accessories.body',
+    id: "accessories",
+    titleKey: "home.tile.accessories.title",
+    bodyKey: "home.tile.accessories.body",
     to: HOME_COLLECTIONS.accessories,
-    image: '/home/accessories.avif',
+    image: "/home/accessories.avif",
     icon: Glasses,
-    surface: 'border-brand-stone/20 bg-brand-black',
-    iconBox: 'bg-brand-black/90 text-brand-volt backdrop-blur-sm',
-    title: 'text-white',
-    body: 'text-stone-200',
-    index: 'text-white/70',
-    cta: 'text-brand-volt',
+    surface: "border-brand-stone/20 bg-brand-black",
+    iconBox: "bg-brand-black/90 text-brand-volt backdrop-blur-sm",
+    title: "text-white",
+    body: "text-stone-200",
+    index: "text-white/70",
+    cta: "text-brand-volt",
   },
   {
-    id: 'support',
-    titleKey: 'home.tile.support.title',
-    bodyKey: 'home.tile.support.body',
+    id: "support",
+    titleKey: "home.tile.support.title",
+    bodyKey: "home.tile.support.body",
     to: HOME_COLLECTIONS.support,
-    image: '/home/support.png',
+    image: "/home/support.png",
     icon: Bandage,
-    surface: 'border-brand-stone/20 bg-brand-black',
-    iconBox: 'bg-brand-black/90 text-brand-volt backdrop-blur-sm',
-    title: 'text-white',
-    body: 'text-stone-200',
-    index: 'text-white/70',
-    cta: 'text-brand-volt',
+    surface: "border-brand-stone/20 bg-brand-black",
+    iconBox: "bg-brand-black/90 text-brand-volt backdrop-blur-sm",
+    title: "text-white",
+    body: "text-stone-200",
+    index: "text-white/70",
+    cta: "text-brand-volt",
   },
 ] as const;
 const WHY_RUN_ITEMS = [
   {
     icon: Wind,
-    titleKey: 'whyRun.item1.title',
-    bodyKey: 'whyRun.item1.body',
-    image: '/home/run-mood.webp',
-    iconBox: 'bg-brand-volt text-brand-black',
+    titleKey: "whyRun.item1.title",
+    bodyKey: "whyRun.item1.body",
+    image: "/home/run-mood.webp",
+    iconBox: "bg-brand-volt text-brand-black",
   },
   {
     icon: HeartPulse,
-    titleKey: 'whyRun.item2.title',
-    bodyKey: 'whyRun.item2.body',
-    image: '/home/run-endurance.jpg',
-    iconBox: 'bg-brand-orange text-white',
+    titleKey: "whyRun.item2.title",
+    bodyKey: "whyRun.item2.body",
+    image: "/home/run-endurance.jpg",
+    iconBox: "bg-brand-orange text-white",
   },
   {
     icon: Users,
-    titleKey: 'whyRun.item3.title',
-    bodyKey: 'whyRun.item3.body',
-    image: '/home/run-community.jpeg',
-    iconBox: 'bg-brand-black text-brand-volt',
+    titleKey: "whyRun.item3.title",
+    bodyKey: "whyRun.item3.body",
+    image: "/home/run-community.jpeg",
+    iconBox: "bg-brand-black text-brand-volt",
   },
 ] as const;
 
 const PROMO_ITEMS = [
-  { icon: Shirt, key: 'promo.item1' },
-  { icon: Wind, key: 'promo.item2' },
-  { icon: Glasses, key: 'promo.item3' },
-  { icon: Droplets, key: 'promo.item4' },
+  { icon: Shirt, key: "promo.item1" },
+  { icon: Wind, key: "promo.item2" },
+  { icon: Glasses, key: "promo.item3" },
+  { icon: Droplets, key: "promo.item4" },
 ] as const;
 
 const RACE_KIT_LINK = `/catalog?categories=${encodeURIComponent(
-  'Short Sleeves T-Shirt,Shorts,Tank Top,Socks,Cap,Flask'
+  "Short Sleeves T-Shirt,Shorts,Tank Top,Socks,Cap,Flask",
 )}`;
-
-const COMMUNITY_TILES = [
-  {
-    id: 'telegram',
-    href: 'https://t.me/glit',
-    image: '/home/community-telegram.svg',
-    titleKey: 'community.telegram.title',
-    bodyKey: 'community.telegram.body',
-    ctaKey: 'community.join',
-    icon: Send,
-    iconBox: 'bg-sky-500 text-white',
-  },
-  {
-    id: 'instagram',
-    href: 'https://www.instagram.com/glit',
-    image: '/home/community-instagram.svg',
-    titleKey: 'community.instagram.title',
-    bodyKey: 'community.instagram.body',
-    ctaKey: 'community.follow',
-    icon: Instagram,
-    iconBox: 'bg-gradient-to-br from-fuchsia-500 to-orange-400 text-white',
-  },
-  {
-    id: 'tiktok',
-    href: 'https://www.tiktok.com/@glit',
-    image: '/home/community-tiktok.svg',
-    titleKey: 'community.tiktok.title',
-    bodyKey: 'community.tiktok.body',
-    ctaKey: 'community.follow',
-    icon: Music2,
-    iconBox: 'bg-teal-400 text-brand-black',
-  },
-] as const;
 
 const FEATURED_LIMIT = 8;
 
 export const Home: React.FC = () => {
   const { t, language } = useLanguage();
   const addItem = useCartStore((s) => s.addItem);
-  const favoriteIds = useFavoritesStore((s) => s.productIds);
-  const toggleFavorite = useFavoritesStore((s) => s.toggleFavorite);
   const navigate = useNavigate();
 
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -192,10 +154,12 @@ export const Home: React.FC = () => {
   const touchStartX = useRef<number | null>(null);
 
   const [homeContent, setHomeContent] = useState<HomeContent | null>(null);
+  const [homeContentLoading, setHomeContentLoading] = useState(true);
   const [eventSlide, setEventSlide] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setHomeContentLoading(true);
     api
       .getHomeContent()
       .then((content) => {
@@ -203,6 +167,9 @@ export const Home: React.FC = () => {
       })
       .catch(() => {
         // No slides are shown until the admin adds them in Home Content.
+      })
+      .finally(() => {
+        if (active) setHomeContentLoading(false);
       });
     return () => {
       active = false;
@@ -213,23 +180,30 @@ export const Home: React.FC = () => {
     id: slide.id,
     desktop: slide.desktop_image_url,
     mobile: slide.mobile_image_url || slide.desktop_image_url,
-    link: slide.primary_to || '',
+    link: slide.primary_to || "",
   }));
 
   const eventSlides = (homeContent?.event_slides || []).map((slide) => ({
     id: slide.id,
     image: slide.image_url,
-    alt: slide.alt_text || '',
-    link: slide.link_url || '',
-    title: slide.title || '',
-    description: slide.description || '',
-    date: formatEventSchedule(slide.date, language === 'km' ? 'km-KH' : 'en-GB'),
+    alt: slide.alt_text || "",
+    link: slide.link_url || "",
+    title: slide.title || "",
+    description: slide.description || "",
+    date: formatEventSchedule(
+      slide.date,
+      language === "km" ? "km-KH" : "en-GB",
+    ),
   }));
 
-  const activeHeroIndex = heroSlides.length ? currentSlide % heroSlides.length : 0;
-  const activeEventIndex = eventSlides.length ? eventSlide % eventSlides.length : 0;
+  const activeHeroIndex = heroSlides.length
+    ? currentSlide % heroSlides.length
+    : 0;
+  const activeEventIndex = eventSlides.length
+    ? eventSlide % eventSlides.length
+    : 0;
   const activeEvent = eventSlides.length ? eventSlides[activeEventIndex] : null;
-  const activeEventLink = activeEvent?.link || '';
+  const activeEventLink = activeEvent?.link || "";
   const isExternalEventLink = /^https?:\/\//i.test(activeEventLink);
 
   const nextEventSlide = useCallback(() => {
@@ -247,11 +221,12 @@ export const Home: React.FC = () => {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     setReducedMotion(mediaQuery.matches);
-    const handleChange = (event: MediaQueryListEvent) => setReducedMotion(event.matches);
-    mediaQuery.addEventListener?.('change', handleChange);
-    return () => mediaQuery.removeEventListener?.('change', handleChange);
+    const handleChange = (event: MediaQueryListEvent) =>
+      setReducedMotion(event.matches);
+    mediaQuery.addEventListener?.("change", handleChange);
+    return () => mediaQuery.removeEventListener?.("change", handleChange);
   }, []);
 
   const nextSlide = useCallback(() => {
@@ -276,14 +251,19 @@ export const Home: React.FC = () => {
       setProductsLoading(true);
       setProductsError(null);
       try {
-        const data = await api.getProducts({ sort: 'newest' });
+        const data = await api.getProducts({ sort: "newest" });
         if (cancelled) return;
-        const activeProducts = (data || []).filter((product) => product.is_active !== false);
+        const activeProducts = (data || []).filter(
+          (product) => product.is_active !== false,
+        );
         setProducts(activeProducts.slice(0, FEATURED_LIMIT));
         setUsingFallback(false);
       } catch (err: any) {
         if (cancelled) return;
-        const fallback = getFallbackProducts({ sort: 'newest' }).slice(0, FEATURED_LIMIT);
+        const fallback = getFallbackProducts({ sort: "newest" }).slice(
+          0,
+          FEATURED_LIMIT,
+        );
         if (fallback.length > 0) {
           setProducts(fallback);
           setUsingFallback(true);
@@ -291,7 +271,7 @@ export const Home: React.FC = () => {
         } else {
           setProducts([]);
           setUsingFallback(false);
-          setProductsError(err?.message || t('home.productsErrorTitle'));
+          setProductsError(err?.message || t("home.productsErrorTitle"));
         }
       } finally {
         if (!cancelled) setProductsLoading(false);
@@ -311,17 +291,19 @@ export const Home: React.FC = () => {
 
   const handleTouchEnd = (event: React.TouchEvent) => {
     if (touchStartX.current === null) return;
-    const delta = touchStartX.current - (event.changedTouches[0]?.clientX ?? touchStartX.current);
+    const delta =
+      touchStartX.current -
+      (event.changedTouches[0]?.clientX ?? touchStartX.current);
     if (delta > 48) nextSlide();
     if (delta < -48) prevSlide();
     touchStartX.current = null;
   };
 
   const handleHeroKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === 'ArrowLeft') {
+    if (event.key === "ArrowLeft") {
       event.preventDefault();
       prevSlide();
-    } else if (event.key === 'ArrowRight') {
+    } else if (event.key === "ArrowRight") {
       event.preventDefault();
       nextSlide();
     }
@@ -346,129 +328,147 @@ export const Home: React.FC = () => {
     });
   };
 
-  const handleToggleFavorite = (product: Product) => {
-    const added = toggleFavorite(product.id);
-  };
-
   return (
     <div className="w-full bg-white">
       {/* 1. Hero carousel (only shown when admin has added slides) */}
-      {heroSlides.length > 0 && (
-      <section
-        aria-roledescription="carousel"
-        aria-label={t('hero.eyebrow1')}
-        tabIndex={0}
-        className="relative w-full select-none overflow-hidden bg-brand-black outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-volt"
-        onMouseEnter={() => setHeroPaused(true)}
-        onMouseLeave={() => setHeroPaused(false)}
-        onFocus={() => setHeroPaused(true)}
-        onBlur={() => setHeroPaused(false)}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        onKeyDown={handleHeroKeyDown}
-      >
-        <div className="relative h-[clamp(520px,125vw,660px)] w-full sm:h-[min(84vw,560px)] lg:h-[clamp(500px,36.46vw,700px)]">
-          {heroSlides.map((slide, index) => {
-            const active = index === activeHeroIndex;
-            return (
-              <div
-                key={slide.id}
-                aria-hidden={!active}
-                className={`absolute inset-0 transition-opacity duration-700 ease-out ${
-                  active ? 'z-10 opacity-100' : 'pointer-events-none z-0 opacity-0'
-                }`}
-              >
-                {active && slide.link ? (
-                  /^https?:\/\//i.test(slide.link) ? (
-                    <a
-                      href={slide.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      tabIndex={0}
-                      aria-label={t('hero.openLink')}
-                      className="absolute inset-0 block h-full w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-volt"
-                    >
-                      <picture className="block h-full w-full">
-                        <source media="(min-width: 1024px)" srcSet={slide.desktop} />
-                        <img
-                          src={slide.mobile}
-                          alt=""
-                          draggable={false}
-                          className="h-full w-full object-cover object-center"
-                        />
-                      </picture>
-                    </a>
-                  ) : (
-                    <Link
-                      to={slide.link}
-                      tabIndex={0}
-                      aria-label={t('hero.openLink')}
-                      className="absolute inset-0 block h-full w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-volt"
-                    >
-                      <picture className="block h-full w-full">
-                        <source media="(min-width: 1024px)" srcSet={slide.desktop} />
-                        <img
-                          src={slide.mobile}
-                          alt=""
-                          draggable={false}
-                          className="h-full w-full object-cover object-center"
-                        />
-                      </picture>
-                    </Link>
-                  )
-                ) : (
-                  <picture className="absolute inset-0 block h-full w-full">
-                    <source media="(min-width: 1024px)" srcSet={slide.desktop} />
-                    <img
-                      src={slide.mobile}
-                      alt=""
-                      draggable={false}
-                      className="h-full w-full object-cover object-center"
-                    />
-                  </picture>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Carousel controls */}
-        <button
-          type="button"
-          onClick={prevSlide}
-          aria-label={t('hero.prev')}
-          className="absolute left-4 top-1/2 z-20 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-sm transition hover:border-brand-volt hover:bg-brand-black hover:text-brand-volt sm:left-6 sm:h-10 sm:w-10 lg:left-10 xl:left-16"
+      {homeContentLoading && heroSlides.length === 0 && (
+        <section
+          aria-hidden="true"
+          className="relative w-full overflow-hidden bg-stone-200"
         >
-          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={nextSlide}
-          aria-label={t('hero.next')}
-          className="absolute right-4 top-1/2 z-20 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-sm transition hover:border-brand-volt hover:bg-brand-black hover:text-brand-volt sm:right-6 sm:h-10 sm:w-10 lg:right-10 xl:right-16"
-        >
-          <ChevronRight className="h-4 w-4" aria-hidden="true" />
-        </button>
-
-        <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 mx-auto flex w-full max-w-[1600px] justify-center px-4 sm:bottom-6 sm:px-6 lg:px-10 xl:px-16">
-          <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-black/35 px-2.5 py-1.5 backdrop-blur-sm">
-            {heroSlides.map((slide, index) => (
-              <button
-                key={slide.id}
-                type="button"
-                onClick={() => setCurrentSlide(index)}
-                aria-label={t('hero.goTo', { number: index + 1 })}
-                aria-current={index === activeHeroIndex ? 'true' : undefined}
-                className={`h-2 w-2 rounded-full transition-colors ${
-                  index === activeHeroIndex
-                    ? 'bg-brand-volt'
-                    : 'bg-white/50 hover:bg-white/90'
-                }`}
-              />
-            ))}
+          <div className="relative h-[clamp(520px,125vw,660px)] w-full animate-pulse sm:h-[min(84vw,560px)] lg:h-[clamp(500px,36.46vw,700px)]">
+            <div className="absolute inset-0 bg-gradient-to-br from-stone-200 via-stone-100 to-stone-300" />
+            <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-stone-300/60 to-transparent" />
           </div>
-        </div>
-      </section>
+        </section>
+      )}
+      {heroSlides.length > 0 && (
+        <section
+          aria-roledescription="carousel"
+          aria-label={t("hero.eyebrow1")}
+          tabIndex={0}
+          className="relative w-full select-none overflow-hidden bg-brand-black outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-volt"
+          onMouseEnter={() => setHeroPaused(true)}
+          onMouseLeave={() => setHeroPaused(false)}
+          onFocus={() => setHeroPaused(true)}
+          onBlur={() => setHeroPaused(false)}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          onKeyDown={handleHeroKeyDown}
+        >
+          <div className="relative h-[clamp(520px,125vw,660px)] w-full sm:h-[min(84vw,560px)] lg:h-[clamp(500px,36.46vw,700px)]">
+            {heroSlides.map((slide, index) => {
+              const active = index === activeHeroIndex;
+              return (
+                <div
+                  key={slide.id}
+                  aria-hidden={!active}
+                  className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+                    active
+                      ? "z-10 opacity-100"
+                      : "pointer-events-none z-0 opacity-0"
+                  }`}
+                >
+                  {active && slide.link ? (
+                    /^https?:\/\//i.test(slide.link) ? (
+                      <a
+                        href={slide.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        tabIndex={0}
+                        aria-label={t("hero.openLink")}
+                        className="absolute inset-0 block h-full w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-volt"
+                      >
+                        <picture className="block h-full w-full">
+                          <source
+                            media="(min-width: 1024px)"
+                            srcSet={slide.desktop}
+                          />
+                          <img
+                            src={slide.mobile}
+                            alt=""
+                            draggable={false}
+                            className="h-full w-full object-cover object-center"
+                          />
+                        </picture>
+                      </a>
+                    ) : (
+                      <Link
+                        to={slide.link}
+                        tabIndex={0}
+                        aria-label={t("hero.openLink")}
+                        className="absolute inset-0 block h-full w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-volt"
+                      >
+                        <picture className="block h-full w-full">
+                          <source
+                            media="(min-width: 1024px)"
+                            srcSet={slide.desktop}
+                          />
+                          <img
+                            src={slide.mobile}
+                            alt=""
+                            draggable={false}
+                            className="h-full w-full object-cover object-center"
+                          />
+                        </picture>
+                      </Link>
+                    )
+                  ) : (
+                    <picture className="absolute inset-0 block h-full w-full">
+                      <source
+                        media="(min-width: 1024px)"
+                        srcSet={slide.desktop}
+                      />
+                      <img
+                        src={slide.mobile}
+                        alt=""
+                        draggable={false}
+                        className="h-full w-full object-cover object-center"
+                      />
+                    </picture>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Carousel controls */}
+          <button
+            type="button"
+            onClick={prevSlide}
+            aria-label={t("hero.prev")}
+            className="absolute left-4 top-1/2 z-20 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-sm transition hover:border-brand-volt hover:bg-brand-black hover:text-brand-volt sm:left-6 sm:h-10 sm:w-10 lg:left-10 xl:left-16"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={nextSlide}
+            aria-label={t("hero.next")}
+            className="absolute right-4 top-1/2 z-20 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-sm transition hover:border-brand-volt hover:bg-brand-black hover:text-brand-volt sm:right-6 sm:h-10 sm:w-10 lg:right-10 xl:right-16"
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 mx-auto flex w-full max-w-[1600px] justify-center px-4 sm:bottom-6 sm:px-6 lg:px-10 xl:px-16">
+            <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-black/35 px-2.5 py-1.5 backdrop-blur-sm">
+              {heroSlides.map((slide, index) => (
+                <button
+                  key={slide.id}
+                  type="button"
+                  onClick={() => setCurrentSlide(index)}
+                  aria-label={t("hero.goTo", { number: index + 1 })}
+                  aria-current={index === activeHeroIndex ? "true" : undefined}
+                  className={`h-2 w-2 rounded-full transition-colors ${
+                    index === activeHeroIndex
+                      ? "bg-brand-volt"
+                      : "bg-white/50 hover:bg-white/90"
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
       )}
 
       {/* 2. Featured */}
@@ -477,17 +477,17 @@ export const Home: React.FC = () => {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="max-w-2xl">
               <p className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-brand-orange">
-                {t('home.featuredEyebrow')}
+                {t("home.featuredEyebrow")}
               </p>
               <h2 className="mt-2 text-3xl font-black tracking-tight text-brand-black sm:text-4xl">
-                {t('home.featuredTitle')}
+                {t("home.featuredTitle")}
               </h2>
             </div>
             <Link
               to="/catalog"
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-stone-300 bg-white px-4 py-2.5 text-xs font-extrabold text-brand-black transition hover:border-brand-black hover:bg-brand-black hover:text-brand-volt"
             >
-              {t('home.browseCatalog')}
+              {t("home.browseCatalog")}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -497,13 +497,13 @@ export const Home: React.FC = () => {
               role="status"
               className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-relaxed text-amber-900"
             >
-              {t('home.offlineNotice')}
+              {t("home.offlineNotice")}
             </div>
           )}
 
           {productsLoading ? (
             <div aria-busy="true" aria-live="polite">
-              <span className="sr-only">{t('home.loadingProducts')}</span>
+              <span className="sr-only">{t("home.loadingProducts")}</span>
               <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                 {Array.from({ length: 5 }).map((_, index) => (
                   <div
@@ -534,17 +534,17 @@ export const Home: React.FC = () => {
                 <RefreshCw className="h-6 w-6" aria-hidden="true" />
               </span>
               <h3 className="mt-4 text-lg font-black text-brand-black">
-                {t('home.productsErrorTitle')}
+                {t("home.productsErrorTitle")}
               </h3>
               <p className="mt-1.5 max-w-md text-sm leading-relaxed text-stone-500">
-                {t('home.productsErrorBody')}
+                {t("home.productsErrorBody")}
               </p>
               <button
                 type="button"
                 onClick={() => setReloadKey((key) => key + 1)}
                 className="mt-5 rounded-full bg-brand-black px-5 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
               >
-                {t('home.retry')}
+                {t("home.retry")}
               </button>
             </div>
           ) : products.length === 0 ? (
@@ -553,44 +553,48 @@ export const Home: React.FC = () => {
                 <ShoppingBag className="h-6 w-6" aria-hidden="true" />
               </span>
               <h3 className="mt-4 text-lg font-black text-brand-black">
-                {t('home.emptyTitle')}
+                {t("home.emptyTitle")}
               </h3>
               <p className="mt-1.5 max-w-md text-sm leading-relaxed text-stone-500">
-                {t('home.emptyBody')}
+                {t("home.emptyBody")}
               </p>
               <Link
                 to="/catalog"
                 className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-brand-black px-5 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
               >
-                {t('home.browseCatalog')}
+                {t("home.browseCatalog")}
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
           ) : (
             <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-              {products.slice(0 ,5).map((product) => {
+              {products.slice(0, 5).map((product) => {
                 const variants = product.variants || [];
-                const firstAvailable = variants.find((v) => v.stock_quantity > 0);
+                const firstAvailable = variants.find(
+                  (v) => v.stock_quantity > 0,
+                );
                 const lowStockVariant = variants.find(
-                  (v) => v.stock_quantity > 0 && v.stock_quantity <= 3
+                  (v) => v.stock_quantity > 0 && v.stock_quantity <= 3,
                 );
                 const image =
                   (firstAvailable || variants[0])?.image_url ||
                   variants.find((v) => v.image_url)?.image_url ||
                   `https://placehold.co/800x1000/0F1115/A3E635?text=${encodeURIComponent(
-                    product.name
+                    product.name,
                   )}`;
                 const colors = Array.from(
-                  new Map(variants.map((v) => [v.color, v.color_hex])).entries()
+                  new Map(
+                    variants.map((v) => [v.color, v.color_hex]),
+                  ).entries(),
                 );
                 const categoryLabel = getCategoryLabel(product.category, t);
-                const isFavorite = favoriteIds.includes(product.id);
 
                 return (
                   <article
                     key={product.id}
                     onClick={(event) => {
-                      if ((event.target as HTMLElement).closest('button, a')) return;
+                      if ((event.target as HTMLElement).closest("button, a"))
+                        return;
                       navigate(`/product/${product.id}`);
                     }}
                     className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white transition duration-300 hover:-translate-y-0.5 hover:border-brand-black/20 hover:shadow-lg"
@@ -598,7 +602,7 @@ export const Home: React.FC = () => {
                     <div className="relative aspect-square overflow-hidden bg-stone-100">
                       <Link
                         to={`/product/${product.id}`}
-                        aria-label={`${t('home.viewDetails')}: ${product.name}`}
+                        aria-label={`${t("home.viewDetails")}: ${product.name}`}
                         className="block h-full w-full"
                       >
                         <img
@@ -612,12 +616,17 @@ export const Home: React.FC = () => {
                       <div className="pointer-events-none absolute left-3 top-3 flex max-w-[75%] flex-col items-start gap-1.5">
                         {!firstAvailable ? (
                           <span className="rounded-full bg-brand-black px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white shadow-sm">
-                            {t('stock.out')}
+                            {t("stock.out")}
                           </span>
                         ) : lowStockVariant ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-[10px] font-extrabold leading-snug text-brand-black shadow-sm">
-                            <Flame className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            {t('home.lowStock', { count: lowStockVariant.stock_quantity })}
+                            <Flame
+                              className="h-3 w-3 shrink-0"
+                              aria-hidden="true"
+                            />
+                            {t("home.lowStock", {
+                              count: lowStockVariant.stock_quantity,
+                            })}
                           </span>
                         ) : null}
                       </div>
@@ -637,7 +646,7 @@ export const Home: React.FC = () => {
                               <span
                                 key={colorName}
                                 title={colorName}
-                                style={{ backgroundColor: hex || '#D6D3D1' }}
+                                style={{ backgroundColor: hex || "#D6D3D1" }}
                                 className="h-3 w-3 rounded-full border border-stone-300 ring-1 ring-white sm:h-3.5 sm:w-3.5"
                               />
                             ))}
@@ -673,24 +682,7 @@ export const Home: React.FC = () => {
                             className="h-3.5 w-3.5 shrink-0 text-brand-volt"
                             aria-hidden="true"
                           />
-                          {firstAvailable ? t('home.addToBag') : t('stock.out')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleFavorite(product)}
-                          title={isFavorite ? t('favorite.remove') : t('favorite.add')}
-                          aria-label={`${isFavorite ? t('favorite.remove') : t('favorite.add')}: ${product.name}`}
-                          aria-pressed={isFavorite}
-                          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
-                            isFavorite
-                              ? 'border-red-200 bg-red-50 text-red-600 hover:border-red-300 hover:bg-red-100'
-                              : 'border-stone-200 text-brand-black hover:border-brand-black hover:bg-stone-50'
-                          }`}
-                        >
-                          <Heart
-                            className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`}
-                            aria-hidden="true"
-                          />
+                          {firstAvailable ? t("home.addToBag") : t("stock.out")}
                         </button>
                       </div>
                     </div>
@@ -708,17 +700,17 @@ export const Home: React.FC = () => {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="max-w-2xl">
               <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-brand-orange">
-                {t('home.categoriesEyebrow')}
+                {t("home.categoriesEyebrow")}
               </p>
               <h2 className="mt-2 text-3xl font-black tracking-tight text-brand-black sm:text-4xl">
-                {t('home.shopByCategory')}
+                {t("home.shopByCategory")}
               </h2>
             </div>
             <Link
               to="/catalog"
               className="inline-flex shrink-0 items-center gap-1.5 text-sm font-extrabold text-brand-black underline decoration-brand-volt decoration-2 underline-offset-4 transition hover:text-brand-orange"
             >
-              {t('home.viewAll')}
+              {t("home.viewAll")}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
@@ -749,10 +741,15 @@ export const Home: React.FC = () => {
                     <span
                       className={`inline-flex h-12 w-12 items-center justify-center rounded-2xl shadow-sm transition-colors duration-300 group-hover:bg-brand-orange ${tile.iconBox}`}
                     >
-                      <Icon className="h-5 w-5 transition-colors duration-300 group-hover:text-white" aria-hidden="true" />
+                      <Icon
+                        className="h-5 w-5 transition-colors duration-300 group-hover:text-white"
+                        aria-hidden="true"
+                      />
                     </span>
-                    <span className={`text-xs font-black tracking-widest ${tile.index}`}>
-                      {String(index + 1).padStart(2, '0')}
+                    <span
+                      className={`text-xs font-black tracking-widest ${tile.index}`}
+                    >
+                      {String(index + 1).padStart(2, "0")}
                     </span>
                   </div>
 
@@ -766,7 +763,9 @@ export const Home: React.FC = () => {
                     {/* Hover-only description */}
                     <div className="grid grid-rows-[0fr] opacity-0 transition-all duration-300 ease-out group-hover:grid-rows-[1fr] group-hover:opacity-100">
                       <div className="overflow-hidden">
-                        <p className={`pt-2 text-xs leading-relaxed sm:text-sm ${tile.body}`}>
+                        <p
+                          className={`pt-2 text-xs leading-relaxed sm:text-sm ${tile.body}`}
+                        >
                           {t(tile.bodyKey)}
                         </p>
                       </div>
@@ -775,7 +774,7 @@ export const Home: React.FC = () => {
                     <span
                       className={`mt-4 inline-flex items-center gap-1.5 text-xs font-extrabold transition-colors duration-300 group-hover:text-brand-orange ${tile.cta}`}
                     >
-                      {t('home.shopNow')}
+                      {t("home.shopNow")}
                       <ArrowRight
                         className="h-3.5 w-3.5 transition group-hover:translate-x-1"
                         aria-hidden="true"
@@ -789,9 +788,7 @@ export const Home: React.FC = () => {
         </div>
       </section>
 
-      <RunnerKitSection/>
-
-        
+      <RunnerKitSection />
 
       {/* 4. Why run */}
       <section
@@ -801,10 +798,10 @@ export const Home: React.FC = () => {
         <div className="mx-auto w-full max-w-[1600px]">
           <div className="max-w-2xl">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-brand-orange">
-              {t('whyRun.eyebrow')}
+              {t("whyRun.eyebrow")}
             </p>
             <h2 className="mt-2 text-3xl font-black tracking-tight text-brand-black sm:text-4xl">
-              {t('whyRun.title')}
+              {t("whyRun.title")}
             </h2>
           </div>
 
@@ -855,16 +852,16 @@ export const Home: React.FC = () => {
             <div className="relative grid grid-cols-1 gap-10 p-6 sm:p-10 lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:p-14">
               <div>
                 <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-brand-volt">
-                  {t('promo.eyebrow')}
+                  {t("promo.eyebrow")}
                 </p>
                 <h2 className="mt-3 text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-5xl">
-                  {t('promo.title')}
+                  {t("promo.title")}
                 </h2>
                 <p className="mt-2 text-lg font-extrabold text-brand-orange sm:text-xl">
-                  {t('promo.kitLabel')}
+                  {t("promo.kitLabel")}
                 </p>
                 <p className="mt-4 max-w-xl text-sm leading-relaxed text-stone-300 sm:text-base">
-                  {t('promo.body')}
+                  {t("promo.body")}
                 </p>
 
                 <div className="mt-6 grid max-w-lg grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -889,7 +886,7 @@ export const Home: React.FC = () => {
                     to={RACE_KIT_LINK}
                     className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-volt px-6 py-3.5 text-sm font-extrabold text-brand-black transition hover:bg-lime-300"
                   >
-                    {t('promo.cta')}
+                    {t("promo.cta")}
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 </div>
@@ -898,10 +895,12 @@ export const Home: React.FC = () => {
               {/* Right column: Upcoming Cambodia event card with photo */}
               <div
                 className={`group relative flex min-h-[280px] flex-col justify-between overflow-hidden rounded-3xl bg-brand-black p-6 sm:min-h-[360px] sm:p-8 ${
-                  eventSlides.length > 0 ? 'pb-14 sm:pb-14' : ''
+                  eventSlides.length > 0 ? "pb-14 sm:pb-14" : ""
                 }`}
-                aria-roledescription={eventSlides.length > 0 ? 'carousel' : undefined}
-                aria-label={activeEvent?.title || t('promo.event.name')}
+                aria-roledescription={
+                  eventSlides.length > 0 ? "carousel" : undefined
+                }
+                aria-label={activeEvent?.title || t("promo.event.name")}
               >
                 {eventSlides.map((slide, index) => {
                   const active = index === activeEventIndex;
@@ -910,12 +909,12 @@ export const Home: React.FC = () => {
                       key={slide.id}
                       aria-hidden={!active}
                       className={`absolute inset-0 transition-opacity duration-700 ease-out ${
-                        active ? 'opacity-100' : 'pointer-events-none opacity-0'
+                        active ? "opacity-100" : "pointer-events-none opacity-0"
                       }`}
                     >
                       <img
                         src={slide.image}
-                        alt={active ? slide.alt : ''}
+                        alt={active ? slide.alt : ""}
                         loading="lazy"
                         draggable={false}
                         className="h-full w-full object-cover"
@@ -932,14 +931,14 @@ export const Home: React.FC = () => {
 
                 <div className="relative z-10 flex items-center justify-end gap-3">
                   <span className="rounded-full border border-white/15 bg-black/55 px-3 py-1 text-xs font-extrabold uppercase tracking-[0.18em] text-brand-orange backdrop-blur-sm">
-                    {activeEvent?.date || t('promo.event.date')}
+                    {activeEvent?.date || t("promo.event.date")}
                   </span>
                 </div>
 
                 <div className="relative z-10 mt-10 flex flex-col justify-end">
                   <div className="min-w-0">
                     <h3 className="mt-1.5 text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl">
-                      {activeEvent?.title || t('promo.event.name')}
+                      {activeEvent?.title || t("promo.event.name")}
                     </h3>
                     {activeEvent?.description ? (
                       <div className="max-h-0 overflow-hidden opacity-0 transition-all duration-300 ease-out group-hover:mt-2 group-hover:max-h-48 group-hover:opacity-100 group-has-[a:focus-visible]:mt-2 group-has-[a:focus-visible]:max-h-48 group-has-[a:focus-visible]:opacity-100">
@@ -957,13 +956,13 @@ export const Home: React.FC = () => {
                       href={activeEventLink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label={t('promo.event.openLink')}
+                      aria-label={t("promo.event.openLink")}
                       className="absolute inset-0 z-[15] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-volt"
                     />
                   ) : (
                     <Link
                       to={activeEventLink}
-                      aria-label={t('promo.event.openLink')}
+                      aria-label={t("promo.event.openLink")}
                       className="absolute inset-0 z-[15] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-volt"
                     />
                   )
@@ -974,7 +973,7 @@ export const Home: React.FC = () => {
                     <button
                       type="button"
                       onClick={prevEventSlide}
-                      aria-label={t('hero.prev')}
+                      aria-label={t("hero.prev")}
                       className="absolute left-3 top-1/2 z-20 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-sm transition hover:border-brand-volt hover:bg-brand-black hover:text-brand-volt sm:left-4"
                     >
                       <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -982,7 +981,7 @@ export const Home: React.FC = () => {
                     <button
                       type="button"
                       onClick={nextEventSlide}
-                      aria-label={t('hero.next')}
+                      aria-label={t("hero.next")}
                       className="absolute right-3 top-1/2 z-20 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-sm transition hover:border-brand-volt hover:bg-brand-black hover:text-brand-volt sm:right-4"
                     >
                       <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -995,12 +994,14 @@ export const Home: React.FC = () => {
                             key={slide.id}
                             type="button"
                             onClick={() => setEventSlide(index)}
-                            aria-label={t('hero.goTo', { number: index + 1 })}
-                            aria-current={index === activeEventIndex ? 'true' : undefined}
+                            aria-label={t("hero.goTo", { number: index + 1 })}
+                            aria-current={
+                              index === activeEventIndex ? "true" : undefined
+                            }
                             className={`h-2 w-2 rounded-full transition-colors ${
                               index === activeEventIndex
-                                ? 'bg-brand-volt'
-                                : 'bg-white/50 hover:bg-white/90'
+                                ? "bg-brand-volt"
+                                : "bg-white/50 hover:bg-white/90"
                             }`}
                           />
                         ))}
@@ -1013,7 +1014,7 @@ export const Home: React.FC = () => {
           </div>
         </div>
       </section>
-      <Footer/> 
+      <Footer />
     </div>
   );
 };

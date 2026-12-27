@@ -10,6 +10,7 @@ export const km: Record<TranslationKey, string> = {
   'nav.login': 'ចូលគណនី',
   'nav.account': 'ការបញ្ជាទិញរបស់ខ្ញុំ',
   'nav.logout': 'ចាកចេញ',
+  'nav.help' : "ជំនួយ",
   'nav.switchToKhmer': 'ភាសាខ្មែរ',
   'nav.switchToEnglish': 'English',
   'nav.languageLabel': 'ប្តូរភាសា',
