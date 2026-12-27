@@ -65,6 +65,9 @@ export const Checkout: React.FC = () => {
   const subtotal = getSubtotal();
   const shippingFee = FLAT_SHIPPING_FEE;
   const total = subtotal + shippingFee;
+
+
+  
   useEffect(() => {
     if (!qrSession) {
       setRemainingSeconds(0);
@@ -432,6 +435,7 @@ export const Checkout: React.FC = () => {
               </a>
             )}
 
+            
             <div className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1 text-[11px] font-bold text-stone-700">
               <Clock className="h-3.5 w-3.5 text-brand-orange" />
               <span>
