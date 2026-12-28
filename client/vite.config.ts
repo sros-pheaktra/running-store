@@ -18,7 +18,7 @@ export default defineConfig({
     allowedHosts: ['localhost', '.localhost', '127.0.0.1', '.trycloudflare.com'],
     proxy: {
       '/api': {
-        target: 'http://localhost:5000',
+        target: 'https://api.glit.store',
         changeOrigin: true,
       },
     },
