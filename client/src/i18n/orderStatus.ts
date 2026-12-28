@@ -8,6 +8,7 @@ export interface OrderStatusCopy {
 }
 
 export const ORDER_STATUSES: OrderStatus[] = [
+  'PENDING_VERIFICATION',
   'PROCESSING',
   'PACKED',
   'SHIPPED',
@@ -24,6 +25,11 @@ export const ORDER_TIMELINE: OrderStatus[] = [
 ];
 
 export const ORDER_STATUS_COPY: Record<OrderStatus, OrderStatusCopy> = {
+  PENDING_VERIFICATION: {
+    adminLabel: 'Pending Verification',
+    titleKey: 'order.status.PENDING_VERIFICATION.title',
+    messageKey: 'order.status.PENDING_VERIFICATION.message',
+  },
   PROCESSING: {
     adminLabel: 'Processing',
     titleKey: 'order.status.PROCESSING.title',

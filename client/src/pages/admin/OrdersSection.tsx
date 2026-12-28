@@ -1,27 +1,75 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  CheckCircle2,
-  ClipboardList,
-  ExternalLink,
-  Loader2,
-  MapPin,
-  Package,
-} from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ExternalLink, FileCheck2, MapPin, Search, X } from 'lucide-react';
 import { ORDER_STATUSES, ORDER_STATUS_COPY } from '../../i18n/orderStatus';
 import { adminFetch } from './adminApi';
-import { AdminOrder, PaymentRecheckResult } from './types';
+import { AdminOrder } from './types';
+import type { PaymentStatus } from '../../types';
 import {
   OrderStatusBadge,
   PaymentStatusBadge,
   SectionState,
   formatDateTime,
+  formatPaymentStatus,
   formatUsd,
 } from './AdminBadges';
 import { useAdminRealtime } from './useAdminRealtime';
-import { useToast } from './Toast';
 
 type StatusFilter = 'ALL' | (typeof ORDER_STATUSES)[number];
+type PaymentFilter = 'ALL' | PaymentStatus;
+type ProofFilter = 'ALL' | 'PROOF_SUBMITTED' | 'NO_PROOF';
+type DateRangeFilter = 'ALL' | 'TODAY' | '7D' | '30D' | 'CUSTOM';
+
+const PAYMENT_FILTERS: PaymentStatus[] = [
+  'PENDING',
+  'PENDING_VERIFICATION',
+  'SUBMITTED_FOR_REVIEW',
+  'NEEDS_PROOF',
+  'PAID',
+  'FAILED',
+];
+
+function hasSubmittedProof(order: AdminOrder): boolean {
+  const record = order as AdminOrder & {
+    has_payment_proof?: boolean | null;
+    payment_proof?: unknown;
+    payment_proofs?: unknown[] | null;
+    proof_submitted_at?: string | null;
+    payment_proof_hash?: string | null;
+    proof_hash?: string | null;
+  };
+
+  if (
+    order.payment_reference ||
+    order.payment_proof_url ||
+    order.payment_submitted_at ||
+    order.payment_status === 'SUBMITTED_FOR_REVIEW'
+  ) {
+    return true;
+  }
+  if (typeof record.has_payment_proof === 'boolean') {
+    return record.has_payment_proof;
+  }
+  if (Array.isArray(record.payment_proofs) && record.payment_proofs.length > 0) {
+    return true;
+  }
+  if (record.payment_proof && typeof record.payment_proof === 'object') {
+    return true;
+  }
+  return Boolean(
+    record.proof_submitted_at ||
+      record.payment_proof_hash ||
+      record.proof_hash
+  );
+}
+
+function isProofSubmittedForFilter(order: AdminOrder): boolean {
+  return (
+    order.payment_status === 'SUBMITTED_FOR_REVIEW' ||
+    hasSubmittedProof(order) ||
+    (order.payment_status === 'PENDING' && hasSubmittedProof(order))
+  );
+}
 
 function resolveOrderMapUrl(order: AdminOrder): string | null {
   const raw =
@@ -32,19 +80,68 @@ function resolveOrderMapUrl(order: AdminOrder): string | null {
   return raw && /^https?:\/\//i.test(raw) ? raw : null;
 }
 
+function getDateRangeBounds(
+  range: DateRangeFilter,
+  customFrom: string,
+  customTo: string
+): { startMs: number | null; endMs: number | null } {
+  const now = new Date();
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    0,
+    0,
+    0,
+    0
+  ).getTime();
+
+  if (range === 'TODAY') {
+    return { startMs: startOfToday, endMs: null };
+  }
+  if (range === '7D') {
+    return { startMs: startOfToday - 6 * 24 * 60 * 60 * 1000, endMs: null };
+  }
+  if (range === '30D') {
+    return { startMs: startOfToday - 29 * 24 * 60 * 60 * 1000, endMs: null };
+  }
+  if (range === 'CUSTOM') {
+    let startMs: number | null = null;
+    let endMs: number | null = null;
+
+    if (customFrom) {
+      const [y, m, d] = customFrom.split('-').map(Number);
+      if (y && m && d) {
+        startMs = new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+      }
+    }
+    if (customTo) {
+      const [y, m, d] = customTo.split('-').map(Number);
+      if (y && m && d) {
+        endMs = new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+      }
+    }
+    return { startMs, endMs };
+  }
+
+  return { startMs: null, endMs: null };
+}
+
 export const OrdersSection: React.FC<{
   canManagePayments?: boolean;
   canCancelOrders?: boolean;
-}> = ({ canManagePayments = true }) => {
-  const { showToast } = useToast();
+}> = () => {
+  const navigate = useNavigate();
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
-  const [markingPaidId, setMarkingPaidId] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(
-    null
-  );
+  const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('ALL');
+  const [proofFilter, setProofFilter] = useState<ProofFilter>('ALL');
+  const [dateRange, setDateRange] = useState<DateRangeFilter>('ALL');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const loadOrders = useCallback(
     async (showLoader = true) => {
@@ -80,40 +177,54 @@ export const OrdersSection: React.FC<{
     onUpdate: () => loadOrders(false),
   });
 
-  const handleMarkPaid = async (order: AdminOrder) => {
-    const confirmed = window.confirm(
-      `Confirm money was received in the Bakong merchant account for ${order.tran_id} ($${Number(order.total_amount).toFixed(2)})?\n\nThis will deduct stock and mark the order PAID.`
-    );
-    if (!confirmed) return;
-    const note = window.prompt('Optional audit note:', 'Funds confirmed in merchant account') ?? '';
+  const filteredOrders = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const { startMs, endMs } = getDateRangeBounds(dateRange, customFrom, customTo);
 
-    setMarkingPaidId(order.id);
-    setMessage(null);
-    try {
-      const result = await adminFetch<PaymentRecheckResult>(
-        `/admin/payments/${encodeURIComponent(order.tran_id)}/mark-paid`,
-        { method: 'POST', body: JSON.stringify({ note }) }
-      );
-      showToast(`${order.tran_id}: ${result.message}`);
-      setOrders((prev) =>
-        prev.map((item) =>
-          item.id === order.id ? { ...item, payment_status: 'PAID' } : item
-        )
-      );
-    } catch (err: any) {
-      setMessage({
-        type: 'error',
-        text: err?.message || `Failed to mark ${order.tran_id} as paid.`,
-      });
-    } finally {
-      setMarkingPaidId(null);
-    }
-  };
+    return orders.filter((order) => {
+      if (paymentFilter !== 'ALL' && order.payment_status !== paymentFilter) {
+        return false;
+      }
+
+      const proofSubmitted = isProofSubmittedForFilter(order);
+      if (proofFilter === 'PROOF_SUBMITTED' && !proofSubmitted) {
+        return false;
+      }
+      if (proofFilter === 'NO_PROOF' && proofSubmitted) {
+        return false;
+      }
+
+      if (startMs !== null || endMs !== null) {
+        const createdMs = new Date(order.created_at).getTime();
+        if (Number.isNaN(createdMs)) return false;
+        if (startMs !== null && createdMs < startMs) return false;
+        if (endMs !== null && createdMs > endMs) return false;
+      }
+
+      if (!q) return true;
+      const haystacks = [
+        order.tran_id,
+        order.customer_name,
+        order.customer_phone,
+        order.shipping_address,
+        order.payment_reference,
+        order.payment_payer_name,
+        order.payment_bank_note,
+      ];
+      return haystacks.some((val) => String(val || '').toLowerCase().includes(q));
+    });
+  }, [orders, paymentFilter, proofFilter, dateRange, customFrom, customTo, searchQuery]);
+
+  const hasLocalFilters =
+    paymentFilter !== 'ALL' ||
+    proofFilter !== 'ALL' ||
+    dateRange !== 'ALL' ||
+    searchQuery.trim().length > 0;
 
   return (
     <div className="space-y-6">
-      {/* Header & Filter */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      {/* Header, Search & Filters */}
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-brand-black sm:text-3xl">
             Orders
@@ -121,192 +232,351 @@ export const OrdersSection: React.FC<{
           <p className="mt-0.5 text-xs font-medium text-stone-500">
             {loading
               ? 'Loading orders...'
-              : `${orders.length} ${orders.length === 1 ? 'order' : 'orders'} shown`}
+              : `${filteredOrders.length} ${
+                  filteredOrders.length === 1 ? 'order' : 'orders'
+                } shown`}
           </p>
         </div>
 
-        <div className="w-full sm:w-56">
-          <label
-            className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
-            htmlFor="order-status-filter"
-          >
-            Order Status
-          </label>
-          <select
-            id="order-status-filter"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-            className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-black/10"
-          >
-            <option value="ALL">All Statuses</option>
-            {ORDER_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {ORDER_STATUS_COPY[status].adminLabel}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-end gap-3">
+          {/* Search */}
+          <div className="w-full sm:w-52">
+            <label
+              className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
+              htmlFor="order-search-input"
+            >
+              Search
+            </label>
+            <div className="relative mt-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+              <input
+                id="order-search-input"
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="tran_id, reference, phone, customer..."
+                className="w-full rounded-xl border border-stone-300 bg-white py-2 pl-8 pr-8 text-xs font-semibold text-stone-800 placeholder:text-stone-400 transition focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-black/10"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Payment Status */}
+          <div className="w-full sm:w-36">
+            <label
+              className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
+              htmlFor="order-payment-filter"
+            >
+              Payment Status
+            </label>
+            <select
+              id="order-payment-filter"
+              value={paymentFilter}
+              onChange={(e) => setPaymentFilter(e.target.value as PaymentFilter)}
+              className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-black/10"
+            >
+              <option value="ALL">All Payments</option>
+              {PAYMENT_FILTERS.map((status) => (
+                <option key={status} value={status}>
+                  {formatPaymentStatus(status)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Verification Proof */}
+          <div className="w-full sm:w-44">
+            <label
+              className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
+              htmlFor="order-proof-filter"
+            >
+              Verification Proof
+            </label>
+            <select
+              id="order-proof-filter"
+              value={proofFilter}
+              onChange={(e) => setProofFilter(e.target.value as ProofFilter)}
+              className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-black/10"
+            >
+              <option value="ALL">All Orders</option>
+              <option value="PROOF_SUBMITTED">Proof Submitted</option>
+              <option value="NO_PROOF">No Proof</option>
+            </select>
+          </div>
+
+          {/* Order Status */}
+          <div className="w-full sm:w-44">
+            <label
+              className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
+              htmlFor="order-status-filter"
+            >
+              Order Status
+            </label>
+            <select
+              id="order-status-filter"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+              className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-black/10"
+            >
+              <option value="ALL">All Statuses</option>
+              {ORDER_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {ORDER_STATUS_COPY[status].adminLabel}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Date Range */}
+          <div className="w-full sm:w-36">
+            <label
+              className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
+              htmlFor="order-date-filter"
+            >
+              Date Range
+            </label>
+            <select
+              id="order-date-filter"
+              value={dateRange}
+              onChange={(e) => setDateRange(e.target.value as DateRangeFilter)}
+              className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-black/10"
+            >
+              <option value="ALL">All Dates</option>
+              <option value="TODAY">Today</option>
+              <option value="7D">Last 7 days</option>
+              <option value="30D">Last 30 days</option>
+              <option value="CUSTOM">Custom range</option>
+            </select>
+          </div>
+
+          {dateRange === 'CUSTOM' && (
+            <div className="flex w-full items-end gap-2 sm:w-auto">
+              <div>
+                <label
+                  className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
+                  htmlFor="order-date-from"
+                >
+                  From
+                </label>
+                <input
+                  id="order-date-from"
+                  type="date"
+                  value={customFrom}
+                  onChange={(e) => setCustomFrom(e.target.value)}
+                  className="mt-1 rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 focus:border-brand-black focus:outline-none"
+                />
+              </div>
+              <div>
+                <label
+                  className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
+                  htmlFor="order-date-to"
+                >
+                  To
+                </label>
+                <input
+                  id="order-date-to"
+                  type="date"
+                  value={customTo}
+                  onChange={(e) => setCustomTo(e.target.value)}
+                  className="mt-1 rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 focus:border-brand-black focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
+
+          {hasLocalFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setPaymentFilter('ALL');
+                setProofFilter('ALL');
+                setDateRange('ALL');
+                setCustomFrom('');
+                setCustomTo('');
+                setSearchQuery('');
+              }}
+              className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-50"
+            >
+              Reset
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Feedback Banner */}
-      {message && (
-        <div
-          className={`rounded-xl border px-4 py-3 text-xs font-semibold ${
-            message.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-red-200 bg-red-50 text-red-700'
-          }`}
-        >
-          {message.text}
-        </div>
-      )}
-
-      {/* Orders List */}
+      {/* Orders Table */}
       <SectionState
         loading={loading}
         error={error}
         onRetry={() => void loadOrders()}
-        empty={!loading && !error && orders.length === 0}
+        empty={!loading && !error && filteredOrders.length === 0}
         emptyTitle="No orders match these filters"
       >
-        <div className="space-y-4">
-          {orders.map((order) => {
-            const items = order.order_items || [];
-            const mapUrl = resolveOrderMapUrl(order);
-            const canMarkPaidManual = canManagePayments && order.payment_status === 'PENDING';
+        <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
+          <table className="min-w-full divide-y divide-stone-200 text-left text-xs">
+            <thead className="bg-stone-50 text-[10px] font-extrabold uppercase tracking-wider text-stone-500">
+              <tr>
+                <th scope="col" className="px-4 py-3">
+                  Order
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Customer
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Delivery
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Items
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Payment
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Status
+                </th>
+                <th scope="col" className="px-4 py-3 text-right">
+                  Total
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100 bg-white">
+              {filteredOrders.map((order) => {
+                const items = order.order_items || [];
+                const unitCount = items.reduce(
+                  (sum, item) => sum + Number(item.quantity || 0),
+                  0
+                );
+                const mapUrl = resolveOrderMapUrl(order);
+                const proofSubmitted = isProofSubmittedForFilter(order);
+                const currency = (order.currency || 'USD').toUpperCase();
+                const detailPath = `/admin/orders/${order.id}`;
 
-            return (
-              <article
-                key={order.id}
-                className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm transition hover:border-stone-300"
-              >
-                {/* Card Header */}
-                <div className="flex flex-col justify-between gap-4 border-b border-stone-100 p-4 sm:p-5 lg:flex-row lg:items-start">
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
+                return (
+                  <tr
+                    key={order.id}
+                    onClick={() => navigate(detailPath)}
+                    className="cursor-pointer transition hover:bg-stone-50/90"
+                  >
+                    <td className="whitespace-nowrap px-4 py-3.5 align-top">
                       <Link
-                        to={`/admin/orders/${order.id}`}
-                        className="text-sm font-black tracking-tight text-brand-black underline decoration-stone-300 underline-offset-2 transition hover:text-brand-orange hover:decoration-brand-orange"
+                        to={detailPath}
+                        onClick={(e) => e.stopPropagation()}
+                        className="font-black text-brand-black underline decoration-stone-300 underline-offset-2 hover:text-brand-orange hover:decoration-brand-orange"
                       >
                         {order.tran_id}
                       </Link>
-                      <PaymentStatusBadge status={order.payment_status} />
-                      <OrderStatusBadge status={order.order_status} />
-                    </div>
+                      <div className="mt-0.5 text-[11px] text-stone-400">
+                        {formatDateTime(order.created_at)}
+                      </div>
+                    </td>
 
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-stone-500">
-                      <span className="font-bold text-stone-800">{order.customer_name}</span>
-                      <span className="tabular-nums">{order.customer_phone}</span>
-                      <span className="text-stone-300">•</span>
-                      <span>{formatDateTime(order.created_at)}</span>
-                      <span className="text-stone-300">•</span>
-                      <span className="tabular-nums">
-                        Shipping {formatUsd(order.shipping_fee)}
-                      </span>
-                    </div>
+                    <td className="px-4 py-3.5 align-top">
+                      <div className="font-bold text-stone-900">{order.customer_name}</div>
+                      <div className="tabular-nums text-[11px] text-stone-500">
+                        {order.customer_phone}
+                      </div>
+                    </td>
 
-                    {(order.shipping_address || mapUrl) && (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500">
-                        {order.shipping_address && (
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="h-3.5 w-3.5 shrink-0 text-stone-400" />
-                            {order.shipping_address}
+                    <td className="max-w-[260px] px-4 py-3.5 align-top text-stone-600">
+                      {order.shipping_address ? (
+                        <div className="flex items-start gap-1">
+                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone-400" />
+                          <span className="line-clamp-2">{order.shipping_address}</span>
+                        </div>
+                      ) : (
+                        <span className="text-stone-400">—</span>
+                      )}
+                      {mapUrl && (
+                        <a
+                          href={mapUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#005D7E] hover:underline"
+                        >
+                          Maps
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </td>
+
+                    <td className="whitespace-nowrap px-4 py-3.5 align-top tabular-nums">
+                      <div className="font-bold text-stone-800">
+                        {unitCount} {unitCount === 1 ? 'unit' : 'units'}
+                      </div>
+                      <div className="text-[11px] text-stone-500">
+                        {items.length} {items.length === 1 ? 'line' : 'lines'}
+                      </div>
+                    </td>
+
+                    <td className="whitespace-nowrap px-4 py-3.5 align-top">
+                      <div className="flex max-w-[210px] flex-col items-start gap-1.5 whitespace-normal">
+                        <PaymentStatusBadge status={order.payment_status} />
+                        {proofSubmitted && order.payment_status !== 'PAID' && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-extrabold text-sky-700 ring-1 ring-sky-200">
+                            <FileCheck2 className="h-3 w-3" />
+                            Proof submitted
                           </span>
                         )}
-                        {mapUrl && (
+                        {order.payment_reference && (
+                          <span className="max-w-full break-all font-mono text-[10px] font-bold text-stone-600">
+                            Ref: {order.payment_reference}
+                          </span>
+                        )}
+                        {order.payment_proof_url && (
                           <a
-                            href={mapUrl}
+                            href={order.payment_proof_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-bold text-[#005D7E] hover:underline"
+                            onClick={(e) => e.stopPropagation()}
+                            className="block overflow-hidden rounded-lg border border-stone-200 bg-stone-50 transition hover:border-brand-black"
+                            title="Open payment screenshot"
                           >
-                            Open in Google Maps
-                            <ExternalLink className="h-3 w-3" />
+                            <img
+                              src={order.payment_proof_url}
+                              alt="Payment proof screenshot"
+                              className="h-16 w-16 object-cover"
+                              loading="lazy"
+                            />
                           </a>
                         )}
+                        {!proofSubmitted && order.payment_status === 'PENDING' && (
+                          <span className="text-[10px] font-semibold text-stone-400">
+                            No proof yet
+                          </span>
+                        )}
+                        <span className="text-[10px] font-semibold text-stone-500">
+                          Expected {formatUsd(order.total_amount)} {currency}
+                        </span>
                       </div>
-                    )}
-                  </div>
+                    </td>
 
-                  {/* Top-Right Controls: Total & Actions */}
-                  <div className="flex flex-wrap items-center justify-between gap-4 lg:justify-end">
-                    <div className="lg:text-right">
-                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-stone-400">
-                        Total
+                    <td className="whitespace-nowrap px-4 py-3.5 align-top">
+                      <OrderStatusBadge status={order.order_status} />
+                    </td>
+
+                    <td className="whitespace-nowrap px-4 py-3.5 text-right align-top tabular-nums">
+                      <div className="font-black text-brand-black">
+                        {formatUsd(order.total_amount)}{' '}
+                        <span className="text-[10px] font-bold text-stone-400">{currency}</span>
                       </div>
-                      <div className="text-base font-black tabular-nums text-brand-black">
-                        {formatUsd(order.total_amount)}
+                      <div className="text-[11px] text-stone-400">
+                        +{formatUsd(order.shipping_fee)} ship
                       </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {canMarkPaidManual && (
-                        <button
-                          type="button"
-                          onClick={() => void handleMarkPaid(order)}
-                          disabled={markingPaidId === order.id}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50"
-                        >
-                          {markingPaidId === order.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                          )}
-                          Mark Paid
-                        </button>
-                      )}
-                      <Link
-                        to={`/admin/orders/${order.id}`}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand-black px-3.5 py-2 text-xs font-extrabold text-brand-volt shadow-sm transition hover:bg-brand-slate"
-                      >
-                        <ClipboardList className="h-3.5 w-3.5" />
-                        Prepare
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Items Snapshot */}
-                <div className="p-4 sm:p-5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                    <Package className="h-3.5 w-3.5 text-brand-orange" />
-                    Items ({items.length})
-                  </div>
-
-                  {items.length === 0 ? (
-                    <p className="mt-2 text-xs text-stone-500">No item snapshots recorded.</p>
-                  ) : (
-                    <div className="mt-2.5 divide-y divide-stone-100 rounded-xl border border-stone-100 bg-stone-50/70">
-                      {items.map((item) => (
-                        <div
-                          key={item.id}
-                          className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <div className="font-bold text-stone-800">
-                              {item.product_name_snapshot}
-                            </div>
-                            <div className="text-[11px] text-stone-500">
-                              {item.variant_snapshot}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-4 text-right tabular-nums">
-                            <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-stone-600 ring-1 ring-stone-200/70">
-                              ×{item.quantity}
-                            </span>
-                            <span className="text-stone-500">{formatUsd(item.unit_price)}</span>
-                            <span className="min-w-[68px] font-black text-stone-900">
-                              {formatUsd(Number(item.unit_price) * item.quantity)}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </SectionState>
     </div>

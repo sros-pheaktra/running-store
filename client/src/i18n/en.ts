@@ -1,6 +1,6 @@
 export const en = {
   // Navigation
-  'nav.product': 'Product',
+  'nav.product': 'All Product',
   'nav.runningApparel': 'Running Apparel',
   'nav.accessories': 'Accessories & Belts',
   'nav.admin': 'Admin',
@@ -172,7 +172,7 @@ export const en = {
     'Flat $2.00 delivery across Cambodia (Phnom Penh and provinces).',
 
   // Cart drawer
-  'cart.header': 'Your Running Bag',
+  'cart.header': 'My Bag',
   'cart.empty': 'Your running bag is empty. Gear up for your next run.',
   'cart.explore': 'Explore Running Gear',
   'cart.size': 'Size',
@@ -190,8 +190,8 @@ export const en = {
   'cart.orderSummary': 'Order Summary',
   'cart.itemCount': '{count} items',
   'cart.continueShopping': 'Continue Shopping',
-  'cart.clearCart': 'Clear Cart',
-  'cart.clearConfirm': 'Remove all items from your cart?',
+  'cart.clearCart': 'Clear Bag',
+  'cart.clearConfirm': 'Are you sure you want to remove all items from your cart?',
   'cart.shipping': 'Flat Shipping (Phnom Penh & Provinces)',
   'cart.estimatedTotal': 'Estimated Total',
   'cart.maxStockReached': 'Max stock ({count})',
@@ -224,17 +224,18 @@ export const en = {
   // Checkout
   'checkout.title': 'Checkout',
   'checkout.deliveryDetails': 'Delivery Details (Cambodia)',
-  'checkout.mapLocation': 'Delivery location (Google Maps)',
-  'checkout.mapHint': 'Paste a Google Maps link or use your current location. The saved location helps our rider find you.',
+  'checkout.mapLocation': 'Delivery location on Google Maps (optional)',
+  'checkout.mapHint': 'Optional: paste a Google Maps link or use your current location. The saved location helps our rider find you.',
   'checkout.openInMaps': 'Open Google Maps',
   'checkout.useMyLocation': 'Use my location',
   'checkout.locating': 'Locating...',
   'checkout.mapUnavailable': 'Could not access your location. You can still enter the address and coordinates manually.',
-  'checkout.addressHint': 'Add house number, street, and any landmark. The map pin is saved with your order.',
+  'checkout.addressHint':
+    'Add house number, street, and any landmark. The Google Maps link below is optional and helps the rider find you faster.',
   'checkout.locationRequired': 'Please enter your delivery address.',
   'checkout.flatShippingNote': 'Flat $2.00 delivery across Phnom Penh and provinces.',
   'checkout.verifyUnavailable':
-    'Bakong verification is temporarily unavailable. We will keep checking your payment automatically.',
+    'Payment status check is temporarily unavailable. You can submit payment proof and our team will review it.',
   'checkout.fullName': 'Full Name',
   'checkout.namePlaceholder': 'Sokha Meas',
   'checkout.phone': 'Phone Number',
@@ -286,15 +287,62 @@ export const en = {
   // Bakong KHQR modal
   'khqr.modalTitle': 'Scan KHQR to Pay',
   'khqr.modalSubtitle':
-    'Scan with Bakong or any KHQR-supported banking app. This page will confirm automatically once payment is received.',
+    'Scan with Bakong or any KHQR-supported banking app. After paying, submit your payment proof for manual review.',
   'khqr.deepLink': 'Open in Banking App',
   'khqr.awaiting': 'Awaiting payment confirmation...',
   'khqr.expired':
     'KHQR session expired. Please generate a new QR code to complete payment.',
+  'khqr.expiredStillOpen':
+    'This KHQR has expired. You can still submit proof if you already paid, or close and create a new order.',
   'khqr.txnId': 'Txn ID',
   'khqr.expiresIn': 'Expires in',
   'khqr.closeEdit': 'Close & Edit Checkout',
   'khqr.qrAlt': 'Bakong KHQR Payment Code',
+  'khqr.manualHint':
+    'After paying, tap “I have paid” and submit your transaction reference or screenshot. Our team reviews it manually.',
+  'khqr.checkStatus': 'Check payment status',
+  'khqr.checking': 'Checking...',
+  'khqr.notConfirmedYet':
+    'Payment not confirmed yet. If you have already paid, submit your payment proof.',
+  'khqr.underReview': 'Your payment proof is under review.',
+  'khqr.needsProof': 'More payment proof is needed. Please resubmit.',
+  'khqr.ivePaid': 'I have paid — Submit payment proof',
+  'khqr.viewOrder': 'View order status',
+  'khqr.newQr': 'Close & create new order',
+
+  // Payment proof submission
+  'proof.modalTitle': 'Submit payment proof',
+  'proof.modalSubtitle':
+    'Enter your transaction / reference ID and/or upload a payment screenshot. Our team will review it manually.',
+  'proof.expectedAmount': 'Expected amount',
+  'proof.referenceLabel': 'Bakong Hash #',
+  'proof.referencePlaceholder': '',
+  'proof.referenceHint':
+    'Optional if you upload a screenshot.',
+  'proof.screenshotLabel': 'Payment screenshot',
+  'proof.screenshotHint': 'JPG, PNG, WebP up to 10MB',
+  'proof.screenshotPreviewAlt': 'Payment screenshot preview',
+  'proof.chooseFile': 'Upload screenshot',
+  'proof.replaceFile': 'Replace screenshot',
+  'proof.removeFile': 'Remove',
+  'proof.payerName': 'Account Name (optional)',
+  'proof.payerNamePlaceholder': '',
+  'proof.bankNote': 'Bank (optional)',
+  'proof.bankNotePlaceholder': '',
+  'proof.referenceOrScreenshotRequired':
+    'Please enter a reference ID or upload a payment screenshot.',
+  'proof.invalidFileType': 'Please upload a JPG, PNG, WebP, GIF, or AVIF image.',
+  'proof.fileTooLarge': 'Screenshot must be 10MB or smaller.',
+  'proof.fileReadError': 'Could not read the selected screenshot.',
+  'proof.submit': 'Submit for review',
+  'proof.submitting': 'Submitting...',
+  'proof.submitError': 'Could not submit payment proof. Please try again.',
+  'proof.successTitle': 'Payment proof submitted',
+  'proof.successBody':
+    'Thank you! Your payment proof is now under review. We will update your order once it is verified.',
+  'proof.alreadyPaidBody': 'This order has already been paid and is being prepared.',
+  'proof.done': 'Done',
+  'proof.close': 'Close',
 
   // Order confirmation & customer order statuses
   'order.checking': 'Checking order status...',
@@ -302,12 +350,44 @@ export const en = {
   'order.paymentConfirmedTitle': "Payment Confirmed — You're Ready to Run!",
   'order.paymentConfirmedBody':
     'We have received your order #{tranId} and started preparing your gear.',
-  'order.pendingTitle': 'Waiting for Bakong Payment Confirmation...',
+  'order.pendingTitle': 'Complete Payment & Submit Proof',
   'order.pendingBody':
-    'Complete your Bakong KHQR payment and this page will update automatically.',
-  'order.paymentFailedTitle': 'Payment Failed',
+    'Pay with Bakong KHQR, then submit your transaction reference or screenshot for manual review.',
+  'order.waitingProofTitle': 'Complete Payment & Submit Proof',
+  'order.waitingProofBody':
+    'Scan the KHQR at checkout and pay with Bakong. Then tap “I have paid” to submit your reference ID or screenshot for manual review.',
+  'order.submittedTitle': 'Payment Proof Under Review',
+  'order.submittedBody':
+    'We received your payment proof for order #{tranId}. Our team will review it and update your order shortly.',
+  'order.needsProofTitle': 'More Payment Proof Needed',
+  'order.needsProofBody':
+    'Please check the reviewer note and submit an updated reference ID or screenshot.',
+  'order.paymentFailedTitle': 'Payment Rejected',
   'order.paymentFailedBody':
-    'We could not confirm your payment with Bakong. Please return to checkout and try again.',
+    'Your payment was rejected. Check the reason below and resubmit payment proof if you have paid.',
+  'order.checkPayment': 'Check payment status',
+  'order.checkingPayment': 'Checking...',
+  'order.ivePaid': 'I have paid — Submit payment proof',
+  'order.resubmitProof': 'Resubmit payment proof',
+  'order.updateProof': 'Update payment proof',
+  'order.paymentProof': 'Payment Proof',
+  'order.expectedAmount': 'Expected amount',
+  'order.paymentReference': 'Reference ID',
+  'order.submittedAt': 'Submitted at',
+  'order.payerName': 'Payer name',
+  'order.bankNote': 'Bank / note',
+  'order.reviewerNote': 'Reviewer note',
+  'order.screenshot': 'Payment screenshot',
+  'order.noPaymentProofYet': 'No payment proof submitted yet.',
+  'order.proofReceivedNotice':
+    'Payment proof received. Your order is now under review by our team.',
+  'order.paymentConfirmedNotice':
+    'Payment confirmed. Your order is now being prepared.',
+  'order.checkError':
+    'Could not check payment status right now. Please try again.',
+  'order.status.PENDING_VERIFICATION.title': 'Awaiting Payment Verification',
+  'order.status.PENDING_VERIFICATION.message':
+    'Your order is waiting for payment confirmation and proof review.',
   'order.txnId': 'Transaction ID',
   'order.customer': 'Customer',
   'order.delivery': 'Delivery',
@@ -396,6 +476,9 @@ export const en = {
   'account.signOut': 'Sign Out',
   'account.payment.PAID': 'Paid',
   'account.payment.PENDING': 'Pending',
+  'account.payment.PENDING_VERIFICATION': 'Pending Verification',
+  'account.payment.SUBMITTED_FOR_REVIEW': 'Under Review',
+  'account.payment.NEEDS_PROOF': 'Needs Proof',
   'account.payment.FAILED': 'Failed',
   'account.addresses': 'Addresses',
   'account.noAddresses': 'No saved addresses yet',
@@ -464,7 +547,7 @@ export const en = {
   'favorites.errorBody':
     'The live store is taking a breather. Try again to see your saved gear.',
   'home.addToBag': 'Add to bag',
-  'home.addedToBag': 'Added to cart',
+  'home.addedToBag': 'Added to your bag',
   'home.outOfStockError': 'This item is currently out of stock.',
   'home.viewDetails': 'View details',
 
@@ -531,7 +614,7 @@ export const en = {
   'product.quantity': 'Quantity',
   'product.decreaseQuantity': 'Decrease quantity',
   'product.increaseQuantity': 'Increase quantity',
-  'product.addedToCart': 'Added to cart',
+  'product.addedToCart': 'Added to your bag',
   'product.colorSoldOut': 'This colorway is sold out. Try another color.',
   'product.quickShipping': 'Flat $2.00 delivery across Phnom Penh & provinces.',
   'product.quickReturns': 'Easy 7-day size exchanges on unworn gear.',
@@ -624,7 +707,7 @@ export const en = {
 
   // Reviews
   'reviews.eyebrow': 'Runner Reviews',
-  'reviews.title': 'Customer Reviews & Fit Feedback',
+  'reviews.title': 'Customer Reviews',
   'reviews.basedOn': 'Based on {count} verified reviews',
   'reviews.outOfFive': 'out of 5',
   'reviews.ratingLabel': '{rating} out of 5 stars',
@@ -683,7 +766,7 @@ export const en = {
   'accordion.title': 'Shipping, Returns & Warranty',
   'accordion.shipping.title': 'Shipping & Delivery',
   'accordion.shipping.body':
-    'Orders placed before 2:00 PM are dispatched the same day. Flat-rate delivery is $2.00 across Cambodia, including Phnom Penh and all provinces. Select your delivery location on Google Maps at checkout so our rider can find you easily. Tracking updates are sent by SMS or Telegram.',
+    'Orders placed before 2:00 PM are dispatched the same day. Flat-rate delivery is $2.00 across Cambodia, including Phnom Penh and all provinces. You can optionally share your location on Google Maps at checkout so our rider can find you easily. Tracking updates are sent by SMS or Telegram.',
   'accordion.returns.title': 'Returns & Exchanges',
   'accordion.returns.body':
     "Not the right fit? Unworn gear in its original packaging can be returned or exchanged within 7 days of delivery. Size exchanges are free — contact our team and we'll arrange a pickup or an in-store swap.",

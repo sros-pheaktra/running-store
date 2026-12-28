@@ -438,31 +438,7 @@ export const Navbar: React.FC = () => {
   }, []);
 
   const visibleAnnouncements: AnnouncementItem[] =
-    announcements === undefined
-      ? [
-          {
-            id: "default-pn",
-            text: t("announce.pn"),
-            icon: "truck",
-            sort_order: 0,
-            is_active: true,
-          },
-          {
-            id: "default-provinces",
-            text: t("announce.provinces"),
-            icon: "truck",
-            sort_order: 1,
-            is_active: true,
-          },
-          {
-            id: "default-khqr",
-            text: t("announce.khqr"),
-            icon: "qrcode",
-            sort_order: 2,
-            is_active: true,
-          },
-        ]
-      : announcements.filter((item) => item.is_active);
+  announcements?.filter((item) => item.is_active) ?? [];
 
   const announcementSignature = visibleAnnouncements
     .map(
@@ -666,7 +642,7 @@ export const Navbar: React.FC = () => {
           aria-label={t("nav.departments")}
           className="bg-white"
         >
-          <div className="no-scrollbar flex h-10 w-full items-center gap-1 overflow-x-auto px-3 sm:justify-center sm:gap-2 sm:px-6 lg:h-11 lg:px-8">
+          <div className="no-scrollbar flex h-10 w-full items-center gap-1 overflow-x-auto px-3 sm:justify-start sm:gap-2 sm:px-6 lg:h-11 lg:px-8">
             {NAV_LINKS.map((item) => {
               const active = isNavLinkActive(
                 item.id,

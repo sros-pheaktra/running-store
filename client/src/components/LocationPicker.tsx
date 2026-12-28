@@ -351,18 +351,18 @@ export const LocationPicker: React.FC<Props> = ({
 
       <div className="mt-3">
         <label className="block text-[11px] font-bold text-stone-500" htmlFor="shipping-map-link">
-          Google Maps link
+          Google Maps link (optional)
         </label>
         <input
           id="shipping-map-link"
           type="url"
           value={linkInput}
           onChange={(e) => handleLinkChange(e.target.value)}
-          placeholder="Paste Google Maps link (e.g. https://maps.google.com/?q=11.5564,104.9282)"
+          placeholder="Optional: paste a Google Maps link (e.g. https://maps.google.com/?q=11.5564,104.9282)"
           className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-brand-black focus:outline-none"
         />
         <p className="mt-1.5 text-[11px] text-stone-500">
-          Paste a Google Maps share link. If the link contains coordinates, the map pin will update automatically.
+          Optional. Paste a Google Maps share link if you want to help the rider locate you. If the link contains coordinates, the map pin will update automatically.
         </p>
       </div>
 

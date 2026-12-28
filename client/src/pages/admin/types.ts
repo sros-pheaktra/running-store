@@ -1,3 +1,5 @@
+import type { PaymentStatus } from '../../types';
+
 export type AdminSection = 'overview' | 'stock' | 'catalog' | 'orders' | 'staff' | 'content';
 
 export interface AdminVariant {
@@ -68,9 +70,26 @@ export interface AdminOrder {
   map_url?: string | null;
   shipping_fee: number;
   total_amount: number;
-  payment_status: 'PENDING' | 'PAID' | 'FAILED';
+  currency?: string | null;
+  payment_status: PaymentStatus;
   order_status: string;
+  payment_provider?: string | null;
+  payment_md5?: string | null;
   payment_note?: string | null;
+  payment_reference?: string | null;
+  payment_proof_url?: string | null;
+  payment_proof_path?: string | null;
+  payment_payer_name?: string | null;
+  payment_bank_name?: string | null;
+  payment_account_number?: string | null;
+  payment_bank_note?: string | null;
+  payment_submitted_at?: string | null;
+  payment_rejection_reason?: string | null;
+  payment_reviewed_at?: string | null;
+  payment_reviewed_by?: string | null;
+  payment_confirmed_at?: string | null;
+  payment_confirmed_by?: string | null;
+  stock_deducted_at?: string | null;
   created_at: string;
   order_items?: AdminOrderItem[];
 }
@@ -106,7 +125,7 @@ export interface AdminPayment {
   map_url?: string | null;
   shipping_fee: number;
   total_amount: number;
-  payment_status: 'PENDING' | 'PAID' | 'FAILED';
+  payment_status: PaymentStatus;
   payment_provider?: string;
   payment_md5?: string | null;
   order_status: string;
@@ -132,7 +151,8 @@ export interface AdminUser {
 
 export interface PaymentRecheckResult {
   tran_id: string;
-  payment_status: 'PENDING' | 'PAID' | 'FAILED';
+  payment_status: PaymentStatus;
+  order_status?: string;
   is_paid: boolean;
   already_paid: boolean;
   message: string;

@@ -19,6 +19,9 @@ type AccountTab = 'profile' | 'orders' | 'addresses';
 
 const PAYMENT_STATUS_KEYS = {
   PENDING: 'account.payment.PENDING',
+  PENDING_VERIFICATION: 'account.payment.PENDING_VERIFICATION',
+  SUBMITTED_FOR_REVIEW: 'account.payment.SUBMITTED_FOR_REVIEW',
+  NEEDS_PROOF: 'account.payment.NEEDS_PROOF',
   PAID: 'account.payment.PAID',
   FAILED: 'account.payment.FAILED',
 } as const;
@@ -132,6 +135,8 @@ export const Account: React.FC = () => {
 
   const paymentBadgeClass = (status: string) => {
     if (status === 'PAID') return 'bg-emerald-100 text-emerald-800';
+    if (status === 'SUBMITTED_FOR_REVIEW') return 'bg-sky-100 text-sky-800';
+    if (status === 'NEEDS_PROOF') return 'bg-orange-100 text-orange-800';
     if (status === 'FAILED') return 'bg-red-100 text-red-700';
     return 'bg-amber-100 text-amber-800';
   };
@@ -293,7 +298,7 @@ export const Account: React.FC = () => {
                       {orders.map((order) => {
                         const statusCopy =
                           ORDER_STATUS_COPY[order.order_status] ||
-                          ORDER_STATUS_COPY.PROCESSING;
+                          ORDER_STATUS_COPY.PENDING_VERIFICATION;
                         const paymentKey =
                           PAYMENT_STATUS_KEYS[
                             order.payment_status as keyof typeof PAYMENT_STATUS_KEYS

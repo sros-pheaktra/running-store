@@ -1,4 +1,5 @@
 import React from 'react';
+import { ORDER_STATUS_COPY } from '../../i18n/orderStatus';
 
 export function formatUsd(value: number | string): string {
   const amount = Number(value || 0);
@@ -17,13 +18,43 @@ export function formatDateTime(value: string): string {
   });
 }
 
+export function formatPaymentStatus(status: string): string {
+  switch (status) {
+    case 'PENDING':
+      return 'Pending';
+    case 'PENDING_VERIFICATION':
+      return 'Pending Verification';
+    case 'SUBMITTED_FOR_REVIEW':
+      return 'Under Review';
+    case 'PAID':
+      return 'Paid';
+    case 'FAILED':
+      return 'Failed';
+    case 'NEEDS_PROOF':
+      return 'Needs Proof';
+    default:
+      return String(status || 'Unknown').replace(/_/g, ' ');
+  }
+}
+
+export function formatOrderStatus(status: string): string {
+  const copy = ORDER_STATUS_COPY[status as keyof typeof ORDER_STATUS_COPY];
+  if (copy) return copy.adminLabel;
+  return String(status || 'Unknown').replace(/_/g, ' ');
+}
+
 export function paymentBadgeClass(status: string): string {
   switch (status) {
     case 'PAID':
       return 'bg-emerald-100 text-emerald-800 ring-emerald-200';
+    case 'SUBMITTED_FOR_REVIEW':
+      return 'bg-sky-100 text-sky-800 ring-sky-200';
+    case 'NEEDS_PROOF':
+      return 'bg-orange-100 text-orange-800 ring-orange-200';
     case 'FAILED':
       return 'bg-red-100 text-red-700 ring-red-200';
     case 'PENDING':
+    case 'PENDING_VERIFICATION':
     default:
       return 'bg-amber-100 text-amber-800 ring-amber-200';
   }
@@ -39,6 +70,8 @@ export function orderBadgeClass(status: string): string {
       return 'bg-emerald-100 text-emerald-800 ring-emerald-200';
     case 'CANCELLED':
       return 'bg-red-100 text-red-700 ring-red-200';
+    case 'PENDING_VERIFICATION':
+      return 'bg-amber-100 text-amber-800 ring-amber-200';
     case 'PROCESSING':
     default:
       return 'bg-sky-100 text-sky-800 ring-sky-200';
@@ -47,21 +80,23 @@ export function orderBadgeClass(status: string): string {
 
 export const PaymentStatusBadge: React.FC<{ status: string }> = ({ status }) => (
   <span
+    title={status}
     className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ring-1 ring-inset ${paymentBadgeClass(
       status
     )}`}
   >
-    {status || 'UNKNOWN'}
+    {formatPaymentStatus(status)}
   </span>
 );
 
 export const OrderStatusBadge: React.FC<{ status: string }> = ({ status }) => (
   <span
+    title={status}
     className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ring-1 ring-inset ${orderBadgeClass(
       status
     )}`}
   >
-    {status || 'UNKNOWN'}
+    {formatOrderStatus(status)}
   </span>
 );
 

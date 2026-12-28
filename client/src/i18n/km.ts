@@ -173,7 +173,7 @@ export const km: Record<TranslationKey, string> = {
     'ថ្លៃដឹកជញ្ជូនថេរ $2.00 ពាសពេញកម្ពុជា (ភ្នំពេញ និងតាមខេត្ត)។',
 
   // Cart drawer
-  'cart.header': 'កាបូបទំនិញរបស់អ្នក',
+  'cart.header': 'កាបូបទំនិញរបស់ខ្ញុំ',
   'cart.empty':
     'កាបូបទំនិញរបស់អ្នកនៅទទេ។ ជ្រើសរើសសម្ភារៈសម្រាប់ការរត់បន្ទាប់របស់អ្នក។',
   'cart.explore': 'រកមើលសម្ភារៈរត់',
@@ -193,7 +193,7 @@ export const km: Record<TranslationKey, string> = {
   'cart.itemCount': '{count} មុខ',
   'cart.continueShopping': 'បន្តទិញទំនិញ',
   'cart.clearCart': 'សម្អាតកាបូប',
-  'cart.clearConfirm': 'លុបទំនិញទាំងអស់ចេញពីកាបូបរបស់អ្នកមែនទេ?',
+  'cart.clearConfirm': 'តើអ្នកប្រាកដថាចង់លុបទំនិញទាំងអស់ចេញពីកាបូបរបស់អ្នកមែនទេ?',
   'cart.shipping': 'ថ្លៃដឹកជញ្ជូនថេរ (ភ្នំពេញ និងតាមខេត្ត)',
   'cart.estimatedTotal': 'សរុបប៉ាន់ស្មាន',
   'cart.maxStockReached': 'ស្តុកអតិបរមា ({count})',
@@ -226,13 +226,15 @@ export const km: Record<TranslationKey, string> = {
   // Checkout
   'checkout.title': 'បង់ប្រាក់',
   'checkout.deliveryDetails': 'ព័ត៌មានដឹកជញ្ជូន (កម្ពុជា)',
-  'checkout.mapLocation': 'ទីតាំងដឹកជញ្ជូន (Google Maps)',
-  'checkout.mapHint': 'បិទភ្ជាប់តំណ Google Maps ឬប្រើទីតាំងបច្ចុប្បន្នរបស់អ្នក។ ទីតាំងដែលរក្សាទុកជួយអ្នកដឹកឱ្យរកអ្នកបានងាយ។',
+  'checkout.mapLocation': 'ទីតាំងដឹកជញ្ជូនលើ Google Maps (ស្រេចចិត្ត)',
+  'checkout.mapHint':
+    'ស្រេចចិត្ត៖ បិទភ្ជាប់តំណ Google Maps ឬប្រើទីតាំងបច្ចុប្បន្នរបស់អ្នក។ ទីតាំងដែលរក្សាទុកជួយអ្នកដឹកឱ្យរកអ្នកបានងាយ។',
   'checkout.openInMaps': 'បើក Google Maps',
   'checkout.useMyLocation': 'ប្រើទីតាំងរបស់ខ្ញុំ',
   'checkout.locating': 'កំពុងរកទីតាំង...',
   'checkout.mapUnavailable': 'មិនអាចចូលប្រើទីតាំងរបស់អ្នកបានទេ។ អ្នកនៅតែអាចបញ្ចូលអាសយដ្ឋាន និងកូអរដោនេដោយដៃ។',
-  'checkout.addressHint': 'បន្ថែមលេខផ្ទះ ផ្លូវ និងចំណុចសម្គាល់។ ម្ជុលផែនទីនឹងត្រូវរក្សាទុកជាមួយការបញ្ជាទិញ។',
+  'checkout.addressHint':
+    'បន្ថែមលេខផ្ទះ ផ្លូវ និងចំណុចសម្គាល់។ តំណ Google Maps ខាងក្រោមគឺស្រេចចិត្ត ហើយជួយឱ្យអ្នកដឹករកអ្នកបានលឿនជាង។',
   'checkout.locationRequired': 'សូមបញ្ចូលអាសយដ្ឋានដឹកជញ្ជូនរបស់អ្នក។',
   'checkout.flatShippingNote': 'ថ្លៃដឹកជញ្ជូនថេរ $2.00 ទូទាំងភ្នំពេញ និងតាមខេត្ត។',
   'checkout.verifyUnavailable':
@@ -290,15 +292,62 @@ export const km: Record<TranslationKey, string> = {
   // Bakong KHQR modal
   'khqr.modalTitle': "ស្កេន KHQR ដើម្បីបង់ប្រាក់",
   'khqr.modalSubtitle':
-    "ស្កេនជាមួយ Bakong ឬកម្មវិធីធនាគារដែលគាំទ្រ KHQR។ ទំព័រនេះនឹងបញ្ជាក់ដោយស្វ័យប្រវត្តិនៅពេលទទួលបានការទូទាត់។",
+    "ស្កេនជាមួយ Bakong ឬកម្មវិធីធនាគារដែលគាំទ្រ KHQR។ បន្ទាប់ពីបង់ប្រាក់រួច សូមដាក់ភស្តុតាងការទូទាត់សម្រាប់ការពិនិត្យដោយដៃ។",
   'khqr.deepLink': "បើកក្នុងកម្មវិធីធនាគារ",
   'khqr.awaiting': "កំពុងរង់ចាំការបញ្ជាក់ការទូទាត់...",
   'khqr.expired':
     'សុពលភាព KHQR បានផុតកំណត់។ សូមបង្កើតកូដ QR ថ្មីដើម្បីបន្តការបង់ប្រាក់។',
+  'khqr.expiredStillOpen':
+    'KHQR នេះបានផុតកំណត់។ អ្នកនៅតែអាចដាក់ភស្តុតាងប្រសិនបើបានបង់រួច ឬបិទ ហើយបង្កើតការបញ្ជាទិញថ្មី។',
   'khqr.txnId': 'លេខប្រតិបត្តិការ',
   'khqr.expiresIn': 'ផុតកំណត់ក្នុង',
   'khqr.closeEdit': "បិទ និងកែការទូទាត់",
   'khqr.qrAlt': "កូដ Bakong KHQR",
+  'khqr.manualHint':
+    'បន្ទាប់ពីបង់ប្រាក់រួច សូមចុច “ខ្ញុំបានបង់ប្រាក់” ហើយដាក់លេខយោង ឬរូបថតភស្តុតាង។ ក្រុមការងារយើងនឹងពិនិត្យដោយដៃ។',
+  'khqr.checkStatus': 'ពិនិត្យស្ថានភាពការបង់ប្រាក់',
+  'khqr.checking': 'កំពុងពិនិត្យ...',
+  'khqr.notConfirmedYet':
+    'ការបង់ប្រាក់មិនទាន់ត្រូវបានបញ្ជាក់នៅឡើយទេ។ ប្រសិនបើអ្នកបានបង់រួច សូមដាក់ភស្តុតាងការទូទាត់។',
+  'khqr.underReview': 'ភស្តុតាងការទូទាត់របស់អ្នកកំពុងស្ថិតក្រោមការពិនិត្យ។',
+  'khqr.needsProof': 'ត្រូវការភស្តុតាងបន្ថែម។ សូមដាក់ឡើងវិញ។',
+  'khqr.ivePaid': 'ខ្ញុំបានបង់ប្រាក់ — ដាក់ភស្តុតាង',
+  'khqr.viewOrder': 'មើលស្ថានភាពការបញ្ជាទិញ',
+  'khqr.newQr': 'បិទ និងបង្កើតការបញ្ជាទិញថ្មី',
+
+  // Payment proof submission
+  'proof.modalTitle': 'ដាក់ភស្តុតាងការទូទាត់',
+  'proof.modalSubtitle':
+    'បញ្ចូលលេខប្រតិបត្តិការ/លេខយោង និង/ឬផ្ទុករូបថតភស្តុតាង។ ក្រុមការងារយើងនឹងពិនិត្យដោយដៃ។',
+  'proof.expectedAmount': 'ទឹកប្រាក់ត្រូវបង់',
+  'proof.referenceLabel': 'លេខប្រតិបត្តិការ / លេខយោង',
+  'proof.referencePlaceholder': 'ឧ. 3beb5ea2 ឬ លេខយោងធនាគារ',
+  'proof.referenceHint':
+    'មិនចាំបាច់ប្រសិនបើអ្នកផ្ទុករូបថត។ មាននៅលើបង្កាន់ដៃ Bakong ឬធនាគារ។',
+  'proof.screenshotLabel': 'រូបថតភស្តុតាងការបង់ប្រាក់',
+  'proof.screenshotHint': 'JPG, PNG, WebP រហូតដល់ 10MB',
+  'proof.screenshotPreviewAlt': 'មើលរូបថតភស្តុតាង',
+  'proof.chooseFile': 'ផ្ទុករូបថត',
+  'proof.replaceFile': 'ប្តូររូបថត',
+  'proof.removeFile': 'លុប',
+  'proof.payerName': 'ឈ្មោះអ្នកបង់ប្រាក់ (ស្រេចចិត្ត)',
+  'proof.payerNamePlaceholder': 'ឈ្មោះលើគណនីធនាគារ',
+  'proof.bankNote': 'ធនាគារ / កំណត់សម្គាល់ (ស្រេចចិត្ត)',
+  'proof.bankNotePlaceholder': 'ឧ. ABA បង់ម៉ោង 10:30',
+  'proof.referenceOrScreenshotRequired':
+    'សូមបញ្ចូលលេខយោង ឬផ្ទុករូបថតភស្តុតាង។',
+  'proof.invalidFileType': 'សូមផ្ទុករូបភាព JPG, PNG, WebP, GIF ឬ AVIF។',
+  'proof.fileTooLarge': 'រូបថតត្រូវមានទំហំ 10MB ឬតូចជាង។',
+  'proof.fileReadError': 'មិនអាចអានរូបថតដែលបានជ្រើសបានទេ។',
+  'proof.submit': 'ដាក់សម្រាប់ការពិនិត្យ',
+  'proof.submitting': 'កំពុងដាក់...',
+  'proof.submitError': 'មិនអាចដាក់ភស្តុតាងបានទេ។ សូមព្យាយាមម្តងទៀត។',
+  'proof.successTitle': 'បានដាក់ភស្តុតាងការទូទាត់',
+  'proof.successBody':
+    'សូមអរគុណ! ភស្តុតាងរបស់អ្នកកំពុងស្ថិតក្រោមការពិនិត្យ។ យើងនឹងធ្វើបច្ចុប្បន្នភាពការបញ្ជាទិញនៅពេលផ្ទៀងផ្ទាត់រួច។',
+  'proof.alreadyPaidBody': 'ការបញ្ជាទិញនេះបានបង់ប្រាក់រួចហើយ ហើយកំពុងត្រូវបានរៀបចំ។',
+  'proof.done': 'រួចរាល់',
+  'proof.close': 'បិទ',
 
   // Order confirmation & customer order statuses
   'order.checking': 'កំពុងពិនិត្យស្ថានភាពការបញ្ជាទិញ...',
@@ -307,12 +356,44 @@ export const km: Record<TranslationKey, string> = {
     'ការបង់ប្រាក់ជោគជ័យ — រួចរាល់សម្រាប់ការរត់របស់អ្នក!',
   'order.paymentConfirmedBody':
     'យើងបានទទួលការបញ្ជាទិញ #{tranId} របស់អ្នក ហើយកំពុងរៀបចំសម្ភារៈជូនអ្នក។',
-  'order.pendingTitle': "កំពុងរង់ចាំការបញ្ជាក់ការទូទាត់ Bakong...",
+  'order.pendingTitle': 'បញ្ចប់ការបង់ប្រាក់ និងដាក់ភស្តុតាង',
   'order.pendingBody':
-    "ការបញ្ជាទិញរបស់អ្នកត្រូវបានបង្កើត (រង់ចាំ)។ សូមបញ្ចប់ការទូទាត់ Bakong KHQR ហើយទំព័រនេះនឹងធ្វើបច្ចុប្បន្នភាពដោយស្វ័យប្រវត្តិ។",
-  'order.paymentFailedTitle': 'ការបង់ប្រាក់បរាជ័យ',
+    'បង់ដោយ Bakong KHQR បន្ទាប់មកដាក់លេខយោង ឬរូបថតភស្តុតាងសម្រាប់ការពិនិត្យដោយដៃ។',
+  'order.waitingProofTitle': 'បញ្ចប់ការបង់ប្រាក់ និងដាក់ភស្តុតាង',
+  'order.waitingProofBody':
+    'ស្កេន KHQR នៅ Checkout ហើយបង់ដោយ Bakong។ បន្ទាប់មកចុច “ខ្ញុំបានបង់ប្រាក់” ដើម្បីដាក់លេខយោង ឬរូបថតសម្រាប់ការពិនិត្យដោយដៃ។',
+  'order.submittedTitle': 'ភស្តុតាងការទូទាត់កំពុងស្ថិតក្រោមការពិនិត្យ',
+  'order.submittedBody':
+    'យើងបានទទួលភស្តុតាងសម្រាប់ការបញ្ជាទិញ #{tranId}។ ក្រុមការងារយើងនឹងពិនិត្យ និងធ្វើបច្ចុប្បន្នភាពការបញ្ជាទិញឆាប់ៗ។',
+  'order.needsProofTitle': 'ត្រូវការភស្តុតាងបន្ថែម',
+  'order.needsProofBody':
+    'សូមពិនិត្យកំណត់សម្គាល់អ្នកពិនិត្យ ហើយដាក់លេខយោង ឬរូបថតថ្មី។',
+  'order.paymentFailedTitle': 'ការបង់ប្រាក់ត្រូវបានបដិសេធ',
   'order.paymentFailedBody':
-    "ការទូទាត់មិនត្រូវបានអនុម័តដោយ Bakong ទេ។ សូមត្រឡប់ទៅ Checkout ហើយព្យាយាមម្តងទៀត។",
+    'ការបង់ប្រាក់ត្រូវបានបដិសេធ។ សូមពិនិត្យមូលហេតុខាងក្រោម ហើយដាក់ភស្តុតាងឡើងវិញប្រសិនបើបានបង់រួច។',
+  'order.checkPayment': 'ពិនិត្យស្ថានភាពការបង់ប្រាក់',
+  'order.checkingPayment': 'កំពុងពិនិត្យ...',
+  'order.ivePaid': 'ខ្ញុំបានបង់ប្រាក់ — ដាក់ភស្តុតាង',
+  'order.resubmitProof': 'ដាក់ភស្តុតាងឡើងវិញ',
+  'order.updateProof': 'ធ្វើបច្ចុប្បន្នភាពភស្តុតាង',
+  'order.paymentProof': 'ភស្តុតាងការទូទាត់',
+  'order.expectedAmount': 'ទឹកប្រាក់ត្រូវបង់',
+  'order.paymentReference': 'លេខយោង',
+  'order.submittedAt': 'ដាក់នៅ',
+  'order.payerName': 'ឈ្មោះអ្នកបង់ប្រាក់',
+  'order.bankNote': 'ធនាគារ / កំណត់សម្គាល់',
+  'order.reviewerNote': 'កំណត់សម្គាល់អ្នកពិនិត្យ',
+  'order.screenshot': 'រូបថតភស្តុតាង',
+  'order.noPaymentProofYet': 'មិនទាន់មានភស្តុតាងការទូទាត់នៅឡើយទេ។',
+  'order.proofReceivedNotice':
+    'បានទទួលភស្តុតាងការទូទាត់។ ការបញ្ជាទិញរបស់អ្នកកំពុងស្ថិតក្រោមការពិនិត្យ។',
+  'order.paymentConfirmedNotice':
+    'បានបញ្ជាក់ការបង់ប្រាក់។ ការបញ្ជាទិញរបស់អ្នកកំពុងត្រូវបានរៀបចំ។',
+  'order.checkError':
+    'មិនអាចពិនិត្យស្ថានភាពការបង់ប្រាក់បានទេ។ សូមព្យាយាមម្តងទៀត។',
+  'order.status.PENDING_VERIFICATION.title': 'កំពុងរង់ចាំការផ្ទៀងផ្ទាត់ការបង់ប្រាក់',
+  'order.status.PENDING_VERIFICATION.message':
+    'ការបញ្ជាទិញរបស់អ្នកកំពុងរង់ចាំការបញ្ជាក់ការបង់ប្រាក់ និងការពិនិត្យភស្តុតាង។',
   'order.txnId': 'លេខប្រតិបត្តិការ',
   'order.customer': 'អតិថិជន',
   'order.delivery': 'ការដឹកជញ្ជូន',
@@ -400,8 +481,18 @@ export const km: Record<TranslationKey, string> = {
   'account.viewOrder': 'មើលព័ត៌មានលម្អិត',
   'account.signOut': 'ចាកចេញ',
   'account.payment.PENDING': 'កំពុងរង់ចាំ',
+  'account.payment.PENDING_VERIFICATION': 'កំពុងរង់ចាំផ្ទៀងផ្ទាត់',
+  'account.payment.SUBMITTED_FOR_REVIEW': 'កំពុងពិនិត្យ',
+  'account.payment.NEEDS_PROOF': 'ត្រូវការភស្តុតាង',
   'account.payment.PAID': 'បានបង់ប្រាក់',
   'account.payment.FAILED': 'បរាជ័យ',
+  'account.addresses': 'អាសយដ្ឋាន',
+  'account.noAddresses': 'មិនទាន់មានអាសយដ្ឋានរក្សាទុកនៅឡើយទេ',
+  'account.noAddressesBody':
+    'រក្សាទុកអាសយដ្ឋានដឹកជញ្ជូននៅភ្នំពេញ ឬតាមខេត្ត និងចំណុចសម្គាល់ដើម្បីបង់ប្រាក់កាន់តែលឿន។',
+  'account.email': 'អ៊ីមែល',
+  'account.phone': 'លេខទូរស័ព្ទ',
+  'account.phoneMissing': 'មិនទាន់បានបន្ថែម',
 
   // Navbar links & announcement bar
   'nav.men': 'បុរស',
@@ -622,7 +713,7 @@ export const km: Record<TranslationKey, string> = {
 
   // Reviews
   'reviews.eyebrow': 'មតិអ្នករត់',
-  'reviews.title': 'មតិអតិថិជន និងមតិទម្រង់',
+  'reviews.title': 'មតិអតិថិជន',
   'reviews.basedOn': 'ផ្អែកលើការវាយតម្លៃដែលបានផ្ទៀងផ្ទាត់ {count}',
   'reviews.outOfFive': 'ក្នុង ៥',
   'reviews.ratingLabel': '{rating} ក្នុង ៥ ផ្កាយ',
@@ -679,7 +770,7 @@ export const km: Record<TranslationKey, string> = {
   'accordion.title': 'ការដឹកជញ្ជូន ការត្រឡប់ និងការធានា',
   'accordion.shipping.title': 'ការដឹកជញ្ជូន និងការបញ្ជូន',
   'accordion.shipping.body':
-    'ការបញ្ជាទិញមុនម៉ោង 2:00 រសៀល នឹងត្រូវបញ្ជូនចេញនៅថ្ងៃដដែល។ ថ្លៃដឹកជញ្ជូនថេរគឺ $2.00 ពាសពេញកម្ពុជា រួមទាំងភ្នំពេញ និងខេត្តទាំងអស់។ សូមជ្រើសរើសទីតាំងដឹកជញ្ជូនលើ Google Maps នៅពេលបង់ប្រាក់ ដើម្បីឱ្យអ្នកដឹករកអ្នកបានងាយ។ ព័ត៌មានតាមដានត្រូវបានផ្ញើតាម SMS ឬ Telegram។',
+    'ការបញ្ជាទិញមុនម៉ោង 2:00 រសៀល នឹងត្រូវបញ្ជូនចេញនៅថ្ងៃដដែល។ ថ្លៃដឹកជញ្ជូនថេរគឺ $2.00 ពាសពេញកម្ពុជា រួមទាំងភ្នំពេញ និងខេត្តទាំងអស់។ អ្នកអាចចែករំលែកទីតាំងរបស់អ្នកនៅលើ Google Maps នៅពេលបង់ប្រាក់ (ស្រេចចិត្ត) ដើម្បីឱ្យអ្នកដឹករកអ្នកបានងាយ។ ព័ត៌មានតាមដានត្រូវបានផ្ញើតាម SMS ឬ Telegram។',
   'accordion.returns.title': 'ការត្រឡប់ទំនិញ និងការប្តូរ',
   'accordion.returns.body':
     'មិនត្រូវទំហំ? សម្ភារៈដែលមិនទាន់ប្រើ និងនៅក្នុងវេចខ្ចប់ដើម អាចត្រឡប់ ឬប្តូរបានក្នុងរយៈពេល ៧ ថ្ងៃក្រោយទទួលទំនិញ។ ការប្តូរទំហំគឺឥតគិតថ្លៃ — សូមទាក់ទងក្រុមការងាររបស់យើង ហើយយើងនឹងរៀបចំការមកយក ឬប្តូរនៅហាង។',
@@ -689,7 +780,7 @@ export const km: Record<TranslationKey, string> = {
 
   // Related products
   'related.eyebrow': 'បំពេញឈុតរបស់អ្នក',
-  'related.title': 'សម្ភារៈរត់ពាក់ព័ន្ធ',
+  'related.title': 'អ្នកក៏ប្រហែលជាចូលចិត្តដែរ',
   'related.subtitle': 'សម្ភារៈបន្ថែមដែលស័ក្តិសមជាមួយផលិតផលនេះ។',
   'related.empty': 'មិនមានសម្ភារៈពាក់ព័ន្ធនៅពេលនេះទេ។',
   'related.viewAll': 'មើលសម្ភារៈទាំងអស់',

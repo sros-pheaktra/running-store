@@ -169,18 +169,6 @@ export const OverviewSection: React.FC = () => {
               ) : (
                 <div className="overflow-x-auto">
                   <table className="min-w-full text-left text-xs">
-                    <thead className="bg-stone-50 text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-                      <tr>
-                        <th className="px-5 py-3">Transaction</th>
-                        <th className="px-4 py-3">Products</th>
-                        <th className="px-4 py-3">Customer</th>
-                        <th className="px-4 py-3">Location</th>
-                        <th className="px-4 py-3">Total</th>
-                        <th className="px-4 py-3">Payment</th>
-                        <th className="px-4 py-3">Order Status</th>
-                        <th className="px-4 py-3">Date</th>
-                      </tr>
-                    </thead>
                     <tbody className="divide-y divide-stone-100">
                       {data.recent_orders.map((order) => (
                         <tr key={order.id} className="hover:bg-stone-50/70">

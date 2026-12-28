@@ -3,6 +3,8 @@ import {
   HomeContent,
   OrderRecord,
   PaymentOption,
+  PaymentProofInput,
+  PaymentProofResult,
   PaymentVerificationResult,
   Product,
   ProductReview,
@@ -143,13 +145,8 @@ export const api = {
       }),
     }),
 
-  submitPaymentProof: (input: {
-    tran_id: string;
-    bank_name: string;
-    account_number: string;
-    hash: string;
-  }): Promise<{ tran_id: string; payment_status: string; message: string }> =>
-    request('/checkout/submit-proof', {
+  submitPaymentProof: (input: PaymentProofInput): Promise<PaymentProofResult> =>
+    request<PaymentProofResult>('/checkout/submit-proof', {
       method: 'POST',
       body: JSON.stringify(input),
     }),

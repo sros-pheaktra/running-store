@@ -366,7 +366,19 @@ export function mergeCustomerReviews(
     timeLabel: formatReviewDate(review.created_at, language),
     isUserReview: true,
   }));
-  return [...real, ...getCustomerReviews(product)];
+  const samples = getCustomerReviews(product).map((review) => {
+    const daysAgo =
+      review.timeKey === 'reviews.time.weeksAgo'
+        ? review.timeCount * 7
+        : review.timeCount;
+    const date = new Date();
+    date.setDate(date.getDate() - daysAgo);
+    return {
+      ...review,
+      timeLabel: formatReviewDate(date.toISOString(), language),
+    };
+  });
+  return [...real, ...samples];
 }
 
 /** Blends submitted reviews into the baseline rating summary and distribution. */
@@ -772,5 +784,5 @@ export function pickRelatedProducts(product: Product, catalog: Product[]): Produ
     if (b.score !== a.score) return b.score - a.score;
     return new Date(b.candidate.created_at).getTime() - new Date(a.candidate.created_at).getTime();
   });
-  return scored.slice(0, 4).map((entry) => entry.candidate);
+  return scored.slice(0, 5).map((entry) => entry.candidate);
 }

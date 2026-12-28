@@ -7,6 +7,7 @@ import {
   verifyBakongTransactionByShortHash,
 } from './bakongService';
 import { isBakongPaused } from './bakongQuota';
+import { approveOrderPayment, PaymentReviewError } from './paymentReview';
 
 function normalizeFullHash(value: unknown): string | null {
   const clean = String(value || '').trim().toLowerCase();
@@ -40,11 +41,23 @@ export class PaymentSyncError extends Error {
 
 export interface PaymentSyncResult {
   tran_id: string;
-  payment_status: 'PENDING' | 'PAID' | 'FAILED';
+  payment_status:
+    | 'PENDING'
+    | 'PENDING_VERIFICATION'
+    | 'SUBMITTED_FOR_REVIEW'
+    | 'PAID'
+    | 'FAILED'
+    | 'NEEDS_PROOF';
   is_paid: boolean;
   already_paid: boolean;
   message: string;
 }
+
+const MANUAL_REVIEW_STATUSES = new Set([
+  'PENDING_VERIFICATION',
+  'SUBMITTED_FOR_REVIEW',
+  'NEEDS_PROOF',
+]);
 
 /**
  * Verifies a Bakong KHQR transaction server-to-server and syncs the local order record.
@@ -183,18 +196,31 @@ export async function syncBakongPayment(
     }
   }
 
-  // A pending/unpaid QR returns errorCode 1 (not found) — keep the order PENDING.
+  // A pending/unpaid QR returns errorCode 1 (not found) — keep the order in its current unpaid state.
   if (verification.notFound && !verification.isPaid) {
     return {
       tran_id: order.tran_id,
-      payment_status: 'PENDING',
+      payment_status: order.payment_status as PaymentSyncResult['payment_status'],
       is_paid: false,
       already_paid: false,
-      message: 'Transaction not found yet; awaiting Bakong payment',
+      message: MANUAL_REVIEW_STATUSES.has(order.payment_status)
+        ? 'Transaction not found yet; awaiting manual payment review'
+        : 'Transaction not found yet; awaiting Bakong payment',
     };
   }
 
   if (!verification.isPaid) {
+    // Do not overwrite a customer-submitted proof or a resubmission request.
+    if (MANUAL_REVIEW_STATUSES.has(order.payment_status)) {
+      return {
+        tran_id: order.tran_id,
+        payment_status: order.payment_status as PaymentSyncResult['payment_status'],
+        is_paid: false,
+        already_paid: false,
+        message: 'Order is awaiting manual payment review',
+      };
+    }
+
     const { error: updateError } = await supabaseAdmin
       .from('orders')
       .update({ payment_status: 'FAILED' })
@@ -222,44 +248,43 @@ export async function syncBakongPayment(
     }
   }
 
-  // Atomically deduct stock via PostgreSQL FOR UPDATE RPC function.
-  const { error: stockError } = await supabaseAdmin.rpc('deduct_variant_stock', {
-    p_order_id: order.id,
-  });
-
-  if (stockError) {
-    throw new PaymentSyncError(`Stock deduction failed: ${stockError.message}`, 500);
+  // Atomic approval: locks the order, deducts stock once, sets PAID + PROCESSING.
+  let approval;
+  try {
+    approval = await approveOrderPayment({
+      orderId: order.id,
+      tranId: order.tran_id,
+      confirmedBy: null,
+      note: null,
+    });
+  } catch (err) {
+    if (err instanceof PaymentReviewError) {
+      throw new PaymentSyncError(err.message, err.statusCode);
+    }
+    throw err;
   }
 
   // Persist the full transaction hash so future re-checks can use check_transaction_by_hash.
   const paidHash =
     extractBakongTransactionHash(verification.rawResponse) || cleanProvidedHash || storedHash;
-  const paidUpdate: Record<string, unknown> = { payment_status: 'PAID' };
-  if (paidHash) paidUpdate.payment_hash = paidHash;
-
-  let { error: updateError } = await supabaseAdmin
-    .from('orders')
-    .update(paidUpdate)
-    .eq('id', order.id);
-
-  // Best-effort if the payment_hash migration has not been applied yet.
-  if (updateError && /payment_hash|column/i.test(updateError.message)) {
-    const retry = await supabaseAdmin
+  if (paidHash) {
+    const { error: hashError } = await supabaseAdmin
       .from('orders')
-      .update({ payment_status: 'PAID' })
+      .update({ payment_hash: paidHash })
       .eq('id', order.id);
-    updateError = retry.error;
-  }
-
-  if (updateError) {
-    throw new PaymentSyncError(updateError.message, 500);
+    // Best-effort if the payment_hash migration has not been applied yet.
+    if (hashError && !/payment_hash|column/i.test(hashError.message)) {
+      console.warn('[payments] Could not store transaction hash:', hashError.message);
+    }
   }
 
   return {
     tran_id: order.tran_id,
     payment_status: 'PAID',
     is_paid: true,
-    already_paid: false,
-    message: 'Payment verified via Bakong and stock deducted',
+    already_paid: approval.already_paid,
+    message: approval.already_paid
+      ? 'Order already marked PAID'
+      : 'Payment verified via Bakong and order approved for processing',
   };
 }

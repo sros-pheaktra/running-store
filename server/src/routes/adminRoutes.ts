@@ -15,6 +15,8 @@ import {
   recheckAdminPayment,
   recheckAllPendingPayments,
   getAdminBakongQuota,
+  approveAdminPayment,
+  rejectAdminPayment,
   markAdminPaymentPaid,
   updateAdminProduct,
   updateAdminUserRole,
@@ -65,6 +67,8 @@ router.get('/payments', requireAdmin, listAdminPayments);
 router.get('/payments/quota', requireAdmin, getAdminBakongQuota);
 router.post('/payments/recheck-pending', requireAdmin, recheckAllPendingPayments);
 router.post('/payments/:tranId/recheck', requireAdmin, recheckAdminPayment);
+router.post('/payments/:tranId/approve', requireAdmin, approveAdminPayment);
+router.post('/payments/:tranId/reject', requireAdmin, rejectAdminPayment);
 router.post('/payments/:tranId/mark-paid', requireAdmin, markAdminPaymentPaid);
 
 // ADMIN only: home carousel content & top announcement bar

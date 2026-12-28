@@ -68,7 +68,16 @@ export interface SelectedLocation {
   mapUrl: string | null;
 }
 
+export type PaymentStatus =
+  | 'PENDING'
+  | 'PENDING_VERIFICATION'
+  | 'SUBMITTED_FOR_REVIEW'
+  | 'PAID'
+  | 'FAILED'
+  | 'NEEDS_PROOF';
+
 export type OrderStatus =
+  | 'PENDING_VERIFICATION'
   | 'PROCESSING'
   | 'PACKED'
   | 'SHIPPED'
@@ -133,23 +142,56 @@ export interface CartItem {
 }
 
 export interface CheckoutResponseData {
+  order_id?: string;
+  orderId?: string;
   tran_id: string;
+  tranId?: string;
   subtotal: number;
   shipping_fee: number;
   total_amount: number;
+  currency?: string;
+  payment_status?: PaymentStatus;
+  order_status?: OrderStatus;
   qrImage?: string;
   qr_image?: string;
   qrString?: string;
   qr_string?: string;
+  qr_payload?: string;
   md5?: string;
   bakong_deeplink?: string;
+  expiresAt?: string | number;
+  expires_at?: string | number;
 }
 
 export interface PaymentVerificationResult {
   tran_id: string;
-  payment_status: 'PENDING' | 'PAID' | 'FAILED';
+  payment_status: PaymentStatus;
+  order_status?: OrderStatus;
   is_paid: boolean;
   already_paid: boolean;
+  message: string;
+}
+
+export interface PaymentProofInput {
+  tran_id: string;
+  reference_id?: string;
+  hash?: string;
+  screenshot_base64?: string;
+  screenshot_file_name?: string;
+  screenshot_content_type?: string;
+  payer_name?: string;
+  bank_name?: string;
+  account_number?: string;
+  bank_note?: string;
+}
+
+export interface PaymentProofResult {
+  tran_id: string;
+  payment_status: PaymentStatus;
+  payment_reference?: string | null;
+  payment_proof_url?: string | null;
+  payment_submitted_at?: string | null;
+  already_paid?: boolean;
   message: string;
 }
 
@@ -199,8 +241,20 @@ export interface OrderRecord {
   map_url?: string | null;
   shipping_fee: number;
   total_amount: number;
-  payment_status: 'PENDING' | 'PAID' | 'FAILED';
+  currency?: string | null;
+  payment_status: PaymentStatus;
   order_status: OrderStatus;
+  payment_reference?: string | null;
+  payment_proof_url?: string | null;
+  payment_payer_name?: string | null;
+  payment_bank_name?: string | null;
+  payment_account_number?: string | null;
+  payment_bank_note?: string | null;
+  payment_submitted_at?: string | null;
+  payment_rejection_reason?: string | null;
+  payment_reviewed_at?: string | null;
+  payment_confirmed_at?: string | null;
+  payment_note?: string | null;
   created_at: string;
   items: OrderItemSnapshot[];
 }

@@ -4,6 +4,12 @@ import { bakongConfig } from '../config/bakong';
 import { PaymentSyncError, syncBakongPayment } from '../services/paymentSync';
 import { reconcilePendingPayments } from '../services/paymentReconciliation';
 import { getBakongQuotaStatus } from '../services/bakongQuota';
+import {
+  approveOrderPayment,
+  isMissingPaymentReviewSchemaError,
+  PaymentReviewError,
+  paymentReviewSchemaMessage,
+} from '../services/paymentReview';
 import { AuthenticatedRequest, normalizeRole } from '../middleware/authMiddleware';
 
 const ALLOWED_SIZES = [
@@ -958,10 +964,12 @@ export async function recheckAllPendingPayments(_req: Request, res: Response) {
 }
 
 /**
- * Manual fallback for confirmed-received payments when Bakong verification API is unavailable.
- * Safe/idempotent: deducts stock via RPC (same as auto verification) then marks PAID.
+ * Admin Approve Payment:
+ * - sets payment_status = 'PAID'
+ * - sets fulfillment order_status = 'PROCESSING'
+ * - atomically deducts/locks stock once (idempotent if retried)
  */
-export async function markAdminPaymentPaid(req: Request, res: Response) {
+export async function approveAdminPayment(req: Request, res: Response) {
   try {
     const tranId = String(req.params.tranId || '').trim();
     const note = String(req.body?.note || '').trim().slice(0, 500);
@@ -971,9 +979,9 @@ export async function markAdminPaymentPaid(req: Request, res: Response) {
 
     const { data: order, error: fetchError } = await supabaseAdmin
       .from('orders')
-      .select('id, tran_id, payment_status, total_amount')
+      .select('id, tran_id, payment_status, order_status')
       .eq('tran_id', tranId)
-      .single();
+      .maybeSingle();
 
     if (fetchError || !order) {
       return res.status(404).json({ success: false, message: 'Order not found' });
@@ -985,6 +993,7 @@ export async function markAdminPaymentPaid(req: Request, res: Response) {
         data: {
           tran_id: order.tran_id,
           payment_status: 'PAID',
+          order_status: order.order_status || 'PROCESSING',
           is_paid: true,
           already_paid: true,
           message: 'Order already marked PAID',
@@ -992,55 +1001,141 @@ export async function markAdminPaymentPaid(req: Request, res: Response) {
       });
     }
 
-    const { error: stockError } = await supabaseAdmin.rpc('deduct_variant_stock', {
-      p_order_id: order.id,
-    });
-    if (stockError) {
-      return res.status(500).json({
+    if (order.order_status === 'CANCELLED') {
+      return res.status(409).json({
         success: false,
-        message: `Stock deduction failed: ${stockError.message}`,
+        message: 'Cancelled orders cannot be approved.',
+      });
+    }
+
+    const confirmedBy = (req as AuthenticatedRequest).user?.id || null;
+    const result = await approveOrderPayment({
+      orderId: order.id,
+      tranId: order.tran_id,
+      confirmedBy,
+      note: note || 'Funds confirmed in merchant account',
+    });
+
+    return res.json({ success: true, data: result });
+  } catch (err: any) {
+    if (err instanceof PaymentReviewError) {
+      return res.status(err.statusCode).json({ success: false, message: err.message });
+    }
+    console.error('Approve payment error:', err);
+    return res
+      .status(500)
+      .json({ success: false, message: err.message || 'Failed to approve payment' });
+  }
+}
+
+/**
+ * Reject Payment (payment_status = 'FAILED') or Request Resubmit
+ * (payment_status = 'NEEDS_PROOF') with a required reason.
+ */
+export async function rejectAdminPayment(req: Request, res: Response) {
+  try {
+    const tranId = String(req.params.tranId || '').trim();
+    const action = String(req.body?.action || '').trim().toUpperCase();
+    const targetStatusRaw = String(req.body?.status || '').trim().toUpperCase();
+    const requestResubmit =
+      req.body?.request_resubmit === true ||
+      action === 'REQUEST_RESUBMIT' ||
+      action === 'RESUBMIT' ||
+      targetStatusRaw === 'NEEDS_PROOF';
+    const targetStatus = requestResubmit ? 'NEEDS_PROOF' : 'FAILED';
+    const reason = String(req.body?.reason || req.body?.note || '').trim().slice(0, 500);
+
+    if (!tranId) {
+      return res.status(400).json({ success: false, message: 'tranId is required' });
+    }
+    if (!reason) {
+      return res.status(400).json({
+        success: false,
+        message: 'A reason is required when rejecting payment or requesting resubmission.',
+      });
+    }
+
+    const { data: order, error: fetchError } = await supabaseAdmin
+      .from('orders')
+      .select('id, tran_id, payment_status, order_status')
+      .eq('tran_id', tranId)
+      .maybeSingle();
+
+    if (fetchError || !order) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+    if (order.payment_status === 'PAID') {
+      return res.status(409).json({
+        success: false,
+        message: 'Paid orders cannot be rejected. Cancel the order separately if needed.',
+      });
+    }
+    if (order.order_status === 'CANCELLED') {
+      return res.status(409).json({
+        success: false,
+        message: 'Cancelled orders cannot be reviewed.',
       });
     }
 
     const now = new Date().toISOString();
-    const confirmedBy = (req as AuthenticatedRequest).user?.id || null;
-    const baseUpdate: Record<string, unknown> = { payment_status: 'PAID' };
-    // Best-effort audit fields (columns added by migration; ignore if absent).
-    const auditUpdate: Record<string, unknown> = {
-      ...baseUpdate,
-      payment_confirmed_at: now,
-      payment_confirmed_by: confirmedBy,
-      payment_note: note || 'Manually marked paid (funds confirmed)',
-    };
-
-    let { error: updateError } = await supabaseAdmin
+    const reviewer = (req as AuthenticatedRequest).user?.id || null;
+    const { data: updated, error: updateError } = await supabaseAdmin
       .from('orders')
-      .update(auditUpdate)
-      .eq('id', order.id);
-
-    if (updateError && /payment_confirmed_at|payment_confirmed_by|payment_note|column/i.test(updateError.message)) {
-      const retry = await supabaseAdmin.from('orders').update(baseUpdate).eq('id', order.id);
-      updateError = retry.error;
-    }
+      .update({
+        payment_status: targetStatus,
+        payment_rejection_reason: reason,
+        payment_reviewed_at: now,
+        payment_reviewed_by: reviewer,
+      })
+      .eq('id', order.id)
+      .neq('payment_status', 'PAID')
+      .select('id, tran_id, payment_status')
+      .maybeSingle();
 
     if (updateError) {
+      if (isMissingPaymentReviewSchemaError(updateError)) {
+        return res
+          .status(500)
+          .json({ success: false, message: paymentReviewSchemaMessage(updateError.message) });
+      }
       return res.status(500).json({ success: false, message: updateError.message });
+    }
+    if (!updated) {
+      return res.status(409).json({
+        success: false,
+        message: 'Order payment status changed. Please refresh and try again.',
+      });
     }
 
     return res.json({
       success: true,
       data: {
         tran_id: order.tran_id,
-        payment_status: 'PAID',
-        is_paid: true,
-        already_paid: false,
-        message: note || 'Order manually marked as PAID (funds confirmed)',
+        payment_status: targetStatus,
+        reason,
+        message:
+          targetStatus === 'NEEDS_PROOF'
+            ? 'Resubmission requested. The customer can submit new payment proof.'
+            : 'Payment rejected.',
       },
     });
   } catch (err: any) {
-    console.error('Manual mark-paid error:', err);
-    return res.status(500).json({ success: false, message: err.message || 'Failed to mark payment as paid' });
+    console.error('Reject payment error:', err);
+    return res
+      .status(500)
+      .json({ success: false, message: err.message || 'Failed to reject payment' });
   }
+}
+
+/**
+ * Legacy manual mark-paid endpoint. Delegates to the same idempotent approval
+ * path so stock is deducted once and fulfillment moves to PROCESSING.
+ */
+export async function markAdminPaymentPaid(req: Request, res: Response) {
+  if (!req.body?.note) {
+    req.body = { ...(req.body || {}), note: 'Manually marked paid (funds confirmed)' };
+  }
+  return approveAdminPayment(req, res);
 }
 
 export async function addProductVariant(req: Request, res: Response) {
@@ -1304,7 +1399,7 @@ export async function deleteProductVariant(req: Request, res: Response) {
   }
 }
 
-const ADMIN_ORDER_SELECT = `
+const ADMIN_ORDER_SELECT_BASE = `
   id,
   tran_id,
   customer_name,
@@ -1337,19 +1432,79 @@ const ADMIN_ORDER_SELECT = `
   )
 `;
 
+const ADMIN_ORDER_SELECT = `
+  id,
+  tran_id,
+  customer_name,
+  customer_phone,
+  shipping_address,
+  shipping_lat,
+  shipping_lng,
+  map_url,
+  shipping_fee,
+  total_amount,
+  currency,
+  payment_status,
+  payment_provider,
+  payment_md5,
+  payment_note,
+  payment_reference,
+  payment_proof_url,
+  payment_proof_path,
+  payment_payer_name,
+  payment_bank_name,
+  payment_account_number,
+  payment_bank_note,
+  payment_submitted_at,
+  payment_rejection_reason,
+  payment_reviewed_at,
+  payment_reviewed_by,
+  payment_confirmed_at,
+  payment_confirmed_by,
+  stock_deducted_at,
+  order_status,
+  created_at,
+  order_items (
+    id,
+    variant_id,
+    product_name_snapshot,
+    variant_snapshot,
+    quantity,
+    unit_price,
+    variant:product_variants (
+      id,
+      sku,
+      image_url,
+      size,
+      color,
+      stock_quantity
+    )
+  )
+`;
+
+async function queryAdminOrders(select: string, status?: string) {
+  let query = supabaseAdmin
+    .from('orders')
+    .select(select)
+    .order('created_at', { ascending: false });
+
+  if (status && status !== 'ALL') {
+    query = query.eq('order_status', status);
+  }
+  return await query;
+}
+
 export async function listAdminOrders(req: Request, res: Response) {
   try {
-    const { status } = req.query;
+    const status = req.query.status ? String(req.query.status) : undefined;
 
-    let query = supabaseAdmin
-      .from('orders')
-      .select(ADMIN_ORDER_SELECT)
-      .order('created_at', { ascending: false });
-
-    if (status && status !== 'ALL') {
-      query = query.eq('order_status', String(status));
+    let { data, error } = await queryAdminOrders(ADMIN_ORDER_SELECT, status);
+    if (error && isMissingPaymentReviewSchemaError(error)) {
+      console.warn('[admin/orders] Review columns missing; falling back to base select.');
+      const retry = await queryAdminOrders(ADMIN_ORDER_SELECT_BASE, status);
+      data = retry.data;
+      error = retry.error;
     }
-    const { data, error } = await query;
     if (error) throw new Error(error.message);
 
     return res.json({ success: true, data: data || [] });
@@ -1366,11 +1521,25 @@ export async function getAdminOrderById(req: Request, res: Response) {
       return res.status(400).json({ success: false, message: 'Order id is required' });
     }
 
-    const { data, error } = await supabaseAdmin
+    const first = await supabaseAdmin
       .from('orders')
       .select(ADMIN_ORDER_SELECT)
       .eq('id', id)
       .maybeSingle();
+
+    let data: any = first.data;
+    let error: any = first.error;
+
+    if (error && isMissingPaymentReviewSchemaError(error)) {
+      console.warn('[admin/orders/:id] Review columns missing; falling back to base select.');
+      const retry = await supabaseAdmin
+        .from('orders')
+        .select(ADMIN_ORDER_SELECT_BASE)
+        .eq('id', id)
+        .maybeSingle();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) throw new Error(error.message);
     if (!data) {
@@ -1389,7 +1558,14 @@ export async function updateOrderFulfillmentStatus(req: AuthenticatedRequest, re
     const { id } = req.params;
     const { order_status } = req.body;
 
-    const allowedStatuses = ['PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
+    const allowedStatuses = [
+      'PENDING_VERIFICATION',
+      'PROCESSING',
+      'PACKED',
+      'SHIPPED',
+      'DELIVERED',
+      'CANCELLED',
+    ];
 
     if (!allowedStatuses.includes(order_status)) {
       return res.status(400).json({

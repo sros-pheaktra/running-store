@@ -407,9 +407,6 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
   );
   const [isFeatured, setIsFeatured] = useState(Boolean(initialProduct?.is_featured));
   const [isBestSeller, setIsBestSeller] = useState(Boolean(initialProduct?.is_best_seller));
-  const [materialTech, setMaterialTech] = useState(initialProduct?.material_tech || '');
-  const [fitNote, setFitNote] = useState(initialProduct?.fit_note || '');
-  const [capacityWeight, setCapacityWeight] = useState(initialProduct?.capacity_weight || '');
 
   const [colorways, setColorways] = useState<ColorwayDraft[]>(initialEditor.colorways);
   const [coverColorId, setCoverColorId] = useState<string | null>(initialEditor.coverColorId);
@@ -870,9 +867,6 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
         hex: normalizeHex(colorway.hex),
         image_url: colorway.image_url.trim(),
       })),
-      material_tech: materialTech.trim() || null,
-      fit_note: fitNote.trim() || null,
-      capacity_weight: capacityWeight.trim() || null,
       is_active: status === 'active',
       is_featured: isFeatured,
       is_best_seller: isBestSeller,
@@ -1880,54 +1874,6 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
             )}
           </FormSection>
 
-          {/* 4. Optional specs */}
-          <FormSection
-            step="4"
-            title="Specs (optional)"
-            description="Extra product details shown on the product page."
-          >
-            <div className="grid gap-4 md:grid-cols-3">
-              <div>
-                <label htmlFor="cp-material-tech" className={labelClass}>
-                  Material / Tech Spec
-                </label>
-                <textarea
-                  id="cp-material-tech"
-                  rows={3}
-                  value={materialTech}
-                  onChange={(event) => setMaterialTech(event.target.value)}
-                  placeholder="88% recycled polyester, 12% elastane, moisture-wicking mesh."
-                  className={`${inputClass} mt-1.5 resize-y`}
-                />
-              </div>
-              <div>
-                <label htmlFor="cp-fit-note" className={labelClass}>
-                  Fit / Sizing Note
-                </label>
-                <textarea
-                  id="cp-fit-note"
-                  rows={3}
-                  value={fitNote}
-                  onChange={(event) => setFitNote(event.target.value)}
-                  placeholder="Runs true to size. Size up for a relaxed fit."
-                  className={`${inputClass} mt-1.5 resize-y`}
-                />
-              </div>
-              <div>
-                <label htmlFor="cp-capacity-weight" className={labelClass}>
-                  Capacity / Weight
-                </label>
-                <textarea
-                  id="cp-capacity-weight"
-                  rows={3}
-                  value={capacityWeight}
-                  onChange={(event) => setCapacityWeight(event.target.value)}
-                  placeholder="500ml flask, 180g."
-                  className={`${inputClass} mt-1.5 resize-y`}
-                />
-              </div>
-            </div>
-          </FormSection>
         </div>
 
         {/* Bottom action section — in normal form flow, not fixed */}

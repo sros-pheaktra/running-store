@@ -7,6 +7,9 @@ import {
   Loader2,
   MapPin,
   Package,
+  RotateCcw,
+  X,
+  XCircle,
 } from "lucide-react";
 import { ORDER_STATUSES, ORDER_STATUS_COPY } from "../../i18n/orderStatus";
 import { adminFetch } from "./adminApi";
@@ -40,9 +43,13 @@ function getVariant(item: AdminOrderItem) {
 function parsePaymentProof(
   note?: string | null,
 ): {
+  reference_id?: string;
+  hash?: string;
   bank_name?: string;
   account_number?: string;
-  hash?: string;
+  payer_name?: string;
+  bank_note?: string;
+  screenshot_url?: string;
   submitted_at?: string;
 } | null {
   if (!note) return null;
@@ -65,26 +72,42 @@ export const OrderDetailSection: React.FC<{
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
-  const [markingPaid, setMarkingPaid] = useState(false);
+  const [paymentAction, setPaymentAction] = useState<
+    "approve" | "reject" | "resubmit" | null
+  >(null);
   const [message, setMessage] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
+  const [paymentDialog, setPaymentDialog] = useState<{
+    action: "approve" | "reject" | "resubmit";
+    note?: string;
+    reason?: string;
+  } | null>(null);
+  const [dialogError, setDialogError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await adminFetch<AdminOrder>(
-        `/admin/orders/${encodeURIComponent(orderId)}`,
-      );
-      setOrder(data);
-    } catch (err: any) {
-      setError(err?.message || "Failed to load order.");
-    } finally {
-      setLoading(false);
-    }
-  }, [orderId]);
+  const load = useCallback(
+    async (showLoader = true) => {
+      if (showLoader) {
+        setLoading(true);
+        setError(null);
+      }
+      try {
+        const data = await adminFetch<AdminOrder>(
+          `/admin/orders/${encodeURIComponent(orderId)}`,
+        );
+        setOrder(data);
+        if (showLoader) setError(null);
+      } catch (err: any) {
+        if (showLoader) {
+          setError(err?.message || "Failed to load order.");
+        }
+      } finally {
+        if (showLoader) setLoading(false);
+      }
+    },
+    [orderId],
+  );
 
   useEffect(() => {
     void load();
@@ -114,33 +137,115 @@ export const OrderDetailSection: React.FC<{
     }
   };
 
-  const handleMarkPaid = async () => {
-    if (!order) return;
-    const confirmed = window.confirm(
-      `Confirm money was received in the Bakong merchant account for ${order.tran_id} ($${Number(order.total_amount).toFixed(2)})?\n\nThis will deduct stock and mark the order PAID.`,
+  const openPaymentDialog = (action: "approve" | "reject" | "resubmit") => {
+    setDialogError(null);
+    setPaymentDialog(
+      action === "approve"
+        ? { action, note: "Funds confirmed in merchant account" }
+        : { action, reason: "" },
     );
-    if (!confirmed) return;
-    const note =
-      window.prompt(
-        "Optional audit note:",
-        "Funds confirmed in merchant account",
-      ) ?? "";
-    setMarkingPaid(true);
+  };
+
+  const closePaymentDialog = () => {
+    if (paymentAction) return;
+    setPaymentDialog(null);
+    setDialogError(null);
+  };
+
+  const handleDialogSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!paymentDialog || paymentAction) return;
+    const { action, note = "", reason = "" } = paymentDialog;
+    if (action === "approve") {
+      setPaymentDialog(null);
+      setDialogError(null);
+      await handleApprovePayment(note.trim());
+      return;
+    }
+    const trimmed = reason.trim();
+    if (!trimmed) {
+      setDialogError(
+        "A reason is required when rejecting payment or requesting resubmission.",
+      );
+      return;
+    }
+    setPaymentDialog(null);
+    setDialogError(null);
+    await handleRejectOrResubmit(
+      action === "resubmit" ? "REQUEST_RESUBMIT" : "REJECT",
+      trimmed,
+    );
+  };
+
+  const handleApprovePayment = async (note: string) => {
+    if (!order || paymentAction) return;
+    setPaymentAction("approve");
     setMessage(null);
     try {
       const result = await adminFetch<PaymentRecheckResult>(
-        `/admin/payments/${encodeURIComponent(order.tran_id)}/mark-paid`,
+        `/admin/payments/${encodeURIComponent(order.tran_id)}/approve`,
         { method: "POST", body: JSON.stringify({ note }) },
       );
-      setOrder({ ...order, payment_status: "PAID" });
-      showToast(result.message || "Order marked as paid.");
+      setOrder({
+        ...order,
+        payment_status: result.payment_status || "PAID",
+        order_status: result.order_status || "PROCESSING",
+        payment_rejection_reason: null,
+      });
+      showToast(result.message || "Payment approved. Order moved to processing.");
+      await load(false);
     } catch (err: any) {
       setMessage({
         type: "error",
-        text: err?.message || "Failed to mark order as paid.",
+        text: err?.message || "Failed to approve payment.",
       });
     } finally {
-      setMarkingPaid(false);
+      setPaymentAction(null);
+    }
+  };
+
+  const handleRejectOrResubmit = async (
+    action: "REJECT" | "REQUEST_RESUBMIT",
+    reason: string,
+  ) => {
+    if (!order || paymentAction) return;
+    const isResubmit = action === "REQUEST_RESUBMIT";
+    const trimmed = reason.trim();
+
+    setPaymentAction(isResubmit ? "resubmit" : "reject");
+    setMessage(null);
+    try {
+      const result = await adminFetch<{ message?: string }>(
+        `/admin/payments/${encodeURIComponent(order.tran_id)}/reject`,
+        {
+          method: "POST",
+          body: JSON.stringify({ action, reason: trimmed }),
+        },
+      );
+      const nextStatus = isResubmit ? "NEEDS_PROOF" : "FAILED";
+      setOrder({
+        ...order,
+        payment_status: nextStatus,
+        payment_rejection_reason: trimmed,
+      });
+      showToast(
+        result.message ||
+          (isResubmit
+            ? "Resubmission requested."
+            : "Payment rejected."),
+      );
+      await load(false);
+    } catch (err: any) {
+      setMessage({
+        type: "error",
+        text:
+          err?.message ||
+          (isResubmit
+            ? "Failed to request resubmission."
+            : "Failed to reject payment."),
+      });
+    } finally {
+      setPaymentAction(null);
     }
   };
 
@@ -155,6 +260,34 @@ export const OrderDetailSection: React.FC<{
   const allowedStatuses = canCancelOrders
     ? ORDER_STATUSES
     : ORDER_STATUSES.filter((s) => s !== "CANCELLED");
+
+  const currency = (order?.currency || "USD").toUpperCase();
+  const referenceId =
+    order?.payment_reference || paymentProof?.reference_id || paymentProof?.hash || "";
+  const proofUrl = order?.payment_proof_url || paymentProof?.screenshot_url || "";
+  const payerName = order?.payment_payer_name || paymentProof?.payer_name || "";
+  const bankName = order?.payment_bank_name || paymentProof?.bank_name || "";
+  const accountNumber =
+    order?.payment_account_number || paymentProof?.account_number || "";
+  const bankNote = order?.payment_bank_note || paymentProof?.bank_note || "";
+  const submittedAt =
+    order?.payment_submitted_at || paymentProof?.submitted_at || "";
+  const rejectionReason = order?.payment_rejection_reason || "";
+  const canReviewPayment = Boolean(
+    order &&
+      canManagePayments &&
+      order.payment_status !== "PAID" &&
+      order.order_status !== "CANCELLED",
+  );
+  const hasProofDetails = Boolean(
+    referenceId ||
+      proofUrl ||
+      payerName ||
+      bankName ||
+      accountNumber ||
+      bankNote ||
+      submittedAt,
+  );
 
   return (
     <div className="space-y-6">
@@ -205,23 +338,8 @@ export const OrderDetailSection: React.FC<{
               )}
             </div>
 
-            {canManagePayments && order.payment_status === "PENDING" && (
-              <button
-                type="button"
-                onClick={() => void handleMarkPaid()}
-                disabled={markingPaid}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50"
-              >
-                {markingPaid ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                )}
-                Mark paid (manual)
-              </button>
-            )}
-
-            {order.order_status !== "PACKED" &&
+            {order.payment_status === "PAID" &&
+              order.order_status !== "PACKED" &&
               order.order_status !== "SHIPPED" &&
               order.order_status !== "DELIVERED" &&
               order.order_status !== "CANCELLED" && (
@@ -359,56 +477,226 @@ export const OrderDetailSection: React.FC<{
                   </div>
                   <div className="flex items-center justify-between border-t border-stone-200 pt-2 text-base font-black text-brand-black">
                     <span>Total</span>
-                    <span>{formatUsd(order.total_amount)}</span>
+                    <span>
+                      {formatUsd(order.total_amount)}{" "}
+                      <span className="text-xs font-bold text-stone-500">
+                        {currency}
+                      </span>
+                    </span>
                   </div>
                 </div>
               </div>
             </div>
 
             <div className="space-y-6">
-              {paymentProof && (
-                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+              {/* Payment review card */}
+              <div className="rounded-2xl border border-stone-200 bg-white p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-sm font-black text-brand-black">
-                    Payment proof (customer submitted)
+                    Payment review
                   </h2>
-                  <dl className="mt-3 space-y-2 text-sm">
+                  <PaymentStatusBadge status={order.payment_status} />
+                </div>
+
+                <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                      Expected amount
+                    </dt>
+                    <dd className="mt-0.5 font-black text-brand-black">
+                      {formatUsd(order.total_amount)} {currency}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                      Currency
+                    </dt>
+                    <dd className="mt-0.5 font-bold text-stone-800">{currency}</dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                      Transaction ID
+                    </dt>
+                    <dd className="mt-0.5 break-all font-mono text-xs font-semibold text-stone-800">
+                      {order.tran_id}
+                    </dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                      Reference / Hash ID
+                    </dt>
+                    <dd className="mt-0.5 break-all font-mono text-xs font-semibold text-stone-800">
+                      {referenceId || "—"}
+                    </dd>
+                  </div>
+                  {submittedAt && (
                     <div>
-                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-                        Bank name
+                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                        Submitted at
                       </dt>
-                      <dd className="font-semibold text-stone-800">
-                        {paymentProof.bank_name || "—"}
+                      <dd className="mt-0.5 text-xs font-semibold text-stone-700">
+                        {formatDateTime(submittedAt)}
                       </dd>
                     </div>
+                  )}
+                  {order.stock_deducted_at && (
                     <div>
-                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
+                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                        Stock locked at
+                      </dt>
+                      <dd className="mt-0.5 text-xs font-semibold text-stone-700">
+                        {formatDateTime(order.stock_deducted_at)}
+                      </dd>
+                    </div>
+                  )}
+                  {payerName && (
+                    <div>
+                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                        Payer name
+                      </dt>
+                      <dd className="mt-0.5 text-xs font-semibold text-stone-700">
+                        {payerName}
+                      </dd>
+                    </div>
+                  )}
+                  {bankName && (
+                    <div>
+                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                        Bank
+                      </dt>
+                      <dd className="mt-0.5 text-xs font-semibold text-stone-700">
+                        {bankName}
+                      </dd>
+                    </div>
+                  )}
+                  {accountNumber && (
+                    <div>
+                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
                         Account number
                       </dt>
-                      <dd className="font-semibold text-stone-800">
-                        {paymentProof.account_number || "—"}
+                      <dd className="mt-0.5 break-all text-xs font-semibold text-stone-700">
+                        {accountNumber}
                       </dd>
                     </div>
-                    <div>
-                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-                        Bakong Hash #
+                  )}
+                  {bankNote && (
+                    <div className="col-span-2">
+                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                        Payer / bank note
                       </dt>
-                      <dd className="break-all font-mono text-xs font-semibold text-stone-800">
-                        {paymentProof.hash || "—"}
+                      <dd className="mt-0.5 whitespace-pre-wrap text-xs font-semibold text-stone-700">
+                        {bankNote}
                       </dd>
                     </div>
-                    {paymentProof.submitted_at && (
-                      <div>
-                        <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-                          Submitted at
-                        </dt>
-                        <dd className="text-stone-700">
-                          {new Date(paymentProof.submitted_at).toLocaleString()}
-                        </dd>
-                      </div>
-                    )}
-                  </dl>
-                </div>
-              )}
+                  )}
+                </dl>
+
+                {rejectionReason && (
+                  <div className="mt-4 rounded-xl bg-amber-50 p-3">
+                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">
+                      Reviewer note
+                    </div>
+                    <p className="mt-1 whitespace-pre-wrap text-xs font-semibold leading-relaxed text-amber-900">
+                      {rejectionReason}
+                    </p>
+                  </div>
+                )}
+
+                {proofUrl ? (
+                  <div className="mt-4">
+                    <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                      Payment screenshot
+                    </div>
+                    <a
+                      href={proofUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block overflow-hidden rounded-xl border border-stone-200 bg-stone-50 transition hover:border-brand-black"
+                      title="Open full screenshot"
+                    >
+                      <img
+                        src={proofUrl}
+                        alt="Payment proof screenshot"
+                        className="max-h-72 w-full object-contain"
+                        loading="lazy"
+                      />
+                    </a>
+                    <a
+                      href={proofUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#005D7E] hover:underline"
+                    >
+                      Open full screenshot
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                ) : (
+                  !hasProofDetails && (
+                    <p className="mt-4 rounded-xl bg-stone-50 px-3 py-2 text-xs text-stone-500">
+                      No payment proof submitted yet.
+                    </p>
+                  )
+                )}
+
+                {canReviewPayment && (
+                  <div className="mt-5 space-y-2 border-t border-stone-100 pt-4">
+                    <button
+                      type="button"
+                      onClick={() => openPaymentDialog("approve")}
+                      disabled={paymentAction !== null}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-extrabold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      {paymentAction === "approve" ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      )}
+                      Approve Payment
+                    </button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openPaymentDialog("resubmit")}
+                        disabled={paymentAction !== null}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-extrabold text-amber-800 transition hover:bg-amber-100 disabled:opacity-50"
+                      >
+                        {paymentAction === "resubmit" ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        )}
+                        Request Resubmit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openPaymentDialog("reject")}
+                        disabled={paymentAction !== null}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-300 bg-red-50 px-3 py-2.5 text-xs font-extrabold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
+                      >
+                        {paymentAction === "reject" ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <XCircle className="h-3.5 w-3.5" />
+                        )}
+                        Reject Payment
+                      </button>
+                    </div>
+                    <p className="text-[10px] leading-relaxed text-stone-500">
+                      Approve marks the order PAID, moves it to PROCESSING, and deducts stock
+                      once. Reject sets FAILED; Request Resubmit sets NEEDS_PROOF. Both require
+                      a reason.
+                    </p>
+                  </div>
+                )}
+
+                {order.payment_status === "PAID" && (
+                  <div className="mt-4 flex items-start gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-semibold text-emerald-800">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                    Payment approved. Fulfillment moved to PROCESSING and stock is locked.
+                  </div>
+                )}
+              </div>
 
               <div className="rounded-2xl border border-stone-200 bg-white p-5">
                 <h2 className="text-sm font-black text-brand-black">
@@ -468,6 +756,137 @@ export const OrderDetailSection: React.FC<{
           </div>
         )}
       </SectionState>
+
+      {paymentDialog && order && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="payment-dialog-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closePaymentDialog();
+          }}
+        >
+          <form
+            onSubmit={(e) => void handleDialogSubmit(e)}
+            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl sm:p-6"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="payment-dialog-title"
+                  className="text-base font-black text-brand-black"
+                >
+                  {paymentDialog.action === "approve"
+                    ? "Approve payment"
+                    : paymentDialog.action === "resubmit"
+                      ? "Request resubmission"
+                      : "Reject payment"}
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-stone-500">
+                  {paymentDialog.action === "approve"
+                    ? `Approve ${formatUsd(order.total_amount)} ${currency} for ${order.tran_id}? This marks the payment PAID, moves fulfillment to PROCESSING, and deducts stock once.`
+                    : `${order.tran_id} · ${formatUsd(order.total_amount)} ${currency}. The reason below will be shown to the customer.`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closePaymentDialog}
+                aria-label="Close"
+                className="rounded-lg p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-brand-black"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {paymentDialog.action === "approve" ? (
+              <div className="mt-4">
+                <label
+                  htmlFor="payment-dialog-note"
+                  className="block text-xs font-bold text-stone-700"
+                >
+                  Approval note (optional)
+                </label>
+                <textarea
+                  id="payment-dialog-note"
+                  rows={2}
+                  value={paymentDialog.note || ""}
+                  onChange={(e) =>
+                    setPaymentDialog({
+                      ...paymentDialog,
+                      note: e.target.value,
+                    })
+                  }
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs focus:border-brand-black focus:outline-none"
+                />
+              </div>
+            ) : (
+              <div className="mt-4">
+                <label
+                  htmlFor="payment-dialog-reason"
+                  className="block text-xs font-bold text-stone-700"
+                >
+                  Reason <span className="text-red-600">*</span>
+                </label>
+                <textarea
+                  id="payment-dialog-reason"
+                  rows={3}
+                  autoFocus
+                  placeholder={
+                    paymentDialog.action === "resubmit"
+                      ? "e.g. Screenshot is unclear, please upload a clearer one."
+                      : "e.g. Payment could not be found in our account."
+                  }
+                  value={paymentDialog.reason || ""}
+                  onChange={(e) => {
+                    setDialogError(null);
+                    setPaymentDialog({
+                      ...paymentDialog,
+                      reason: e.target.value,
+                    });
+                  }}
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs focus:border-brand-black focus:outline-none"
+                />
+              </div>
+            )}
+
+            {dialogError && (
+              <p
+                role="alert"
+                className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"
+              >
+                {dialogError}
+              </p>
+            )}
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={closePaymentDialog}
+                className="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className={`rounded-xl px-4 py-2.5 text-xs font-extrabold text-white transition ${
+                  paymentDialog.action === "approve"
+                    ? "bg-emerald-600 hover:bg-emerald-700"
+                    : paymentDialog.action === "resubmit"
+                      ? "bg-amber-500 hover:bg-amber-600"
+                      : "bg-red-600 hover:bg-red-700"
+                }`}
+              >
+                {paymentDialog.action === "approve"
+                  ? "Approve Payment"
+                  : paymentDialog.action === "resubmit"
+                    ? "Request Resubmit"
+                    : "Reject Payment"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

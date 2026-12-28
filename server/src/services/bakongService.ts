@@ -7,6 +7,7 @@ export interface BakongKhqrResult {
   qrString: string;
   qrImage: string; // data URL
   md5: string;
+  expiresAt: number; // epoch milliseconds
 }
 
 export interface BakongCheckResult {
@@ -76,7 +77,7 @@ export async function generateBakongKhqr(input: {
     errorCorrectionLevel: 'M',
   });
 
-  return { qrString, qrImage, md5 };
+  return { qrString, qrImage, md5, expiresAt: expirationTimestamp };
 }
 
 /**

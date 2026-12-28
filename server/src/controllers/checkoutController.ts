@@ -2,8 +2,17 @@ import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
 import { bakongConfig } from '../config/bakong';
 import { generateBakongDeeplink, generateBakongKhqr } from '../services/bakongService';
-import { PaymentSyncError, syncBakongPayment } from '../services/paymentSync';
+import { PaymentSyncError, syncBakongPayment, PaymentSyncResult } from '../services/paymentSync';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
+import {
+  PaymentProofStorageError,
+  removePaymentProofImage,
+  uploadPaymentProofImage,
+} from '../services/paymentProofStorage';
+import {
+  isMissingPaymentReviewSchemaError,
+  paymentReviewSchemaMessage,
+} from '../services/paymentReview';
 
 interface CartRequestItem {
   variant_id: string;
@@ -52,15 +61,10 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
       parseOptionalMapUrl(map_url) ||
       (hasCoords ? `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}` : null);
 
-    if (!hasCoords && !cleanMapUrl) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please select your delivery location on Google Maps',
-      });
-    }
-
     // 1. Fetch authoritative variant & parent product pricing from Supabase
-    const variantIds = items.map((i: CartRequestItem) => i.variant_id);
+    const variantIds = Array.from(
+      new Set((items as CartRequestItem[]).map((i) => i.variant_id).filter(Boolean))
+    );
     const { data: dbVariants, error: variantError } = await supabaseAdmin
       .from('product_variants')
       .select('id, size, color, sku, stock_quantity, product:products(id, name, base_price, is_active)')
@@ -118,11 +122,13 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
     // 4. Generate unique transaction reference for this storefront
     const tranId = `GLIT${Date.now().toString().slice(-10)}${Math.floor(100 + Math.random() * 900)}`;
 
-    // 5. Generate dynamic Bakong KHQR for the exact order total + store its MD5
+    // 5. Generate dynamic Bakong KHQR for the exact order total + store its MD5.
+    //    No payment verification call is made during checkout creation.
     const qrResult = await generateBakongKhqr({ tranId, amount: totalAmount });
     const bakongDeeplink = await generateBakongDeeplink(qrResult.qrString);
+    const expiresAtIso = new Date(qrResult.expiresAt).toISOString();
 
-    // 6. Insert PENDING order with payment_md5 for Bakong verification
+    // 6. Insert PENDING order awaiting manual payment proof / admin approval.
     const { data: createdOrder, error: orderError } = await supabaseAdmin
       .from('orders')
       .insert({
@@ -136,10 +142,11 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
         map_url: cleanMapUrl,
         shipping_fee: shippingFee,
         total_amount: totalAmount,
+        currency: 'USD',
         payment_status: 'PENDING',
         payment_provider: 'BAKONG_KHQR',
         payment_md5: qrResult.md5,
-        order_status: 'PROCESSING',
+        order_status: 'PENDING_VERIFICATION',
       })
       .select('id, tran_id')
       .single();
@@ -156,6 +163,13 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
           'Old delivery_zone column is still required. Apply supabase/migrations/20261226000000_flat_shipping_map_location.sql first.'
         );
       }
+      if (
+        /PENDING_VERIFICATION|orders_order_status_check|orders_payment_status_check|currency/i.test(
+          msg
+        )
+      ) {
+        throw new Error(paymentReviewSchemaMessage(msg));
+      }
       throw new Error(msg);
     }
 
@@ -166,19 +180,34 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
     }));
 
     const { error: itemsError } = await supabaseAdmin.from('order_items').insert(itemsWithOrderId);
-    if (itemsError) throw itemsError;
+    if (itemsError) {
+      // Best-effort cleanup so the customer does not keep an empty order shell.
+      await supabaseAdmin.from('orders').delete().eq('id', createdOrder.id);
+      throw itemsError;
+    }
 
     return res.status(201).json({
       success: true,
       data: {
+        order_id: createdOrder.id,
+        orderId: createdOrder.id,
         tran_id: tranId,
+        tranId,
         subtotal: Number(subtotal.toFixed(2)),
         shipping_fee: shippingFee,
         total_amount: totalAmount,
+        currency: 'USD',
+        payment_status: 'PENDING',
+        order_status: 'PENDING_VERIFICATION',
         qrImage: qrResult.qrImage,
+        qr_image: qrResult.qrImage,
         qrString: qrResult.qrString,
+        qr_string: qrResult.qrString,
+        qr_payload: qrResult.qrString,
         md5: qrResult.md5,
         bakong_deeplink: bakongDeeplink,
+        expiresAt: expiresAtIso,
+        expires_at: expiresAtIso,
       },
     });
   } catch (err: any) {
@@ -187,13 +216,36 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
   }
 }
 
+const VERIFY_COOLDOWN_MS = 20_000;
+
+type VerifyCacheEntry =
+  | { expiresAt: number; result: PaymentSyncResult }
+  | { expiresAt: number; error: { statusCode: number; message: string } };
+
+const verifyCache = new Map<string, VerifyCacheEntry>();
+
+function getCachedVerify(tranId: string): VerifyCacheEntry | null {
+  const entry = verifyCache.get(tranId);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    verifyCache.delete(tranId);
+    return null;
+  }
+  return entry;
+}
+
+function setCachedVerify(tranId: string, entry: VerifyCacheEntry) {
+  if (verifyCache.size > 500) verifyCache.clear();
+  verifyCache.set(tranId, entry);
+}
+
 /**
- * Called by the client while the KHQR modal / order confirmation page is open.
- * Checks the order's MD5 with Bakong Open API and syncs PAID/FAILED idempotently.
+ * Optional manual "Check payment status" action. Throttled per tranId and cached
+ * briefly so a customer cannot burn the Bakong API quota by tapping repeatedly.
  */
 export async function verifyCheckoutPayment(req: Request, res: Response) {
   try {
-    const tranId = String(req.body?.tran_id || req.params?.tranId || '');
+    const tranId = String(req.body?.tran_id || req.params?.tranId || '').trim();
     const hash = String(req.body?.hash || req.query?.hash || '');
     const md5 = String(req.body?.md5 || req.query?.md5 || '');
     const shortHash = String(req.body?.short_hash || req.body?.shortHash || req.query?.short_hash || '');
@@ -201,75 +253,262 @@ export async function verifyCheckoutPayment(req: Request, res: Response) {
     if (!tranId) {
       return res.status(400).json({ success: false, message: 'tran_id is required' });
     }
-    const result = await syncBakongPayment(tranId, undefined, hash, md5, shortHash, fromAccountId);
-    return res.json({ success: true, data: result });
+
+    // Always return the freshest local manual-review status without calling Bakong.
+    const { data: currentOrder, error: currentError } = await supabaseAdmin
+      .from('orders')
+      .select('tran_id, payment_status')
+      .eq('tran_id', tranId)
+      .maybeSingle();
+
+    if (currentError || !currentOrder) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    const currentStatus = String(currentOrder.payment_status || 'PENDING');
+    if (currentStatus === 'PAID') {
+      return res.json({
+        success: true,
+        data: {
+          tran_id: tranId,
+          payment_status: 'PAID',
+          is_paid: true,
+          already_paid: true,
+          message: 'Order already marked PAID',
+        },
+      });
+    }
+    if (
+      currentStatus === 'SUBMITTED_FOR_REVIEW' ||
+      currentStatus === 'NEEDS_PROOF'
+    ) {
+      return res.json({
+        success: true,
+        data: {
+          tran_id: tranId,
+          payment_status: currentStatus,
+          is_paid: false,
+          already_paid: false,
+          message:
+            currentStatus === 'SUBMITTED_FOR_REVIEW'
+              ? 'Payment proof is under review by our team.'
+              : 'More payment proof is needed. Please resubmit your proof.',
+        },
+      });
+    }
+
+    // Optional proof fields should still be accepted from the manual check button.
+    const hasProofInput = Boolean(hash || md5 || shortHash || fromAccountId);
+    if (!hasProofInput) {
+      const cached = getCachedVerify(tranId);
+      if (cached) {
+        if ('result' in cached) {
+          return res.json({ success: true, data: cached.result });
+        }
+        return res.status(cached.error.statusCode).json({
+          success: false,
+          message: cached.error.message,
+        });
+      }
+    }
+
+    try {
+      const result = await syncBakongPayment(tranId, undefined, hash, md5, shortHash, fromAccountId);
+      if (!hasProofInput) {
+        setCachedVerify(tranId, { expiresAt: Date.now() + VERIFY_COOLDOWN_MS, result });
+      }
+      return res.json({ success: true, data: result });
+    } catch (err: any) {
+      const statusCode = err instanceof PaymentSyncError ? err.statusCode : 500;
+      const message = err?.message || 'Payment status check failed';
+      if (!hasProofInput) {
+        setCachedVerify(tranId, {
+          expiresAt: Date.now() + VERIFY_COOLDOWN_MS,
+          error: { statusCode, message },
+        });
+      }
+      return res.status(statusCode).json({ success: false, message });
+    }
   } catch (err: any) {
-    const statusCode = err instanceof PaymentSyncError ? err.statusCode : 500;
-    return res.status(statusCode).json({ success: false, message: err.message });
+    console.error('Verify payment error:', err);
+    return res.status(500).json({ success: false, message: err.message || 'Failed to check payment status' });
   }
 }
 
 export async function submitPaymentProof(req: Request, res: Response) {
   try {
-    const tranId = String(req.body?.tran_id || '').trim();
-    const bankName = String(req.body?.bank_name || '').trim().slice(0, 100);
-    const accountNumber = String(req.body?.account_number || '').trim().slice(0, 100);
-    const hash = String(req.body?.hash || req.body?.short_hash || '').trim().toLowerCase().slice(0, 128);
+    const tranId = String(req.body?.tran_id || req.body?.tranId || '').trim();
+    const rawReference =
+      req.body?.reference_id ??
+      req.body?.reference ??
+      req.body?.transaction_id ??
+      req.body?.transaction_hash ??
+      req.body?.hash ??
+      '';
+    let reference = String(rawReference || '').trim().slice(0, 255);
+    if (/^[a-fA-F0-9]{8,64}$/.test(reference)) reference = reference.toLowerCase();
+
+    const rawScreenshot =
+      req.body?.screenshot_base64 ??
+      req.body?.screenshot_data ??
+      req.body?.screenshot ??
+      req.body?.payment_screenshot ??
+      '';
+    const screenshotData = typeof rawScreenshot === 'string' ? rawScreenshot.trim() : '';
+    const screenshotFileName = String(
+      req.body?.screenshot_file_name ?? req.body?.screenshot_name ?? req.body?.filename ?? ''
+    ).slice(0, 200);
+    const screenshotContentType = String(
+      req.body?.screenshot_content_type ?? req.body?.content_type ?? ''
+    ).slice(0, 100);
+
+    const payerName = String(req.body?.payer_name || '').trim().slice(0, 255) || null;
+    const bankName = String(req.body?.bank_name || '').trim().slice(0, 120) || null;
+    const accountNumber = String(req.body?.account_number || '').trim().slice(0, 120) || null;
+    const bankNote = String(req.body?.bank_note || req.body?.note || '').trim().slice(0, 1000) || null;
 
     if (!tranId) {
       return res.status(400).json({ success: false, message: 'tran_id is required' });
     }
-    if (!bankName || !accountNumber || !hash) {
-      return res.status(400).json({
-        success: false,
-        message: 'Bank name, account number, and Bakong hash are required.',
-      });
-    }
-    if (!/^[a-f0-9]{8}$|^[a-f0-9]{32}$|^[a-f0-9]{64}$/.test(hash)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Hash must be 8, 32, or 64 hexadecimal characters.',
-      });
-    }
 
-    const { data: order, error: fetchError } = await supabaseAdmin
+    // Fetch order; gracefully fall back to base columns before the review migration is applied.
+    const detailedOrder = await supabaseAdmin
       .from('orders')
-      .select('id, tran_id, payment_status')
+      .select(
+        'id, tran_id, payment_status, order_status, payment_reference, payment_proof_url, payment_proof_path'
+      )
       .eq('tran_id', tranId)
       .maybeSingle();
+
+    let order: any = detailedOrder.data;
+    let fetchError: any = detailedOrder.error;
+    if (fetchError && isMissingPaymentReviewSchemaError(fetchError)) {
+      const baseOrder = await supabaseAdmin
+        .from('orders')
+        .select('id, tran_id, payment_status, order_status')
+        .eq('tran_id', tranId)
+        .maybeSingle();
+      order = baseOrder.data;
+      fetchError = baseOrder.error;
+    }
 
     if (fetchError || !order) {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
     if (order.payment_status === 'PAID') {
-      return res.json({ success: true, data: { tran_id: tranId, payment_status: 'PAID', message: 'Order is already paid.' } });
+      return res.json({
+        success: true,
+        data: {
+          tran_id: tranId,
+          payment_status: 'PAID',
+          already_paid: true,
+          message: 'Order is already paid.',
+        },
+      });
+    }
+    if (order.order_status === 'CANCELLED') {
+      return res.status(409).json({
+        success: false,
+        message: 'This order was cancelled and can no longer accept payment proof.',
+      });
     }
 
-    const note = JSON.stringify({
+    const hasNewScreenshot = Boolean(screenshotData);
+    if (!reference && !hasNewScreenshot) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a transaction/reference ID or upload a payment screenshot.',
+      });
+    }
+
+    let uploaded: { path: string; url: string; contentType: string } | null = null;
+    if (hasNewScreenshot) {
+      try {
+        uploaded = await uploadPaymentProofImage({
+          tranId,
+          data: screenshotData,
+          fileName: screenshotFileName,
+          contentType: screenshotContentType,
+        });
+      } catch (err) {
+        if (err instanceof PaymentProofStorageError) {
+          return res.status(err.statusCode).json({ success: false, message: err.message });
+        }
+        throw err;
+      }
+    }
+
+    const now = new Date().toISOString();
+    const nextReference = reference || order.payment_reference || null;
+    const nextProofUrl = uploaded?.url || order.payment_proof_url || null;
+    const nextProofPath = uploaded?.path || order.payment_proof_path || null;
+
+    const proofPayload = {
       type: 'PAYMENT_PROOF',
+      reference_id: nextReference,
+      hash: nextReference,
       bank_name: bankName,
       account_number: accountNumber,
-      hash,
-      submitted_at: new Date().toISOString(),
-    });
+      payer_name: payerName,
+      bank_note: bankNote,
+      screenshot_url: nextProofUrl,
+      submitted_at: now,
+    };
 
     const { error: updateError } = await supabaseAdmin
       .from('orders')
-      .update({ payment_note: note })
+      .update({
+        payment_status: 'SUBMITTED_FOR_REVIEW',
+        payment_reference: nextReference,
+        payment_proof_url: nextProofUrl,
+        payment_proof_path: nextProofPath,
+        payment_payer_name: payerName,
+        payment_bank_name: bankName,
+        payment_account_number: accountNumber,
+        payment_bank_note: bankNote,
+        payment_submitted_at: now,
+        payment_rejection_reason: null,
+        payment_note: JSON.stringify(proofPayload),
+      })
       .eq('id', order.id);
 
-    if (updateError) throw new Error(updateError.message);
+    if (updateError) {
+      if (uploaded?.path) await removePaymentProofImage(uploaded.path);
+      if (isMissingPaymentReviewSchemaError(updateError)) {
+        return res.status(500).json({
+          success: false,
+          message: paymentReviewSchemaMessage(updateError.message),
+        });
+      }
+      throw new Error(updateError.message);
+    }
+
+    // Clean up the previous screenshot when a customer replaces it.
+    if (
+      uploaded?.path &&
+      order.payment_proof_path &&
+      order.payment_proof_path !== uploaded.path
+    ) {
+      void removePaymentProofImage(order.payment_proof_path);
+    }
 
     return res.json({
       success: true,
       data: {
         tran_id: tranId,
-        payment_status: order.payment_status,
-        message: 'Payment proof submitted. Admin will verify your payment manually.',
+        payment_status: 'SUBMITTED_FOR_REVIEW',
+        payment_reference: nextReference,
+        payment_proof_url: nextProofUrl,
+        payment_submitted_at: now,
+        already_paid: false,
+        message: 'Payment proof submitted. Our team will review it manually.',
       },
     });
   } catch (err: any) {
     console.error('Submit payment proof error:', err);
-    return res.status(500).json({ success: false, message: err.message || 'Failed to submit payment proof' });
+    return res.status(500).json({
+      success: false,
+      message: err.message || 'Failed to submit payment proof',
+    });
   }
 }
