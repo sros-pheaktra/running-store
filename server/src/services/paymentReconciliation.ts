@@ -25,6 +25,27 @@ const BATCH_LIMIT = 50;
 let timer: ReturnType<typeof setInterval> | null = null;
 let running = false;
 let nextAllowedAt = 0;
+let lastRunAt: string | null = null;
+let lastSummary: ReconciliationSummary | null = null;
+let lastError: string | null = null;
+
+export interface PaymentReconciliationStatus {
+  enabled: boolean;
+  intervalMs: number;
+  running: boolean;
+  paused: boolean;
+  lastRunAt: string | null;
+  lastError: string | null;
+  lastSummary: {
+    checked: number;
+    paid: number;
+    failed: number;
+    stillPending: number;
+    gatewayErrors: number;
+    method: ReconciliationSummary['method'];
+  } | null;
+  quota: ReturnType<typeof getBakongQuotaStatus>;
+}
 
 const isGatewayOutage = (msg?: string) =>
   /HTTP 5\d\d|unavailable|fetch failed|network|timeout|ECONN/i.test(String(msg || ''));
@@ -187,7 +208,34 @@ export async function reconcilePendingPayments(options?: {
     return summary;
   } finally {
     running = false;
+    lastRunAt = new Date().toISOString();
+    lastSummary = { ...summary };
+    lastError = summary.gatewayError || null;
   }
+}
+
+/** Lightweight runtime state for admin system health. */
+export function getPaymentReconciliationStatus(): PaymentReconciliationStatus {
+  const quota = getBakongQuotaStatus();
+  return {
+    enabled: process.env.PAYMENT_RECONCILE_DISABLED !== 'true',
+    intervalMs: Number(process.env.PAYMENT_RECONCILE_INTERVAL_MS) || DEFAULT_INTERVAL_MS,
+    running,
+    paused: quota.paused,
+    lastRunAt,
+    lastError,
+    lastSummary: lastSummary
+      ? {
+          checked: lastSummary.checked,
+          paid: lastSummary.paid,
+          failed: lastSummary.failed,
+          stillPending: lastSummary.stillPending,
+          gatewayErrors: lastSummary.gatewayErrors,
+          method: lastSummary.method,
+        }
+      : null,
+    quota,
+  };
 }
 
 /** Starts a periodic background reconciliation loop for pending Bakong orders. */

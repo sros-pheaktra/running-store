@@ -14,6 +14,8 @@ import { Admin } from './pages/Admin';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { Account } from './pages/Account';
+import { About } from './pages/About';
+import { Contact } from './pages/Contact';
 import { ScrollToTop } from './components/common/ScrollToTop';
 import { isTelegramMiniApp } from './lib/telegram';
 
@@ -31,6 +33,8 @@ export const App: React.FC = () => {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/account" element={<Account />} />
+      <Route path="/about" element={<About />} />
+      <Route path="/contact" element={<Contact />} />
       <Route path="/admin/*" element={<Admin />} />
     </Routes>
   );

@@ -28,6 +28,10 @@ const ROLE_OPTIONS: Array<{ value: RoleValue; label: string }> = [
   { value: 'customer', label: 'CUSTOMER' },
 ];
 
+const ASSIGNABLE_ROLE_OPTIONS = ROLE_OPTIONS.filter(
+  (option) => option.value !== 'admin',
+);
+
 const ROLE_BADGE: Record<RoleValue, string> = {
   admin: 'bg-brand-black text-brand-volt',
   staff: 'bg-violet-100 text-violet-800',
@@ -45,7 +49,7 @@ function sortUsers(list: AdminUser[]): AdminUser[] {
 }
 
 function roleSummary(role: RoleValue): string {
-  if (role === 'admin') return 'Full control of products, orders, payments, and staff.';
+  if (role === 'admin') return 'Managed directly via SQL query.';
   if (role === 'staff') return 'Orders and stock access only.';
   return 'Storefront shopping and personal order history.';
 }
@@ -305,7 +309,7 @@ export const StaffSection: React.FC = () => {
             Staff Control
           </h1>
           <p className="mt-1 text-xs font-semibold text-stone-500">
-            Create accounts, assign roles, or deactivate and remove access.
+            Create staff/customer accounts, assign roles, or deactivate and remove access. Admin accounts are added only via SQL query.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -506,6 +510,10 @@ export const StaffSection: React.FC = () => {
                         <div className="text-right text-[11px] font-semibold text-stone-400">
                           Your account
                         </div>
+                      ) : account.role === 'admin' ? (
+                        <div className="text-right text-[11px] font-semibold text-stone-400">
+                          Managed via SQL
+                        </div>
                       ) : (
                         <div className="flex flex-col items-end gap-2">
                           <div className="flex items-center gap-1.5">
@@ -521,7 +529,7 @@ export const StaffSection: React.FC = () => {
                               }
                               className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-[11px] font-bold text-stone-800 focus:border-brand-black focus:outline-none disabled:opacity-50"
                             >
-                              {ROLE_OPTIONS.map((option) => (
+                              {ASSIGNABLE_ROLE_OPTIONS.map((option) => (
                                 <option key={option.value} value={option.value}>
                                   {option.label}
                                 </option>
@@ -699,7 +707,7 @@ export const StaffSection: React.FC = () => {
                     onChange={(e) => setCreateRole(e.target.value as RoleValue)}
                     className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-sm focus:border-brand-black focus:outline-none"
                   >
-                    {ROLE_OPTIONS.map((option) => (
+                    {ASSIGNABLE_ROLE_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>
@@ -709,7 +717,7 @@ export const StaffSection: React.FC = () => {
               </div>
 
               <p className="rounded-xl bg-stone-50 px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-stone-500">
-                {roleSummary(createRole)}
+                {roleSummary(createRole)} Admin accounts can only be created directly via SQL query.
               </p>
 
               <div className="flex flex-wrap items-center justify-end gap-2 pt-2">

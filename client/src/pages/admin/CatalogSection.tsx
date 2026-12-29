@@ -21,12 +21,14 @@ function departmentLabel(value: string): string {
   );
 }
 
-export const CatalogSection: React.FC = () => {
+export const CatalogSection: React.FC<{ autoCreate?: boolean }> = ({
+  autoCreate = false,
+}) => {
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
 
-  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showCreateForm, setShowCreateForm] = useState(autoCreate);
   const [editingProduct, setEditingProduct] = useState<AdminProduct | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const { showToast } = useToast();

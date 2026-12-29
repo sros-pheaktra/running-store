@@ -118,9 +118,6 @@ export function RunnerKitSection({
             >
                 GEAR UP FOR EVERY RUN
             </h2>
-            <p className="mt-1 text-xs font-medium text-stone-600 sm:text-sm">
-                See How Runners Style
-            </p>
             </div>
 
             {/* Desktop / Tablet Interactive Diagram */}

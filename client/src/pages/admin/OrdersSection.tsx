@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ExternalLink, FileCheck2, MapPin, Search, X } from 'lucide-react';
+import { ExternalLink, FileCheck2, MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ORDER_STATUSES, ORDER_STATUS_COPY } from '../../i18n/orderStatus';
 import { adminFetch } from './adminApi';
 import { AdminOrder } from './types';
@@ -57,9 +57,7 @@ function hasSubmittedProof(order: AdminOrder): boolean {
     return true;
   }
   return Boolean(
-    record.proof_submitted_at ||
-      record.payment_proof_hash ||
-      record.proof_hash
+    record.proof_submitted_at || record.payment_proof_hash || record.proof_hash
   );
 }
 
@@ -96,34 +94,22 @@ function getDateRangeBounds(
     0
   ).getTime();
 
-  if (range === 'TODAY') {
-    return { startMs: startOfToday, endMs: null };
-  }
-  if (range === '7D') {
-    return { startMs: startOfToday - 6 * 24 * 60 * 60 * 1000, endMs: null };
-  }
-  if (range === '30D') {
-    return { startMs: startOfToday - 29 * 24 * 60 * 60 * 1000, endMs: null };
-  }
+  if (range === 'TODAY') return { startMs: startOfToday, endMs: null };
+  if (range === '7D') return { startMs: startOfToday - 6 * 24 * 60 * 60 * 1000, endMs: null };
+  if (range === '30D') return { startMs: startOfToday - 29 * 24 * 60 * 60 * 1000, endMs: null };
   if (range === 'CUSTOM') {
     let startMs: number | null = null;
     let endMs: number | null = null;
-
     if (customFrom) {
       const [y, m, d] = customFrom.split('-').map(Number);
-      if (y && m && d) {
-        startMs = new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
-      }
+      if (y && m && d) startMs = new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
     }
     if (customTo) {
       const [y, m, d] = customTo.split('-').map(Number);
-      if (y && m && d) {
-        endMs = new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
-      }
+      if (y && m && d) endMs = new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
     }
     return { startMs, endMs };
   }
-
   return { startMs: null, endMs: null };
 }
 
@@ -135,6 +121,7 @@ export const OrdersSection: React.FC<{
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('ALL');
   const [proofFilter, setProofFilter] = useState<ProofFilter>('ALL');
@@ -142,6 +129,7 @@ export const OrdersSection: React.FC<{
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
 
   const loadOrders = useCallback(
     async (showLoader = true) => {
@@ -157,9 +145,7 @@ export const OrdersSection: React.FC<{
         setOrders(data || []);
         if (showLoader) setError(null);
       } catch (err: any) {
-        if (showLoader) {
-          setError(err?.message || 'Failed to load orders.');
-        }
+        if (showLoader) setError(err?.message || 'Failed to load orders.');
       } finally {
         if (showLoader) setLoading(false);
       }
@@ -182,17 +168,11 @@ export const OrdersSection: React.FC<{
     const { startMs, endMs } = getDateRangeBounds(dateRange, customFrom, customTo);
 
     return orders.filter((order) => {
-      if (paymentFilter !== 'ALL' && order.payment_status !== paymentFilter) {
-        return false;
-      }
+      if (paymentFilter !== 'ALL' && order.payment_status !== paymentFilter) return false;
 
       const proofSubmitted = isProofSubmittedForFilter(order);
-      if (proofFilter === 'PROOF_SUBMITTED' && !proofSubmitted) {
-        return false;
-      }
-      if (proofFilter === 'NO_PROOF' && proofSubmitted) {
-        return false;
-      }
+      if (proofFilter === 'PROOF_SUBMITTED' && !proofSubmitted) return false;
+      if (proofFilter === 'NO_PROOF' && proofSubmitted) return false;
 
       if (startMs !== null || endMs !== null) {
         const createdMs = new Date(order.created_at).getTime();
@@ -202,7 +182,7 @@ export const OrdersSection: React.FC<{
       }
 
       if (!q) return true;
-      const haystacks = [
+      return [
         order.tran_id,
         order.customer_name,
         order.customer_phone,
@@ -210,160 +190,182 @@ export const OrdersSection: React.FC<{
         order.payment_reference,
         order.payment_payer_name,
         order.payment_bank_note,
-      ];
-      return haystacks.some((val) => String(val || '').toLowerCase().includes(q));
+      ].some((val) => String(val || '').toLowerCase().includes(q));
     });
   }, [orders, paymentFilter, proofFilter, dateRange, customFrom, customTo, searchQuery]);
 
-  const hasLocalFilters =
-    paymentFilter !== 'ALL' ||
-    proofFilter !== 'ALL' ||
+  const extraFilterCount =
+    (paymentFilter !== 'ALL' ? 1 : 0) +
+    (proofFilter !== 'ALL' ? 1 : 0) +
+    (dateRange === 'CUSTOM' && (customFrom || customTo) ? 1 : 0);
+
+  const hasAnyFilter =
+    statusFilter !== 'ALL' ||
+    extraFilterCount > 0 ||
     dateRange !== 'ALL' ||
     searchQuery.trim().length > 0;
 
+  const resetAllFilters = () => {
+    setStatusFilter('ALL');
+    setPaymentFilter('ALL');
+    setProofFilter('ALL');
+    setDateRange('ALL');
+    setCustomFrom('');
+    setCustomTo('');
+    setSearchQuery('');
+  };
+
   return (
-    <div className="space-y-6">
-      {/* Header, Search & Filters */}
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+    <div className="space-y-4">
+      {/* Header + Compact Filter Bar */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-brand-black sm:text-3xl">
             Orders
           </h1>
-          <p className="mt-0.5 text-xs font-medium text-stone-500">
-            {loading
-              ? 'Loading orders...'
-              : `${filteredOrders.length} ${
-                  filteredOrders.length === 1 ? 'order' : 'orders'
-                } shown`}
+          <p className="text-xs font-medium text-stone-500">
+            {loading ? 'Loading orders...' : `${filteredOrders.length} orders`}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Search */}
-          <div className="w-full sm:w-52">
-            <label
-              className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
-              htmlFor="order-search-input"
-            >
-              Search
-            </label>
-            <div className="relative mt-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
-              <input
-                id="order-search-input"
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="tran_id, reference, phone, customer..."
-                className="w-full rounded-xl border border-stone-300 bg-white py-2 pl-8 pr-8 text-xs font-semibold text-stone-800 placeholder:text-stone-400 transition focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-black/10"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Payment Status */}
-          <div className="w-full sm:w-36">
-            <label
-              className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
-              htmlFor="order-payment-filter"
-            >
-              Payment Status
-            </label>
-            <select
-              id="order-payment-filter"
-              value={paymentFilter}
-              onChange={(e) => setPaymentFilter(e.target.value as PaymentFilter)}
-              className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-black/10"
-            >
-              <option value="ALL">All Payments</option>
-              {PAYMENT_FILTERS.map((status) => (
-                <option key={status} value={status}>
-                  {formatPaymentStatus(status)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Verification Proof */}
-          <div className="w-full sm:w-44">
-            <label
-              className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
-              htmlFor="order-proof-filter"
-            >
-              Verification Proof
-            </label>
-            <select
-              id="order-proof-filter"
-              value={proofFilter}
-              onChange={(e) => setProofFilter(e.target.value as ProofFilter)}
-              className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-black/10"
-            >
-              <option value="ALL">All Orders</option>
-              <option value="PROOF_SUBMITTED">Proof Submitted</option>
-              <option value="NO_PROOF">No Proof</option>
-            </select>
+          <div className="relative w-full sm:w-60">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+            <input
+              id="order-search-input"
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search order, phone, ref..."
+              className="w-full rounded-xl border border-stone-300 bg-white py-2 pl-8 pr-7 text-xs font-semibold text-stone-800 placeholder:text-stone-400 focus:border-brand-black focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-stone-400 hover:text-stone-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
           {/* Order Status */}
-          <div className="w-full sm:w-44">
-            <label
-              className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
-              htmlFor="order-status-filter"
-            >
-              Order Status
-            </label>
-            <select
-              id="order-status-filter"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-              className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-black/10"
-            >
-              <option value="ALL">All Statuses</option>
-              {ORDER_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {ORDER_STATUS_COPY[status].adminLabel}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select
+            aria-label="Order Status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+            className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-700 focus:border-brand-black focus:outline-none"
+          >
+            <option value="ALL">All Statuses</option>
+            {ORDER_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {ORDER_STATUS_COPY[status].adminLabel}
+              </option>
+            ))}
+          </select>
 
           {/* Date Range */}
-          <div className="w-full sm:w-36">
-            <label
-              className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
-              htmlFor="order-date-filter"
+          <select
+            aria-label="Date Range"
+            value={dateRange}
+            onChange={(e) => setDateRange(e.target.value as DateRangeFilter)}
+            className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-700 focus:border-brand-black focus:outline-none"
+          >
+            <option value="ALL">All Time</option>
+            <option value="TODAY">Today</option>
+            <option value="7D">7 Days</option>
+            <option value="30D">30 Days</option>
+            <option value="CUSTOM">Custom</option>
+          </select>
+
+          {/* More Filters Toggle */}
+          <button
+            type="button"
+            onClick={() => setShowMoreFilters((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+              showMoreFilters || extraFilterCount > 0
+                ? 'border-brand-black bg-brand-black text-white'
+                : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-50'
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>Filters</span>
+            {extraFilterCount > 0 && (
+              <span className="rounded-full bg-brand-orange px-1.5 py-0.2 text-[10px] font-black text-white">
+                {extraFilterCount}
+              </span>
+            )}
+          </button>
+
+          {hasAnyFilter && (
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="rounded-xl border border-stone-200 px-2.5 py-2 text-xs font-bold text-stone-500 hover:bg-stone-100 hover:text-stone-800"
             >
-              Date Range
-            </label>
-            <select
-              id="order-date-filter"
-              value={dateRange}
-              onChange={(e) => setDateRange(e.target.value as DateRangeFilter)}
-              className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-black/10"
-            >
-              <option value="ALL">All Dates</option>
-              <option value="TODAY">Today</option>
-              <option value="7D">Last 7 days</option>
-              <option value="30D">Last 30 days</option>
-              <option value="CUSTOM">Custom range</option>
-            </select>
-          </div>
+              Reset
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Collapsible Secondary Filters */}
+      {(showMoreFilters || dateRange === 'CUSTOM') && (
+        <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-stone-200 bg-stone-50/70 p-3">
+          {showMoreFilters && (
+            <>
+              <div className="w-44">
+                <label
+                  htmlFor="order-payment-filter"
+                  className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
+                >
+                  Payment
+                </label>
+                <select
+                  id="order-payment-filter"
+                  value={paymentFilter}
+                  onChange={(e) => setPaymentFilter(e.target.value as PaymentFilter)}
+                  className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-bold text-stone-700"
+                >
+                  <option value="ALL">All Payments</option>
+                  {PAYMENT_FILTERS.map((status) => (
+                    <option key={status} value={status}>
+                      {formatPaymentStatus(status)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="w-44">
+                <label
+                  htmlFor="order-proof-filter"
+                  className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
+                >
+                  Proof
+                </label>
+                <select
+                  id="order-proof-filter"
+                  value={proofFilter}
+                  onChange={(e) => setProofFilter(e.target.value as ProofFilter)}
+                  className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-bold text-stone-700"
+                >
+                  <option value="ALL">All Orders</option>
+                  <option value="PROOF_SUBMITTED">Proof Submitted</option>
+                  <option value="NO_PROOF">No Proof</option>
+                </select>
+              </div>
+            </>
+          )}
 
           {dateRange === 'CUSTOM' && (
-            <div className="flex w-full items-end gap-2 sm:w-auto">
+            <div className="flex items-end gap-2">
               <div>
                 <label
-                  className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
                   htmlFor="order-date-from"
+                  className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
                 >
                   From
                 </label>
@@ -372,13 +374,13 @@ export const OrdersSection: React.FC<{
                   type="date"
                   value={customFrom}
                   onChange={(e) => setCustomFrom(e.target.value)}
-                  className="mt-1 rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 focus:border-brand-black focus:outline-none"
+                  className="mt-1 rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700"
                 />
               </div>
               <div>
                 <label
-                  className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
                   htmlFor="order-date-to"
+                  className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
                 >
                   To
                 </label>
@@ -387,30 +389,13 @@ export const OrdersSection: React.FC<{
                   type="date"
                   value={customTo}
                   onChange={(e) => setCustomTo(e.target.value)}
-                  className="mt-1 rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 focus:border-brand-black focus:outline-none"
+                  className="mt-1 rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700"
                 />
               </div>
             </div>
           )}
-
-          {hasLocalFilters && (
-            <button
-              type="button"
-              onClick={() => {
-                setPaymentFilter('ALL');
-                setProofFilter('ALL');
-                setDateRange('ALL');
-                setCustomFrom('');
-                setCustomTo('');
-                setSearchQuery('');
-              }}
-              className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-50"
-            >
-              Reset
-            </button>
-          )}
         </div>
-      </div>
+      )}
 
       {/* Orders Table */}
       <SectionState
@@ -424,36 +409,19 @@ export const OrdersSection: React.FC<{
           <table className="min-w-full divide-y divide-stone-200 text-left text-xs">
             <thead className="bg-stone-50 text-[10px] font-extrabold uppercase tracking-wider text-stone-500">
               <tr>
-                <th scope="col" className="px-4 py-3">
-                  Order
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Customer
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Delivery
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Items
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Payment
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Status
-                </th>
-                <th scope="col" className="px-4 py-3 text-right">
-                  Total
-                </th>
+                <th scope="col" className="px-4 py-3">Order</th>
+                <th scope="col" className="px-4 py-3">Customer</th>
+                <th scope="col" className="px-4 py-3">Delivery</th>
+                <th scope="col" className="px-4 py-3">Items</th>
+                <th scope="col" className="px-4 py-3">Payment</th>
+                <th scope="col" className="px-4 py-3">Status</th>
+                <th scope="col" className="px-4 py-3 text-right">Total</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100 bg-white">
               {filteredOrders.map((order) => {
                 const items = order.order_items || [];
-                const unitCount = items.reduce(
-                  (sum, item) => sum + Number(item.quantity || 0),
-                  0
-                );
+                const unitCount = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
                 const mapUrl = resolveOrderMapUrl(order);
                 const proofSubmitted = isProofSubmittedForFilter(order);
                 const currency = (order.currency || 'USD').toUpperCase();

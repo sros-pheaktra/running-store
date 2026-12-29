@@ -299,13 +299,14 @@ const ProductStockCard: React.FC<{
   );
 };
 
-export const StockSection: React.FC<{ canManageVariants?: boolean }> = ({
-  canManageVariants = true,
-}) => {
+export const StockSection: React.FC<{
+  canManageVariants?: boolean;
+  initialFilter?: StockFilter;
+}> = ({ canManageVariants = true, initialFilter = 'all' }) => {
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<StockFilter>('all');
+  const [filter, setFilter] = useState<StockFilter>(initialFilter);
 
   const loadProducts = useCallback(async (showLoader = true) => {
     if (showLoader) {

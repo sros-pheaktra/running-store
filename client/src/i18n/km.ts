@@ -15,6 +15,9 @@ export const km: Record<TranslationKey, string> = {
   'nav.switchToEnglish': 'English',
   'nav.languageLabel': 'ប្តូរភាសា',
   'nav.departments': 'ផ្នែកទំនិញ',
+  'nav.openMenu': 'បើកម៉ឺនុយ',
+  'nav.closeMenu': 'បិទម៉ឺនុយ',
+  'nav.menu': 'ម៉ឺនុយ',
   'nav.searchPlaceholder': 'ស្វែងរកសម្ភារៈរត់...',
   'nav.searching': 'កំពុងស្វែងរក...',
   'nav.noSearchResults': 'រកមិនឃើញផលិតផលដែលត្រូវគ្នាទេ។',
@@ -519,7 +522,7 @@ export const km: Record<TranslationKey, string> = {
   'home.tile.support.body':
     'ស្រោមរឹតសាច់ដុំ ទ្រនាប់ជង្គង់ និងបង់បិទសម្រាប់លំនឹង និងការស្តារកម្លាំង។',
   'home.shopNow': 'ទិញឥឡូវនេះ',
-  'home.featuredEyebrow': 'មានក្នុងស្តុកផ្ទាល់',
+  'home.featuredEyebrow': 'សម្ភារៈណែនាំ',
   'home.featuredTitle': 'ទំនិញលក់ដាច់',
   'home.featuredSubtitle':
     'ស្តុក និងតម្លៃផ្ទាល់ពី Glit — ចុចលើកាតណាមួយដើម្បីមើលព័ត៌មានលម្អិត ឬដាក់ទំហំរបស់អ្នកចូលកាបូបបានភ្លាមៗ។',
@@ -590,17 +593,29 @@ export const km: Record<TranslationKey, string> = {
   'promo.item3': 'វ៉ែនតារត់',
   'promo.item4': 'ទឹក និងអេឡិចត្រូលីត',
 
+  // Home bottom CTA
+  'home.cta.eyebrow': 'ត្រៀមរត់ហើយមែនទេ?',
+  'home.cta.title': 'គីឡូម៉ែត្របន្ទាប់របស់អ្នកចាប់ផ្តើមជាមួយសម្ភារៈត្រឹមត្រូវ។',
+  'home.cta.body':
+    'ទិញបណ្តុំទំនិញទាំងអស់ ឬទាក់ទងក្រុមការងារយើងសម្រាប់ទំហំ ការដឹកជញ្ជូន និងជំនួយការបញ្ជាទិញ។',
+  'home.cta.shop': 'ទិញសម្ភារៈទាំងអស់',
+  'home.cta.contact': 'ទាក់ទងយើង',
+
   // Home footer
   'footer.about':
     "Glit គឺជាហាងអនឡាញសម្រាប់អ្នករត់នៅកម្ពុជា។ យើងលក់សម្លៀកបំពាក់ ស្បែកជើង និងឧបករណ៍រត់ពីម៉ាកដែលទុកចិត្តបាន។ គោលបំណងរបស់យើងគឺធ្វើឱ្យការទិញឧបករណ៍រត់មានគុណភាពងាយស្រួល មានតម្លៃច្បាស់លាស់ និងទូទាត់សុវត្ថិភាពតាម Bakong KHQR។",
   'footer.quickLinks': 'តំណភ្ជាប់រហ័ស',
+  'footer.shop': 'ទិញទំនិញ',
+  'footer.shopAll': 'ទំនិញទាំងអស់',
+  'footer.newArrivals': 'ទំនិញថ្មី',
+  'footer.helpInfo': 'ជំនួយ និងព័ត៌មាន',
   'footer.contact': 'ទំនាក់ទំនង',
   'footer.product': 'ទំនិញ',
   'footer.sizeGuide': 'តារាងទំហំ',
   'footer.deliveryReturns': 'ការដឹកជញ្ជូន និងការត្រឡប់ទំនិញ',
   'footer.trackOrder': 'តាមដានការបញ្ជាទិញ',
   'footer.location': 'ភ្នំពេញ កម្ពុជា',
-  'footer.hours': 'ច័ន្ទ–សៅរ៍ · ៨:០០–១៨:០០',
+  'footer.hours': 'ច័ន្ទ–អាទិត្យ · ៨:០០–២២:០០',
   'footer.payments': 'ការទូទាត់ដែលទទួលយក',
   'footer.securePay': "ការទូទាត់សុវត្ថិភាពតាម Bakong KHQR",
   'footer.rights': 'រក្សាសិទ្ធិគ្រប់យ៉ាង។',
@@ -610,6 +625,7 @@ export const km: Record<TranslationKey, string> = {
   'footer.accessories' : 'សម្ភារៈ',
   'footer.support' : 'សម្ភារៈជំនួយ',
   'footer.aboutus': 'អំពីយើង',
+  'footer.contactus': 'ទាក់ទងយើង',
 
   // Product detail page
   'product.brand': 'Glit',
@@ -784,4 +800,107 @@ export const km: Record<TranslationKey, string> = {
   'related.subtitle': 'សម្ភារៈបន្ថែមដែលស័ក្តិសមជាមួយផលិតផលនេះ។',
   'related.empty': 'មិនមានសម្ភារៈពាក់ព័ន្ធនៅពេលនេះទេ។',
   'related.viewAll': 'មើលសម្ភារៈទាំងអស់',
+
+  // About page
+  'about.eyebrow': 'អំពី Glit',
+  'about.title': 'បង្កើតឡើងសម្រាប់អ្នករត់ក្នុងភាពក្តៅនៃកម្ពុជា។',
+  'about.subtitle':
+    'Glit ជ្រើសរើសសម្លៀកបំពាក់រត់ ស្បែកជើង និងសម្ភារៈចាំបាច់ដែលស្រាលសម្រាប់ការហាត់ប្រចាំថ្ងៃ ព្រឹកប្រណាំង និងរាល់គីឡូម៉ែត្រនៅកម្ពុជា។',
+  'about.shopCta': 'ទិញបណ្តុំទំនិញ',
+  'about.contactCta': 'និយាយជាមួយក្រុមការងារ',
+  'about.heroImageAlt': 'អ្នករត់ហាត់ប្រាណជាមួយគ្នានៅភ្នំពេញ',
+  'about.badgeTitle': 'ការសន្យារបស់យើង',
+  'about.badgeBody':
+    'សម្ភារៈសាកល្បងក្នុងភាពក្តៅ តម្លៃស្មោះត្រង់ និងការដឹកជញ្ជូនលឿនទូទាំងកម្ពុជា។',
+  'about.storyEyebrow': 'រឿងរបស់យើង',
+  'about.storyTitle': 'សម្ភារៈរត់ដែលខិតខំដូចអ្នក។',
+  'about.storyBody1':
+    'Glit ចាប់ផ្តើមពីបញ្ហាសាមញ្ញមួយ៖ ការស្វែងរកសម្ភារៈរត់ដែលអាចទុកចិត្តបាននៅកម្ពុជា ជួបការទាយទំហំ ថ្លៃដឹកជញ្ជូនខ្ពស់ ឬការរង់ចាំយូរ។ យើងចង់បង្កើតហាងក្នុងស្រុកដែលផ្តោតលើអ្នករត់—សម្រាប់ភាពក្តៅ សំណើម និងផ្លូវដែលយើងហាត់ប្រាណពិតប្រាកដ។',
+  'about.storyBody2':
+    'រាល់ទំនិញក្នុងជម្រើសរបស់យើងត្រូវបានជ្រើសរើសដោយអ្នករត់។ យើងផ្តោតលើក្រណាត់ខ្យល់ចេញចូល ការការពារកកិត សម្ភារៈមានសុវត្ថិភាព និងឧបករណ៍ដែលនៅតែល្អបន្ទាប់ពីបោក ១០ ដង។ មិនថាអ្នកកំពុងដេញ 5K ដំបូង ឬបំបែកកំណត់ត្រាម៉ារ៉ាតុងថ្មី យើងរក្សាជម្រើសឱ្យខ្លីដើម្បីឱ្យអ្នកជ្រើសបានងាយ។',
+  'about.stat1.value': '$2',
+  'about.stat1.label': 'ថ្លៃដឹកជញ្ជូនថេរ',
+  'about.stat1.body': 'ទូទាំងភ្នំពេញ និងគ្រប់ខេត្ត។',
+  'about.stat2.value': '៧ ថ្ងៃ',
+  'about.stat2.label': 'ប្តូរទំនិញងាយស្រួល',
+  'about.stat2.body': 'ទំនិញមិនទាន់ប្រើ និងវេចខ្ចប់ដើម។',
+  'about.stat3.value': 'KHQR',
+  'about.stat3.label': 'ការទូទាត់សុវត្ថិភាព',
+  'about.stat3.body': 'Bakong និងកម្មវិធីធនាគារសំខាន់ៗទាំងអស់។',
+  'about.valuesEyebrow': 'អ្វីដែលណែនាំយើង',
+  'about.valuesTitle': 'រឿងបីយ៉ាងដែលយើងមិនដែលសម្រួល។',
+  'about.value1.title': 'សាកល្បងក្នុងភាពក្តៅ',
+  'about.value1.body':
+    'ក្រណាត់ខ្យល់ចេញចូល និងការរចនាការពារកកិត ជ្រើសសម្រាប់សីតុណ្ហភាព និងសំណើមកម្ពុជា។',
+  'about.value2.title': 'ជ្រើសរើសយ៉ាងរសើប មិនច្រើនចាំបាច់',
+  'about.value2.body':
+    'យើងលក់តែសម្ភារៈដែលយើងខ្លួនឯងពិតជារត់ប្រើ ដូច្នេះរាល់ផលិតផលសុទ្ធតែមានតម្លៃរៀងខ្លួន។',
+  'about.value3.title': 'សហគមន៍ជាមុន',
+  'about.value3.body':
+    'យើងគាំទ្រអ្នករត់ ក្រុមរត់ និងព្រឹកប្រណាំងក្នុងស្រុក—ហើយឆ្លើយរាល់សារដូចមិត្តរួមក្រុម។',
+  'about.promiseEyebrow': 'ការសន្យារបស់ Glit',
+  'about.promiseTitle': 'អ្វីគ្រប់យ៉ាងដែលអ្នកត្រូវការសម្រាប់ការកុម្ម៉ង់រលូន។',
+  'about.promiseBody':
+    'ចាប់ពីការបង់ប្រាក់រហូតដល់បន្ទាត់បញ្ចប់ យើងធ្វើឱ្យការទូទាត់ ការដឹកជញ្ជូន និងការគាំទ្រមានភាពសាមញ្ញ និងច្បាស់លាស់។',
+  'about.promise.1': 'ថ្លៃដឹកជញ្ជូនថេរ $2 ទូទាំងភ្នំពេញ និងគ្រប់ខេត្ត',
+  'about.promise.2':
+    'ប្តូរទំហំដោយឥតគិតថ្លៃក្នុងរយៈពេល ៧ ថ្ងៃ សម្រាប់ទំនិញមិនទាន់ប្រើ',
+  'about.promise.3': 'ការធានា ៦០ ថ្ងៃប្រឆាំងកំហុសផលិតកម្ម',
+  'about.promise.4':
+    'បង់ប្រាក់សុវត្ថិភាពតាម Bakong KHQR ជាមួយកម្មវិធីធនាគារក្នុងស្រុក',
+  'about.promiseImageAlt': 'អ្នករត់កំពុងហាត់ប្រាណពេលព្រឹក',
+  'about.ctaEyebrow': 'ត្រៀមរត់ហើយមែនទេ?',
+  'about.ctaTitle': 'ស្វែងរកសម្ភារៈរត់ដែលអ្នកចូលចិត្តបន្ទាប់។',
+  'about.ctaBody':
+    'រកមើលទំនិញថ្មីៗ ឬទាក់ទងយើងប្រសិនបើត្រូវការជំនួយជ្រើសទំហំត្រឹមត្រូវ។',
+
+  // Contact page
+  'contact.eyebrow': 'ទាក់ទងយើង',
+  'contact.title': 'យើងនៅទីនេះដើម្បីជួយអ្នករត់ឱ្យល្អបំផុត។',
+  'contact.subtitle':
+    'មានសំណួរអំពីទំហំ ការបញ្ជាទិញ ការដឹកជញ្ជូន ឬការត្រឡប់ទំនិញ? ផ្ញើសារមកយើង ហើយក្រុមការងារយើងនឹងឆ្លើយតបក្នុងម៉ោងធ្វើការ។',
+  'contact.info.locationTitle': 'មកលេងយើង',
+  'contact.info.locationValue': 'ភ្នំពេញ កម្ពុជា',
+  'contact.info.locationNote': 'ការបញ្ជាទិញអនឡាញដឹកជញ្ជូនទូទាំងប្រទេស។',
+  'contact.info.phoneTitle': 'ទូរស័ព្ទ ឬ Telegram',
+  'contact.info.phoneValue': '+855 88 437 1042',
+  'contact.info.phoneNote': 'ច័ន្ទ–អាទិត្យ ៨:០០–២២:០០។',
+  'contact.info.emailTitle': 'ផ្ញើអ៊ីមែលមកយើង',
+  'contact.info.emailValue': 'glitstore.info@gmail.com',
+  'contact.info.emailNote': 'យើងឆ្លើយតបក្នុងរយៈពេលមួយថ្ងៃធ្វើការ។',
+  'contact.info.hoursTitle': 'ម៉ោងបើកដំណើរការ',
+  'contact.info.hoursValue': 'ច័ន្ទ–អាទិត្យ · ៨:០០–២២:០០',
+  'contact.info.hoursNote': 'បើករាល់ថ្ងៃ រួមទាំងចុងសប្តាហ៍។',
+  'contact.socialTitle': 'តាមដានសហគមន៍យើង',
+  'contact.socialBody': 'គន្លឹះហាត់ប្រាណ ទំនិញថ្មី និងព័ត៌មានព្រឹកប្រណាំង។',
+  'contact.formTitle': 'ផ្ញើសារមកយើង',
+  'contact.formSubtitle':
+    'បំពេញទម្រង់ ហើយយើងនឹងបើកកម្មវិធីអ៊ីមែលរបស់អ្នកជាមួយសារដែលត្រៀមផ្ញើរួច។',
+  'contact.formName': 'ឈ្មោះរបស់អ្នក',
+  'contact.formNamePlaceholder': 'សុខា អ្នករត់',
+  'contact.formEmail': 'អាសយដ្ឋានអ៊ីមែល',
+  'contact.formEmailPlaceholder': 'you@example.com',
+  'contact.formSubject': 'ប្រធានបទ',
+  'contact.formSubjectPlaceholder': 'សំណួរអំពីការបញ្ជាទិញរបស់ខ្ញុំ',
+  'contact.formMessage': 'សារ',
+  'contact.formMessagePlaceholder': 'ប្រាប់យើងពីអ្វីដែលអ្នកត្រូវការជំនួយ...',
+  'contact.formSend': 'ផ្ញើសារ',
+  'contact.formNote':
+    'ចង់សរសេរផ្ទាល់មែនទេ? ផ្ញើអ៊ីមែលទៅ glitstore.info@gmail.com ឬផ្ញើសារមកយើងតាម Telegram។',
+  'contact.formSuccess':
+    'កម្មវិធីអ៊ីមែលរបស់អ្នកគួរតែបើកជាមួយសាររបស់អ្នកហើយ។ ប្រសិនបើមិនបើកទេ សូមផ្ញើអ៊ីមែលផ្ទាល់ទៅ glitstore.info@gmail.com។',
+  'contact.errorRequired': 'សូមបំពេញឈ្មោះ អ៊ីមែល និងសាររបស់អ្នក។',
+  'contact.errorEmail': 'សូមបញ្ចូលអាសយដ្ឋានអ៊ីមែលដែលមានសុពលភាព។',
+  'contact.defaultSubject': 'សំណួរអំពី Glit',
+  'contact.quickEyebrow': 'តំណរហ័ស',
+  'contact.quickTitle': 'កំពុងស្វែងរកអ្វីផ្សេង?',
+  'contact.quickOrderTitle': 'តាមដានការបញ្ជាទិញ',
+  'contact.quickOrderBody': 'មើលស្ថានភាពការបញ្ជាទិញ និងព័ត៌មានបង់ប្រាក់។',
+  'contact.quickOrderCta': 'ការបញ្ជាទិញរបស់ខ្ញុំ',
+  'contact.quickCatalogTitle': 'នៅតែទិញទំនិញមែនទេ?',
+  'contact.quickCatalogBody': 'រកមើលសម្ភារៈរត់ថ្មីៗ និងសម្ភារៈចាំបាច់។',
+  'contact.quickCatalogCta': 'រកមើលកាតាឡុក',
+  'contact.quickAboutTitle': 'ទើបស្គាល់ Glit?',
+  'contact.quickAboutBody': 'អានរឿងរបស់យើង និងអ្វីដែលយើងឈរយកជាគោល។',
+  'contact.quickAboutCta': 'អំពីយើង',
 };

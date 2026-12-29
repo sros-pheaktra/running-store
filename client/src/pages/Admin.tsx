@@ -49,6 +49,10 @@ export const Admin: React.FC = () => {
   const requestedSection = searchParams.get('section') as AdminSection | null;
 
   const [section, setSection] = useState<AdminSection | null>(null);
+  const [catalogAutoCreate, setCatalogAutoCreate] = useState(false);
+  const [stockInitialFilter, setStockInitialFilter] = useState<
+    'all' | 'low' | 'out'
+  >('all');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -216,6 +220,16 @@ export const Admin: React.FC = () => {
       ? section
       : requested || defaultSection;
 
+  const goToSection = (
+    target: AdminSection,
+    options?: { createProduct?: boolean; stockFilter?: 'all' | 'low' | 'out' }
+  ) => {
+    setSection(target);
+    setCatalogAutoCreate(Boolean(options?.createProduct));
+    setStockInitialFilter(options?.stockFilter || 'all');
+    if (orderId) navigate('/admin');
+  };
+
   return (
     <ToastProvider>
       <div className="bg-stone-100 lg:h-[calc(100dvh-98px)] lg:overflow-hidden">
@@ -234,10 +248,7 @@ export const Admin: React.FC = () => {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => {
-                      setSection(item.id);
-                      if (orderId) navigate('/admin');
-                    }}
+                    onClick={() => goToSection(item.id)}
                     aria-current={active ? 'page' : undefined}
                     className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition lg:w-full ${
                       active
@@ -290,9 +301,18 @@ export const Admin: React.FC = () => {
             />
           ) : (
             <>
-              {activeSection === 'overview' && isAdmin && <OverviewSection />}
-              {activeSection === 'stock' && <StockSection canManageVariants={isAdmin} />}
-              {activeSection === 'catalog' && isAdmin && <CatalogSection />}
+              {activeSection === 'overview' && isAdmin && (
+                <OverviewSection onNavigateSection={goToSection} />
+              )}
+              {activeSection === 'stock' && (
+                <StockSection
+                  canManageVariants={isAdmin}
+                  initialFilter={stockInitialFilter}
+                />
+              )}
+              {activeSection === 'catalog' && isAdmin && (
+                <CatalogSection autoCreate={catalogAutoCreate} />
+              )}
               {activeSection === 'orders' && (
                 <OrdersSection
                   canManagePayments={isAdmin}

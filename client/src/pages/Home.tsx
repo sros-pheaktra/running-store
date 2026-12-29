@@ -12,7 +12,6 @@ import {
   Droplets,
   Flame,
   Footprints,
-  Instagram,
   Mail,
   MapPin,
   Music2,
@@ -508,21 +507,23 @@ export const Home: React.FC = () => {
                 {Array.from({ length: 5 }).map((_, index) => (
                   <div
                     key={index}
-                    className="overflow-hidden rounded-2xl border border-stone-200 bg-white"
+                    className="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white"
                   >
                     <div className="aspect-square w-full animate-pulse bg-stone-200" />
-                    <div className="space-y-2.5 p-4">
-                      <div className="h-2.5 w-1/3 animate-pulse rounded-full bg-stone-200" />
-                      <div className="h-3.5 w-4/5 animate-pulse rounded-full bg-stone-200" />
-                      <div className="h-3.5 w-1/2 animate-pulse rounded-full bg-stone-200" />
-                      <div className="flex items-center justify-between pt-1">
-                        <div className="h-4 w-14 animate-pulse rounded-full bg-stone-200" />
-                        <div className="flex gap-1.5">
-                          <span className="h-4 w-4 animate-pulse rounded-full bg-stone-200" />
-                          <span className="h-4 w-4 animate-pulse rounded-full bg-stone-200" />
+                    <div className="flex flex-1 flex-col p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="h-2.5 w-20 animate-pulse rounded-full bg-stone-200" />
+                        <div className="flex shrink-0 items-center -space-x-1">
+                          <span className="h-3 w-3 animate-pulse rounded-full bg-stone-200 sm:h-3.5 sm:w-3.5" />
+                          <span className="h-3 w-3 animate-pulse rounded-full bg-stone-200 sm:h-3.5 sm:w-3.5" />
                         </div>
                       </div>
-                      <div className="h-9 w-full animate-pulse rounded-xl bg-stone-200" />
+                      <div className="mt-1.5 h-3.5 w-4/5 animate-pulse rounded-full bg-stone-200" />
+                      <div className="mt-1 h-3.5 w-1/2 animate-pulse rounded-full bg-stone-200" />
+                      <div className="mt-2 h-4 w-14 animate-pulse rounded-full bg-stone-200" />
+                      <div className="mt-auto pt-3.5">
+                        <div className="h-9 w-full animate-pulse rounded-xl bg-stone-200" />
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -841,15 +842,10 @@ export const Home: React.FC = () => {
         <div className="mx-auto w-full max-w-[1600px]">
           <div className="relative overflow-hidden rounded-[2rem] bg-brand-black text-white">
             <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-brand-orange/30 blur-3xl"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-32 left-1/3 h-80 w-80 rounded-full bg-brand-volt/20 blur-3xl"
-            />
-
-            <div className="relative grid grid-cols-1 gap-10 p-6 sm:p-10 lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:p-14">
+              className={`relative grid grid-cols-1 gap-10 p-6 sm:p-10 lg:items-center lg:p-14 ${
+                eventSlides.length > 0 ? "lg:grid-cols-[1.08fr_0.92fr]" : ""
+              }`}
+            >
               <div>
                 <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-brand-volt">
                   {t("promo.eyebrow")}
@@ -893,127 +889,143 @@ export const Home: React.FC = () => {
               </div>
 
               {/* Right column: Upcoming Cambodia event card with photo */}
-              <div
-                className={`group relative flex min-h-[280px] flex-col justify-between overflow-hidden rounded-3xl bg-brand-black p-6 sm:min-h-[360px] sm:p-8 ${
-                  eventSlides.length > 0 ? "pb-14 sm:pb-14" : ""
-                }`}
-                aria-roledescription={
-                  eventSlides.length > 0 ? "carousel" : undefined
-                }
-                aria-label={activeEvent?.title || t("promo.event.name")}
-              >
-                {eventSlides.map((slide, index) => {
-                  const active = index === activeEventIndex;
-                  return (
-                    <div
-                      key={slide.id}
-                      aria-hidden={!active}
-                      className={`absolute inset-0 transition-opacity duration-700 ease-out ${
-                        active ? "opacity-100" : "pointer-events-none opacity-0"
-                      }`}
-                    >
-                      <img
-                        src={slide.image}
-                        alt={active ? slide.alt : ""}
-                        loading="lazy"
-                        draggable={false}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                  );
-                })}
-                {eventSlides.length > 0 && (
+              {eventSlides.length > 0 && activeEvent && (
+                <div
+                  className="group relative flex min-h-[280px] flex-col justify-between overflow-hidden rounded-3xl bg-brand-black p-6 pb-14 sm:min-h-[360px] sm:p-8 sm:pb-14"
+                  aria-roledescription="carousel"
+                  aria-label={activeEvent.title}
+                >
+                  {eventSlides.map((slide, index) => {
+                    const active = index === activeEventIndex;
+                    return (
+                      <div
+                        key={slide.id}
+                        aria-hidden={!active}
+                        className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+                          active ? "opacity-100" : "pointer-events-none opacity-0"
+                        }`}
+                      >
+                        <img
+                          src={slide.image}
+                          alt={active ? slide.alt : ""}
+                          loading="lazy"
+                          draggable={false}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    );
+                  })}
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/30"
                   />
-                )}
 
-                <div className="relative z-10 flex items-center justify-end gap-3">
-                  <span className="rounded-full border border-white/15 bg-black/55 px-3 py-1 text-xs font-extrabold uppercase tracking-[0.18em] text-brand-orange backdrop-blur-sm">
-                    {activeEvent?.date || t("promo.event.date")}
-                  </span>
-                </div>
+                  <div className="relative z-10 flex items-center justify-end gap-3">
+                    <span className="rounded-full border border-white/15 bg-black/55 px-3 py-1 text-xs font-extrabold uppercase tracking-[0.18em] text-brand-orange backdrop-blur-sm">
+                      {activeEvent.date}
+                    </span>
+                  </div>
 
-                <div className="relative z-10 mt-10 flex flex-col justify-end">
-                  <div className="min-w-0">
-                    <h3 className="mt-1.5 text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl">
-                      {activeEvent?.title || t("promo.event.name")}
-                    </h3>
-                    {activeEvent?.description ? (
-                      <div className="max-h-0 overflow-hidden opacity-0 transition-all duration-300 ease-out group-hover:mt-2 group-hover:max-h-48 group-hover:opacity-100 group-has-[a:focus-visible]:mt-2 group-has-[a:focus-visible]:max-h-48 group-has-[a:focus-visible]:opacity-100">
-                        <p className="max-w-md text-xs font-semibold leading-relaxed text-stone-200">
-                          {activeEvent.description}
-                        </p>
-                      </div>
-                    ) : null}
+                  <div className="relative z-10 mt-10 flex flex-col justify-end">
+                    <div className="min-w-0">
+                      <h3 className="mt-1.5 text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl">
+                        {activeEvent.title}
+                      </h3>
+                      {activeEvent.description ? (
+                        <div className="max-h-0 overflow-hidden opacity-0 transition-all duration-300 ease-out group-hover:mt-2 group-hover:max-h-48 group-hover:opacity-100 group-has-[a:focus-visible]:mt-2 group-has-[a:focus-visible]:max-h-48 group-has-[a:focus-visible]:opacity-100">
+                          <p className="max-w-md text-xs font-semibold leading-relaxed text-stone-200">
+                            {activeEvent.description}
+                          </p>
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {activeEventLink ? (
+                    isExternalEventLink ? (
+                      <a
+                        href={activeEventLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={t("promo.event.openLink")}
+                        className="absolute inset-0 z-[15] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-volt"
+                      />
+                    ) : (
+                      <Link
+                        to={activeEventLink}
+                        aria-label={t("promo.event.openLink")}
+                        className="absolute inset-0 z-[15] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-volt"
+                      />
+                    )
+                  ) : null}
+
+                  <button
+                    type="button"
+                    onClick={prevEventSlide}
+                    aria-label={t("hero.prev")}
+                    className="absolute left-3 top-1/2 z-20 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-sm transition hover:border-brand-volt hover:bg-brand-black hover:text-brand-volt sm:left-4"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={nextEventSlide}
+                    aria-label={t("hero.next")}
+                    className="absolute right-3 top-1/2 z-20 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-sm transition hover:border-brand-volt hover:bg-brand-black hover:text-brand-volt sm:right-4"
+                  >
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+
+                  <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center sm:bottom-4">
+                    <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-black/35 px-2.5 py-1.5 backdrop-blur-sm">
+                      {eventSlides.map((slide, index) => (
+                        <button
+                          key={slide.id}
+                          type="button"
+                          onClick={() => setEventSlide(index)}
+                          aria-label={t("hero.goTo", { number: index + 1 })}
+                          aria-current={
+                            index === activeEventIndex ? "true" : undefined
+                          }
+                          className={`h-2 w-2 rounded-full transition-colors ${
+                            index === activeEventIndex
+                              ? "bg-brand-volt"
+                              : "bg-white/50 hover:bg-white/90"
+                          }`}
+                        />
+                      ))}
+                    </div>
                   </div>
                 </div>
-
-                {activeEventLink ? (
-                  isExternalEventLink ? (
-                    <a
-                      href={activeEventLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={t("promo.event.openLink")}
-                      className="absolute inset-0 z-[15] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-volt"
-                    />
-                  ) : (
-                    <Link
-                      to={activeEventLink}
-                      aria-label={t("promo.event.openLink")}
-                      className="absolute inset-0 z-[15] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-volt"
-                    />
-                  )
-                ) : null}
-
-                {eventSlides.length > 0 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={prevEventSlide}
-                      aria-label={t("hero.prev")}
-                      className="absolute left-3 top-1/2 z-20 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-sm transition hover:border-brand-volt hover:bg-brand-black hover:text-brand-volt sm:left-4"
-                    >
-                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={nextEventSlide}
-                      aria-label={t("hero.next")}
-                      className="absolute right-3 top-1/2 z-20 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-sm transition hover:border-brand-volt hover:bg-brand-black hover:text-brand-volt sm:right-4"
-                    >
-                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                    </button>
-
-                    <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center sm:bottom-4">
-                      <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-black/35 px-2.5 py-1.5 backdrop-blur-sm">
-                        {eventSlides.map((slide, index) => (
-                          <button
-                            key={slide.id}
-                            type="button"
-                            onClick={() => setEventSlide(index)}
-                            aria-label={t("hero.goTo", { number: index + 1 })}
-                            aria-current={
-                              index === activeEventIndex ? "true" : undefined
-                            }
-                            className={`h-2 w-2 rounded-full transition-colors ${
-                              index === activeEventIndex
-                                ? "bg-brand-volt"
-                                : "bg-white/50 hover:bg-white/90"
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
+              )}
             </div>
           </div>
         </div>
       </section>
+
+      {/* 6. Bottom CTA */}
+      <section className="relative w-full overflow-hidden bg-brand-black text-white">
+        <div className="relative mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-4 py-4 sm:px-6 sm:py-16 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-10 lg:py-10 xl:px-16">
+          <Link
+            to="/"
+            aria-label="Glit home"
+            className="shrink-0 self-start transition hover:opacity-80 lg:self-center"
+          >
+            <img
+              src="/glit-logo-white.svg"
+              alt="Glit"
+              className="h-16 w-auto object-contain sm:h-24 lg:h-32 pr-40"
+            />
+          </Link>
+          
+          <div className="max-w-2xl">
+            <h2 className="mt-3 text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-5xl">
+              {t("home.cta.title")}
+            </h2>
+          </div>
+        </div>
+      </section>
+
       <Footer />
     </div>
   );

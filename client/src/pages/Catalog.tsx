@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Check,
@@ -676,6 +676,31 @@ export const Catalog: React.FC = () => {
 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
+  const sortMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!sortMenuOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSortMenuOpen(false);
+    };
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      if (
+        sortMenuRef.current &&
+        !sortMenuRef.current.contains(event.target as Node)
+      ) {
+        setSortMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+    };
+  }, [sortMenuOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -928,8 +953,8 @@ export const Catalog: React.FC = () => {
   );
 
   const handleSortChange = useCallback(
-    (event: React.ChangeEvent<HTMLSelectElement>) => {
-      const next = event.target.value;
+    (next: SortValue) => {
+      setSortMenuOpen(false);
       updateParams((params) => {
         if (next === "featured") params.delete("sort");
         else params.set("sort", next);
@@ -1074,7 +1099,7 @@ export const Catalog: React.FC = () => {
 
   return (
     <div className="min-h-[70vh] w-full bg-stone-50/60">
-      <div className="mx-auto w-full max-w-[1600px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8 xl:px-12">
+      <div className="mx-auto mb-20 w-full max-w-[1600px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8 xl:px-12">
         {/* Header */}
         <div className="max-w-2xl">
           <h1 className="mt-2 text-3xl font-black tracking-tight text-brand-black sm:text-4xl">
@@ -1194,26 +1219,66 @@ export const Catalog: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2">
-                <div className="relative min-w-0 flex-1 sm:w-48 sm:flex-none">
-                  <label htmlFor="catalog-sort" className="sr-only">
-                    {t("catalog.sort")}
-                  </label>
-                  <select
+                <div
+                  ref={sortMenuRef}
+                  className="relative min-w-0 flex-1 sm:w-48 sm:flex-none"
+                  onMouseEnter={() => setSortMenuOpen(true)}
+                  onMouseLeave={() => setSortMenuOpen(false)}
+                >
+                  <button
+                    type="button"
                     id="catalog-sort"
-                    value={sortValue}
-                    onChange={handleSortChange}
-                    className="h-11 w-full appearance-none rounded-xl border border-stone-200 bg-white pl-3 pr-9 text-xs font-extrabold text-brand-black shadow-sm transition focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-volt/50"
+                    aria-label={t("catalog.sort")}
+                    aria-haspopup="menu"
+                    aria-expanded={sortMenuOpen}
+                    aria-controls="catalog-sort-menu"
+                    onClick={() => setSortMenuOpen((open) => !open)}
+                    className="flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white pl-3 pr-3 text-left text-xs font-extrabold text-brand-black shadow-sm transition focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-volt/50"
                   >
-                    {SORT_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {t(option.key)}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500"
-                    aria-hidden="true"
-                  />
+                    <span className="min-w-0 truncate">
+                      {t(
+                        SORT_OPTIONS.find((option) => option.value === sortValue)
+                          ?.key ?? "catalog.sort.featured",
+                      )}
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-stone-500 transition-transform ${
+                        sortMenuOpen ? "rotate-180" : ""
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  {sortMenuOpen && (
+                    <div className="absolute left-0 right-0 top-full z-50 sm:left-auto sm:right-0 sm:w-full sm:min-w-[180px]">
+                      <div
+                        id="catalog-sort-menu"
+                        role="menu"
+                        aria-labelledby="catalog-sort"
+                        className="overflow-hidden rounded-xl border border-stone-200 bg-white py-1.5 shadow-lg shadow-black/10"
+                      >
+                        {SORT_OPTIONS.map((option) => {
+                          const selected = sortValue === option.value;
+                          return (
+                            <button
+                              key={option.value}
+                              type="button"
+                              role="menuitemradio"
+                              aria-checked={selected}
+                              onClick={() => handleSortChange(option.value)}
+                              className={`flex w-full items-center justify-center px-3 py-2 text-center text-xs font-bold transition ${
+                                selected
+                                  ? "bg-stone-200/70 text-brand-black"
+                                  : "text-stone-700 hover:bg-stone-50 hover:text-brand-black"
+                              }`}
+                            >
+                              {t(option.key)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <button
@@ -1264,19 +1329,22 @@ export const Catalog: React.FC = () => {
                   {Array.from({ length: 8 }).map((_, index) => (
                     <div
                       key={index}
-                      className="overflow-hidden rounded-xl border border-stone-200 bg-white"
+                      className="flex h-full flex-col overflow-hidden rounded-xl border border-stone-200 bg-white"
                     >
                       <div className="aspect-square w-full animate-pulse bg-stone-200" />
-                      <div className="space-y-2 p-2.5 sm:p-3">
-                        <div className="h-2 w-1/2 animate-pulse rounded-full bg-stone-200" />
-                        <div className="h-2.5 w-4/5 animate-pulse rounded-full bg-stone-200" />
-                        <div className="flex items-center justify-between pt-0.5">
-                          <div className="h-3.5 w-10 animate-pulse rounded-full bg-stone-200" />
-                          <div className="h-3 w-12 animate-pulse rounded-full bg-stone-200" />
+                      <div className="flex flex-1 flex-col p-2.5 sm:p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="h-2 w-16 animate-pulse rounded-full bg-stone-200" />
+                          <div className="flex shrink-0 items-center -space-x-1">
+                            <span className="h-3 w-3 animate-pulse rounded-full bg-stone-200 sm:h-3.5 sm:w-3.5" />
+                            <span className="h-3 w-3 animate-pulse rounded-full bg-stone-200 sm:h-3.5 sm:w-3.5" />
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1.5 pt-0.5">
-                          <div className="h-8 flex-1 animate-pulse rounded-lg bg-stone-200 sm:h-9" />
-                          <div className="h-8 w-8 shrink-0 animate-pulse rounded-lg bg-stone-200 sm:h-9 sm:w-9" />
+                        <div className="mt-1.5 h-3 w-4/5 animate-pulse rounded-full bg-stone-200" />
+                        <div className="mt-1 h-3 w-3/5 animate-pulse rounded-full bg-stone-200" />
+                        <div className="mt-auto pt-2">
+                          <div className="h-3.5 w-12 animate-pulse rounded-full bg-stone-200" />
+                          <div className="mt-2.5 h-8 w-full animate-pulse rounded-lg bg-stone-200 sm:h-9" />
                         </div>
                       </div>
                     </div>

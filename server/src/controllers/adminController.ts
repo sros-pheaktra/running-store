@@ -2,7 +2,11 @@ import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
 import { bakongConfig } from '../config/bakong';
 import { PaymentSyncError, syncBakongPayment } from '../services/paymentSync';
-import { reconcilePendingPayments } from '../services/paymentReconciliation';
+import {
+  getPaymentReconciliationStatus,
+  reconcilePendingPayments,
+} from '../services/paymentReconciliation';
+import { getTelegramBotHealth } from '../services/telegramHealth';
 import { getBakongQuotaStatus } from '../services/bakongQuota';
 import {
   approveOrderPayment,
@@ -776,6 +780,15 @@ export async function updateVariantStock(req: Request, res: Response) {
   }
 }
 
+const AWAITING_PAYMENT_STATUSES = new Set([
+  'PENDING',
+  'PENDING_VERIFICATION',
+  'SUBMITTED_FOR_REVIEW',
+  'NEEDS_PROOF',
+]);
+const STUCK_PAYMENT_AGE_MS = 30 * 60_000;
+const roundMoney = (value: number) => Number(value.toFixed(2));
+
 export async function getAdminOverview(_req: Request, res: Response) {
   try {
     const { data: orders, error: ordersError } = await supabaseAdmin
@@ -783,6 +796,7 @@ export async function getAdminOverview(_req: Request, res: Response) {
       .select(`
         id,
         tran_id,
+        user_id,
         customer_name,
         customer_phone,
         shipping_address,
@@ -792,6 +806,9 @@ export async function getAdminOverview(_req: Request, res: Response) {
         shipping_fee,
         total_amount,
         payment_status,
+        payment_provider,
+        payment_reference,
+        payment_submitted_at,
         order_status,
         created_at,
         order_items (
@@ -814,8 +831,8 @@ export async function getAdminOverview(_req: Request, res: Response) {
 
     if (lowStockError) throw new Error(lowStockError.message);
 
-    const allOrders = orders || [];
-    const paidOrders = allOrders.filter((o: any) => o.payment_status === 'PAID');
+    const allOrders: any[] = orders || [];
+    const paidOrders = allOrders.filter((o) => o.payment_status === 'PAID');
     const totalRevenue = paidOrders.reduce(
       (sum: number, order: any) => sum + Number(order.total_amount || 0),
       0
@@ -833,31 +850,178 @@ export async function getAdminOverview(_req: Request, res: Response) {
       const get = (type: string) => parts.find((p) => p.type === type)?.value || '';
       return `${get('year')}-${get('month')}-${get('day')}`;
     };
+    const shiftDateKey = (key: string, deltaDays: number) => {
+      const date = new Date(`${key}T00:00:00Z`);
+      date.setUTCDate(date.getUTCDate() + deltaDays);
+      return date.toISOString().slice(0, 10);
+    };
+
     const todayKey = cambodiaDateKey(new Date());
-    const ordersToday = allOrders.filter(
-      (o: any) => cambodiaDateKey(o.created_at) === todayKey
+    const last30Keys: string[] = [];
+    for (let offset = 29; offset >= 0; offset -= 1) {
+      last30Keys.push(shiftDateKey(todayKey, -offset));
+    }
+    const last30StartKey = last30Keys[0];
+    const last7StartKey = shiftDateKey(todayKey, -6);
+
+    const orderKey = (order: any) => cambodiaDateKey(order.created_at);
+    const summarizePeriod = (ordersInPeriod: any[]) => {
+      const paid = ordersInPeriod.filter((o) => o.payment_status === 'PAID');
+      const revenue = paid.reduce(
+        (sum: number, order: any) => sum + Number(order.total_amount || 0),
+        0
+      );
+      return {
+        revenue: roundMoney(revenue),
+        paid_orders: paid.length,
+        orders: ordersInPeriod.length,
+        aov: paid.length > 0 ? roundMoney(revenue / paid.length) : 0,
+      };
+    };
+
+    const todayOrders = allOrders.filter((o) => orderKey(o) === todayKey);
+    const last7Orders = allOrders.filter((o) => {
+      const key = orderKey(o);
+      return key && key >= last7StartKey && key <= todayKey;
+    });
+    const last30Orders = allOrders.filter((o) => {
+      const key = orderKey(o);
+      return key && key >= last30StartKey && key <= todayKey;
+    });
+
+    const dailyMap = new Map<
+      string,
+      { date: string; revenue: number; paid_orders: number; orders: number }
+    >(
+      last30Keys.map((key) => [
+        key,
+        { date: key, revenue: 0, paid_orders: 0, orders: 0 },
+      ])
+    );
+    for (const order of allOrders) {
+      const bucket = dailyMap.get(orderKey(order));
+      if (!bucket) continue;
+      bucket.orders += 1;
+      if (order.payment_status === 'PAID') {
+        bucket.paid_orders += 1;
+        bucket.revenue += Number(order.total_amount || 0);
+      }
+    }
+    const dailyRevenue = last30Keys.map((key) => {
+      const bucket = dailyMap.get(key)!;
+      return { ...bucket, revenue: roundMoney(bucket.revenue) };
+    });
+
+    const paidUnfulfilled = paidOrders.filter(
+      (o) => o.order_status !== 'DELIVERED' && o.order_status !== 'CANCELLED'
+    );
+
+    const nowMs = Date.now();
+    const awaitingPayments = allOrders.filter(
+      (o) =>
+        AWAITING_PAYMENT_STATUSES.has(String(o.payment_status || '')) &&
+        o.order_status !== 'CANCELLED'
+    );
+    const stuckPayments = awaitingPayments.filter((o) => {
+      if (o.payment_status !== 'PENDING') return true;
+      const createdMs = new Date(o.created_at).getTime();
+      return Number.isFinite(createdMs) && nowMs - createdMs >= STUCK_PAYMENT_AGE_MS;
+    });
+
+    const productTotals = new Map<
+      string,
+      { name: string; units_sold: number; revenue: number }
+    >();
+    for (const order of paidOrders) {
+      for (const item of order.order_items || []) {
+        const name = String(item.product_name_snapshot || 'Unknown product');
+        const quantity = Number(item.quantity || 0);
+        const revenue = quantity * Number(item.unit_price || 0);
+        const current = productTotals.get(name) || {
+          name,
+          units_sold: 0,
+          revenue: 0,
+        };
+        current.units_sold += quantity;
+        current.revenue += revenue;
+        productTotals.set(name, current);
+      }
+    }
+    const topProducts = Array.from(productTotals.values())
+      .sort(
+        (a, b) =>
+          b.units_sold - a.units_sold || b.revenue - a.revenue
+      )
+      .slice(0, 5)
+      .map((item) => ({ ...item, revenue: roundMoney(item.revenue) }));
+
+    const buyerOrderCounts = new Map<string, number>();
+    for (const order of allOrders) {
+      if (order.order_status === 'CANCELLED') continue;
+      const buyerKey =
+        order.user_id ||
+        String(order.customer_phone || '').trim() ||
+        String(order.customer_name || '').trim().toLowerCase();
+      if (!buyerKey) continue;
+      buyerOrderCounts.set(buyerKey, (buyerOrderCounts.get(buyerKey) || 0) + 1);
+    }
+    const returningBuyers = Array.from(buyerOrderCounts.values()).filter(
+      (count) => count > 1
     ).length;
 
     let activeUsers = 0;
+    let newCustomers7d = 0;
+    let newCustomers30d = 0;
+    let telegramUsers = 0;
+    const userDirectory = new Map<string, string | null>();
     try {
       const perPage = 1000;
       let page = 1;
       let hasMore = true;
+      const cutoff30d = nowMs - 30 * 24 * 60 * 60 * 1000;
+      const cutoff7d = nowMs - 7 * 24 * 60 * 60 * 1000;
       while (hasMore) {
         const { data: usersPage, error: usersError } =
           await supabaseAdmin.auth.admin.listUsers({ page, perPage });
         if (usersError) throw new Error(usersError.message);
         const users = usersPage?.users || [];
-        activeUsers += users.filter((u: any) => {
-          if (normalizeRole(u.app_metadata?.role) !== 'customer') return false;
-          if (!u.banned_until) return true;
-          return new Date(u.banned_until).getTime() <= Date.now();
-        }).length;
+        for (const user of users) {
+          if (normalizeRole(user.app_metadata?.role) !== 'customer') continue;
+          const isActive =
+            !user.banned_until ||
+            new Date(user.banned_until).getTime() <= nowMs;
+          if (!isActive) continue;
+          activeUsers += 1;
+
+          const metadata = user.user_metadata || {};
+          const telegramId =
+            metadata.telegram_id ||
+            (String(user.email || '').endsWith('@telegram.local')
+              ? user.email
+              : null);
+          if (telegramId) telegramUsers += 1;
+
+          const createdMs = user.created_at
+            ? new Date(user.created_at).getTime()
+            : NaN;
+          if (Number.isFinite(createdMs)) {
+            if (createdMs >= cutoff30d) newCustomers30d += 1;
+            if (createdMs >= cutoff7d) newCustomers7d += 1;
+          }
+
+          const rawUsername = metadata.telegram_username
+            ? String(metadata.telegram_username).trim()
+            : '';
+          userDirectory.set(
+            user.id,
+            rawUsername ? `@${rawUsername.replace(/^@/, '')}` : null
+          );
+        }
         hasMore = users.length === perPage;
         page += 1;
       }
     } catch (usersErr) {
-      console.error('Admin overview active users error:', usersErr);
+      console.error('Admin overview users error:', usersErr);
     }
 
     const lowStockVariants = (lowStockRows || []).map((row: any) => {
@@ -873,17 +1037,90 @@ export async function getAdminOverview(_req: Request, res: Response) {
       };
     });
 
+    const enrichOrder = (order: any) => ({
+      ...order,
+      telegram_username: order.user_id
+        ? userDirectory.get(order.user_id) || null
+        : null,
+    });
+
+    const reconciliation = getPaymentReconciliationStatus();
+    const telegram = await getTelegramBotHealth();
+    const paymentConfigured = Boolean(
+      bakongConfig.accountId && bakongConfig.accessToken
+    );
+    const paymentStatus =
+      !reconciliation.enabled
+        ? 'disabled'
+        : !paymentConfigured ||
+            reconciliation.paused ||
+            (reconciliation.lastSummary?.gatewayErrors || 0) > 0
+          ? 'degraded'
+          : 'operational';
+    const overallHealth =
+      paymentStatus === 'operational' && telegram.status === 'operational'
+        ? 'operational'
+        : 'degraded';
+
+    const periods = {
+      today: summarizePeriod(todayOrders),
+      last_7_days: summarizePeriod(last7Orders),
+      last_30_days: summarizePeriod(last30Orders),
+    };
+
     return res.json({
       success: true,
       data: {
-        total_revenue: Number(totalRevenue.toFixed(2)),
+        // Backwards-compatible summary fields
+        total_revenue: roundMoney(totalRevenue),
         paid_orders: paidOrders.length,
         low_stock_count: lowStockVariants.length,
         total_orders: allOrders.length,
-        orders_today: ordersToday,
+        orders_today: todayOrders.length,
         active_users: activeUsers,
         low_stock_variants: lowStockVariants,
-        recent_orders: allOrders.slice(0, 8),
+        recent_orders: allOrders.slice(0, 8).map(enrichOrder),
+
+        // Dashboard metrics
+        periods,
+        aov: periods.last_30_days.aov,
+        pending_verification_count: awaitingPayments.length,
+        customers: {
+          active_customers: activeUsers,
+          new_customers_7d: newCustomers7d,
+          new_customers_30d: newCustomers30d,
+          returning_buyers: returningBuyers,
+          telegram_users: telegramUsers,
+        },
+        action_queue: {
+          paid_unfulfilled_count: paidUnfulfilled.length,
+          paid_unfulfilled: paidUnfulfilled.slice(0, 6).map(enrichOrder),
+          stuck_payments_count: stuckPayments.length,
+          stuck_payments: stuckPayments.slice(0, 6).map(enrichOrder),
+        },
+        daily_revenue: dailyRevenue,
+        top_products: topProducts,
+        system_health: {
+          api: { status: 'operational', host: 'api.glit.store' },
+          payment: {
+            status: paymentStatus,
+            webhook_path: '/api/webhooks/bakong',
+            reconciliation_enabled: reconciliation.enabled,
+            reconciliation_running: reconciliation.running,
+            paused: reconciliation.paused,
+            cooldown_until: reconciliation.quota.cooldownUntil,
+            quota_used: reconciliation.quota.used,
+            quota_limit: reconciliation.quota.limit,
+            last_run_at: reconciliation.lastRunAt,
+            last_error: reconciliation.lastError,
+          },
+          telegram: {
+            status: telegram.status,
+            configured: telegram.configured,
+            username: telegram.username,
+          },
+          overall: overallHealth,
+        },
       },
     });
   } catch (err: any) {
@@ -1670,10 +1907,12 @@ export async function createAdminUser(req: Request, res: Response) {
         .status(400)
         .json({ success: false, message: 'Password must be at least 8 characters.' });
     }
-    if (!['admin', 'staff', 'customer'].includes(role)) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'role must be one of: admin, staff, customer' });
+    if (!['staff', 'customer'].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message:
+          'Administrator accounts can only be created directly in the database via SQL. Choose staff or customer.',
+      });
     }
 
     const { data, error } = await supabaseAdmin.auth.admin.createUser({
@@ -1726,6 +1965,12 @@ export async function updateAdminUserStatus(req: AuthenticatedRequest, res: Resp
     if (existingError || !existing?.user) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
+    if (normalizeRole(existing.user.app_metadata?.role) === 'admin') {
+      return res.status(400).json({
+        success: false,
+        message: 'Administrator accounts can only be managed directly via SQL.',
+      });
+    }
 
     const { data: updated, error: updateError } =
       await supabaseAdmin.auth.admin.updateUserById(userId, {
@@ -1761,6 +2006,12 @@ export async function deleteAdminUser(req: AuthenticatedRequest, res: Response) 
     if (existingError || !existing?.user) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
+    if (normalizeRole(existing.user.app_metadata?.role) === 'admin') {
+      return res.status(400).json({
+        success: false,
+        message: 'Administrator accounts can only be managed directly via SQL.',
+      });
+    }
 
     const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(userId);
     if (deleteError) throw new Error(deleteError.message);
@@ -1782,16 +2033,17 @@ export async function updateAdminUserRole(req: AuthenticatedRequest, res: Respon
     if (!userId) {
       return res.status(400).json({ success: false, message: 'userId is required' });
     }
-    if (!['admin', 'staff', 'customer'].includes(requested)) {
+    if (!['staff', 'customer'].includes(requested)) {
       return res.status(400).json({
         success: false,
-        message: 'role must be one of: admin, staff, customer',
+        message:
+          'The admin role can only be assigned directly in the database via SQL. Choose staff or customer.',
       });
     }
-    if (req.user?.id === userId && requested !== 'admin') {
+    if (req.user?.id === userId) {
       return res.status(400).json({
         success: false,
-        message: 'You cannot demote your own admin account.',
+        message: 'You cannot change your own role.',
       });
     }
 
@@ -1799,6 +2051,12 @@ export async function updateAdminUserRole(req: AuthenticatedRequest, res: Respon
       await supabaseAdmin.auth.admin.getUserById(userId);
     if (existingError || !existing?.user) {
       return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    if (normalizeRole(existing.user.app_metadata?.role) === 'admin') {
+      return res.status(400).json({
+        success: false,
+        message: 'Administrator accounts can only be managed directly via SQL.',
+      });
     }
 
     const { data: updated, error: updateError } =

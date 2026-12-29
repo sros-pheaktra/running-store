@@ -91,6 +91,7 @@ export interface AdminOrder {
   payment_confirmed_by?: string | null;
   stock_deducted_at?: string | null;
   created_at: string;
+  telegram_username?: string | null;
   order_items?: AdminOrderItem[];
 }
 
@@ -104,6 +105,63 @@ export interface LowStockVariant {
   stock_quantity: number;
 }
 
+export interface OverviewPeriodStats {
+  revenue: number;
+  paid_orders: number;
+  orders: number;
+  aov: number;
+}
+
+export interface OverviewDailyRevenue {
+  date: string;
+  revenue: number;
+  paid_orders: number;
+  orders: number;
+}
+
+export interface OverviewTopProduct {
+  name: string;
+  units_sold: number;
+  revenue: number;
+}
+
+export interface OverviewCustomers {
+  active_customers: number;
+  new_customers_7d: number;
+  new_customers_30d: number;
+  returning_buyers: number;
+  telegram_users: number;
+}
+
+export interface OverviewActionQueue {
+  paid_unfulfilled_count: number;
+  paid_unfulfilled: AdminOrder[];
+  stuck_payments_count: number;
+  stuck_payments: AdminOrder[];
+}
+
+export interface OverviewSystemHealth {
+  api: { status: string; host: string };
+  payment: {
+    status: 'operational' | 'degraded' | 'disabled';
+    webhook_path: string;
+    reconciliation_enabled: boolean;
+    reconciliation_running: boolean;
+    paused: boolean;
+    cooldown_until: string | null;
+    quota_used: number;
+    quota_limit: number;
+    last_run_at: string | null;
+    last_error: string | null;
+  };
+  telegram: {
+    status: 'operational' | 'degraded' | 'not_configured';
+    configured: boolean;
+    username: string | null;
+  };
+  overall: 'operational' | 'degraded';
+}
+
 export interface OverviewData {
   total_revenue: number;
   paid_orders: number;
@@ -113,6 +171,18 @@ export interface OverviewData {
   active_users: number;
   low_stock_variants: LowStockVariant[];
   recent_orders: AdminOrder[];
+  periods: {
+    today: OverviewPeriodStats;
+    last_7_days: OverviewPeriodStats;
+    last_30_days: OverviewPeriodStats;
+  };
+  aov: number;
+  pending_verification_count: number;
+  customers: OverviewCustomers;
+  action_queue: OverviewActionQueue;
+  daily_revenue: OverviewDailyRevenue[];
+  top_products: OverviewTopProduct[];
+  system_health: OverviewSystemHealth;
 }
 
 export interface AdminPayment {

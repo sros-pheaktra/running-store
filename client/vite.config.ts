@@ -18,6 +18,9 @@ export default defineConfig({
     allowedHosts: ['localhost', '.localhost', '127.0.0.1', '.trycloudflare.com'],
     proxy: {
       '/api': {
+        // Local dev runs the Express server from this workspace on port 5000.
+        // Change this to https://api.glit.store only if you explicitly want to
+        // test the local frontend against the deployed production API.
         target: 'https://api.glit.store',
         changeOrigin: true,
       },

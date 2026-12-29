@@ -13,6 +13,9 @@ export const en = {
   'nav.switchToEnglish': 'English',
   'nav.languageLabel': 'Switch language',
   'nav.departments': 'Shop departments',
+  'nav.openMenu': 'Open menu',
+  'nav.closeMenu': 'Close menu',
+  'nav.menu': 'Menu',
   'nav.searchPlaceholder': 'Search running gear...',
   'nav.searching': 'Searching...',
   'nav.noSearchResults': 'No matching products found.',
@@ -513,7 +516,7 @@ export const en = {
   'home.tile.support.body':
     'Compression sleeves, braces, and tape for stability and recovery.',
   'home.shopNow': 'Shop now',
-  'home.featuredEyebrow': 'Live From The Store',
+  'home.featuredEyebrow': 'Recommend Gear',
   'home.featuredTitle': 'Featured',
   'home.featuredSubtitle':
     'Live stock and pricing from Glit — tap any card for details or add your size straight to the bag.',
@@ -584,17 +587,29 @@ export const en = {
   'promo.item3': 'Running Sunglasses',
   'promo.item4': 'Hydration & Electrolytes',
 
+  // Home bottom CTA
+  'home.cta.eyebrow': 'Ready to run?',
+  'home.cta.title': 'Your next kilometer starts with the right gear.',
+  'home.cta.body':
+    'Shop the full collection or talk to our team for sizing, delivery, and order help.',
+  'home.cta.shop': 'Shop all gear',
+  'home.cta.contact': 'Contact us',
+
   // Home footer
   'footer.about':
     'Lightweight running apparel, belts, and hydration gear engineered for Cambodia’s heat. Pay with Bakong KHQR and get fast local delivery.',
   'footer.quickLinks': 'Quick Links',
+  'footer.shop': 'Shop',
+  'footer.shopAll': 'All products',
+  'footer.newArrivals': 'New arrivals',
+  'footer.helpInfo': 'Help & info',
   'footer.contact': 'Contact',
   'footer.product': 'Product',
   'footer.sizeGuide': 'Size Guide',
   'footer.deliveryReturns': 'Delivery & Returns',
   'footer.trackOrder': 'Track Order',
   'footer.location': 'Phnom Penh, Cambodia',
-  'footer.hours': 'Mon–Sat · 8:00–18:00',
+  'footer.hours': 'Mon–Sun · 8:00–22:00',
   'footer.payments': 'Accepted Payments',
   'footer.securePay': 'Secure checkout via Bakong KHQR',
   'footer.rights': 'All rights reserved.',
@@ -604,6 +619,7 @@ export const en = {
   'footer.accessories' : 'Accessories',
   'footer.support' : 'Support',
   'footer.aboutus': 'About us',
+  'footer.contactus': 'Contact us',
 
   // Product detail page
   'product.brand': 'Glit',
@@ -780,4 +796,106 @@ export const en = {
   'related.subtitle': 'More gear that pairs well with this pick.',
   'related.empty': 'No related gear available right now.',
   'related.viewAll': 'Browse all gear',
+
+  // About page
+  'about.eyebrow': 'About Glit',
+  'about.title': 'Built for runners in Cambodia’s heat.',
+  'about.subtitle':
+    'Glit curates lightweight running apparel, footwear, and essentials for daily training, race mornings, and every kilometer in between.',
+  'about.shopCta': 'Shop the collection',
+  'about.contactCta': 'Talk to our team',
+  'about.heroImageAlt': 'Runners training together in Phnom Penh',
+  'about.badgeTitle': 'Our promise',
+  'about.badgeBody':
+    'Heat-tested gear, honest prices, and fast delivery across Cambodia.',
+  'about.storyEyebrow': 'Our story',
+  'about.storyTitle': 'Running gear that works as hard as you do.',
+  'about.storyBody1':
+    'Glit started with a simple frustration: finding reliable running gear in Cambodia meant guessing sizes, paying high shipping, or waiting weeks for a delivery. We wanted a local store built around runners — for the heat, humidity, and streets we actually train on.',
+  'about.storyBody2':
+    'Every item in our lineup is chosen by runners. We focus on breathable fabrics, anti-chafe construction, secure essentials, and gear that still feels good after the tenth wash. Whether you are chasing a first 5K or a new marathon PB, we keep the selection tight so choosing is easy.',
+  'about.stat1.value': '$2',
+  'about.stat1.label': 'Flat delivery',
+  'about.stat1.body': 'Across Phnom Penh and all provinces.',
+  'about.stat2.value': '7 days',
+  'about.stat2.label': 'Easy exchanges',
+  'about.stat2.body': 'Unworn gear in its original packaging.',
+  'about.stat3.value': 'KHQR',
+  'about.stat3.label': 'Secure payments',
+  'about.stat3.body': 'Bakong and every major banking app.',
+  'about.valuesEyebrow': 'What guides us',
+  'about.valuesTitle': 'Three things we never compromise on.',
+  'about.value1.title': 'Tested for the heat',
+  'about.value1.body':
+    'Breathable fabrics and anti-chafe designs chosen for Cambodia’s temperature and humidity.',
+  'about.value2.title': 'Curated, not crowded',
+  'about.value2.body':
+    'We stock gear we would actually run in, so every product earns its place.',
+  'about.value3.title': 'Community first',
+  'about.value3.body':
+    'We support local runners, crews, and race mornings — and answer every message like a teammate.',
+  'about.promiseEyebrow': 'The Glit promise',
+  'about.promiseTitle': 'Everything you need for a smooth run order.',
+  'about.promiseBody':
+    'From checkout to the finish line, we keep payment, delivery, and support simple and transparent.',
+  'about.promise.1': 'Flat $2 delivery across Phnom Penh and all provinces',
+  'about.promise.2': 'Free size exchanges within 7 days on unworn gear',
+  'about.promise.3': '60-day warranty against manufacturing defects',
+  'about.promise.4': 'Secure Bakong KHQR payments with local banking apps',
+  'about.promiseImageAlt': 'Runner enjoying a morning training session',
+  'about.ctaEyebrow': 'Ready to run?',
+  'about.ctaTitle': 'Find your next favorite piece of gear.',
+  'about.ctaBody':
+    'Browse the latest arrivals or reach out if you need help choosing the right fit.',
+
+  // Contact page
+  'contact.eyebrow': 'Contact us',
+  'contact.title': 'We are here to help you run your best.',
+  'contact.subtitle':
+    'Questions about sizing, an order, delivery, or a return? Send us a message and our team will get back to you during business hours.',
+  'contact.info.locationTitle': 'Visit us',
+  'contact.info.locationValue': 'Phnom Penh, Cambodia',
+  'contact.info.locationNote': 'Online orders delivered nationwide.',
+  'contact.info.phoneTitle': 'Call or Telegram',
+  'contact.info.phoneValue': '+855 88 437 1042',
+  'contact.info.phoneNote': 'Mon–Sun, 8:00–22:00.',
+  'contact.info.emailTitle': 'Email us',
+  'contact.info.emailValue': 'glitstore.info@gmail.com',
+  'contact.info.emailNote': 'We usually reply within one business day.',
+  'contact.info.hoursTitle': 'Opening hours',
+  'contact.info.hoursValue': 'Mon–Sun · 8:00–22:00',
+  'contact.info.hoursNote': 'Open every day, including weekends.',
+  'contact.socialTitle': 'Follow the crew',
+  'contact.socialBody': 'Training tips, new drops, and race-day updates.',
+  'contact.formTitle': 'Send us a message',
+  'contact.formSubtitle':
+    'Fill in the form and we will open your email app with the message ready to send.',
+  'contact.formName': 'Your name',
+  'contact.formNamePlaceholder': 'Sokha Runner',
+  'contact.formEmail': 'Email address',
+  'contact.formEmailPlaceholder': 'you@example.com',
+  'contact.formSubject': 'Subject',
+  'contact.formSubjectPlaceholder': 'Question about my order',
+  'contact.formMessage': 'Message',
+  'contact.formMessagePlaceholder': 'Tell us how we can help...',
+  'contact.formSend': 'Send message',
+  'contact.formNote':
+    'Prefer to write directly? Email glitstore.info@gmail.com or message us on Telegram.',
+  'contact.formSuccess':
+    'Your email app should now open with your message. If it does not, email us directly at glitstore.info@gmail.com.',
+  'contact.errorRequired': 'Please fill in your name, email, and message.',
+  'contact.errorEmail': 'Please enter a valid email address.',
+  'contact.defaultSubject': 'Glit enquiry',
+  'contact.quickEyebrow': 'Quick links',
+  'contact.quickTitle': 'Looking for something else?',
+  'contact.quickOrderTitle': 'Track an order',
+  'contact.quickOrderBody': 'View your order status and payment updates.',
+  'contact.quickOrderCta': 'My orders',
+  'contact.quickCatalogTitle': 'Still shopping?',
+  'contact.quickCatalogBody':
+    'Explore the latest running gear and essentials.',
+  'contact.quickCatalogCta': 'Browse catalog',
+  'contact.quickAboutTitle': 'New to Glit?',
+  'contact.quickAboutBody': 'Read our story and what we stand for.',
+  'contact.quickAboutCta': 'About us',
 } as const;

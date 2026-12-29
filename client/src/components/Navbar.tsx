@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   HelpCircle,
+  Mail,
   Megaphone,
+  Menu,
   QrCode,
   Search,
   ShoppingBag,
@@ -10,6 +12,7 @@ import {
   Tag,
   Truck,
   UserRound,
+  Users,
   X,
   ChevronDown,
 } from "lucide-react";
@@ -389,6 +392,77 @@ export const Navbar: React.FC = () => {
   const { user, loading } = useAuth();
   const location = useLocation();
   const isCartPage = location.pathname === "/cart";
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [helpMenuOpen, setHelpMenuOpen] = useState(false);
+  const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
+  const helpMenuRef = useRef<HTMLDivElement>(null);
+  const languageMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    setHelpMenuOpen(false);
+    setLanguageMenuOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!helpMenuOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setHelpMenuOpen(false);
+    };
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      if (
+        helpMenuRef.current &&
+        !helpMenuRef.current.contains(event.target as Node)
+      ) {
+        setHelpMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+    };
+  }, [helpMenuOpen]);
+
+  useEffect(() => {
+    if (!languageMenuOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setLanguageMenuOpen(false);
+    };
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      if (
+        languageMenuRef.current &&
+        !languageMenuRef.current.contains(event.target as Node)
+      ) {
+        setLanguageMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+    };
+  }, [languageMenuOpen]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   // undefined = not yet migrated / fallback to default i18n bar; [] = admin hid all items
   const [announcements, setAnnouncements] = useState<
@@ -556,7 +630,7 @@ export const Navbar: React.FC = () => {
                   to="/account"
                   title={t("nav.account")}
                   aria-label={t("nav.account")}
-                  className="inline-flex items-center justify-center p-1 text-stone-700 transition hover:text-brand-black"
+                  className="hidden items-center justify-center p-1 text-stone-700 transition hover:text-brand-black sm:inline-flex"
                 >
                   <UserRound
                     className="h-[18px] w-[18px] max-[350px]:h-4 max-[350px]:w-4 sm:h-5 sm:w-5"
@@ -568,7 +642,7 @@ export const Navbar: React.FC = () => {
                   to="/login"
                   title={t("nav.login")}
                   aria-label={t("nav.login")}
-                  className="inline-flex items-center justify-center p-1 text-stone-700 transition hover:text-brand-black"
+                  className="hidden items-center justify-center p-1 text-stone-700 transition hover:text-brand-black sm:inline-flex"
                 >
                   <UserRound
                     className="h-[18px] w-[18px] max-[350px]:h-4 max-[350px]:w-4 sm:h-5 sm:w-5"
@@ -587,7 +661,7 @@ export const Navbar: React.FC = () => {
                   : t("nav.cart")
               }
               aria-current={isCartPage ? "page" : undefined}
-              className="relative inline-flex items-center justify-center p-1 text-stone-700 transition hover:text-brand-black"
+              className="relative hidden items-center justify-center p-1 text-stone-700 transition hover:text-brand-black sm:inline-flex"
             >
               <ShoppingBag
                 className="h-[18px] w-[18px] max-[350px]:h-4 max-[350px]:w-4 sm:h-5 sm:w-5"
@@ -604,43 +678,180 @@ export const Navbar: React.FC = () => {
               )}
             </Link>
 
-            {/* Help */}
-            <Link
-              to="/help"
-              title={t("nav.help")}
-              aria-label={t("nav.help")}
-              className="inline-flex items-center justify-center p-1 text-stone-700 transition hover:text-brand-black"
+            {/* Help dropdown */}
+            <div
+              ref={helpMenuRef}
+              className="relative hidden sm:block"
+              onMouseEnter={() => setHelpMenuOpen(true)}
+              onMouseLeave={() => setHelpMenuOpen(false)}
             >
-              <HelpCircle
-                className="h-[18px] w-[18px] max-[350px]:h-4 max-[350px]:w-4 sm:h-5 sm:w-5"
-                strokeWidth={1.9}
-                aria-hidden="true"
-              />
-            </Link>
+              <button
+                type="button"
+                title={t("nav.help")}
+                aria-label={t("nav.help")}
+                aria-haspopup="menu"
+                aria-expanded={helpMenuOpen}
+                aria-controls="help-dropdown-menu"
+                onClick={() => setHelpMenuOpen((open) => !open)}
+                className="inline-flex items-center justify-center p-1 text-stone-700 transition hover:text-brand-black"
+              >
+                <HelpCircle
+                  className="h-[18px] w-[18px] max-[350px]:h-4 max-[350px]:w-4 sm:h-5 sm:w-5"
+                  strokeWidth={1.9}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {helpMenuOpen && (
+                <div className="absolute -right-20 top-full z-50">
+                  <div
+                    id="help-dropdown-menu"
+                    role="menu"
+                    aria-label={t("nav.help")}
+                    className="min-w-[180px] overflow-hidden rounded-xl border border-stone-200 bg-white py-1.5 shadow-lg shadow-black/10"
+                  >
+                    <Link
+                      to="/about"
+                      role="menuitem"
+                      onClick={() => setHelpMenuOpen(false)}
+                      aria-current={
+                        location.pathname === "/about" ? "page" : undefined
+                      }
+                      className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-semibold transition ${
+                        location.pathname === "/about"
+                          ? "bg-stone-100 text-brand-black"
+                          : "text-stone-700 hover:bg-stone-50 hover:text-brand-black"
+                      }`}
+                    >
+                      <Users
+                        className="h-4 w-4 shrink-0"
+                        strokeWidth={1.9}
+                        aria-hidden="true"
+                      />
+                      {t("footer.aboutus")}
+                    </Link>
+                    <Link
+                      to="/contact"
+                      role="menuitem"
+                      onClick={() => setHelpMenuOpen(false)}
+                      aria-current={
+                        location.pathname === "/contact" ? "page" : undefined
+                      }
+                      className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-semibold transition ${
+                        location.pathname === "/contact"
+                          ? "bg-stone-100 text-brand-black"
+                          : "text-stone-700 hover:bg-stone-50 hover:text-brand-black"
+                      }`}
+                    >
+                      <Mail
+                        className="h-4 w-4 shrink-0"
+                        strokeWidth={1.9}
+                        aria-hidden="true"
+                      />
+                      {t("footer.contactus")}
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
 
             {/* Language Change */}
-            <div className="relative flex items-center">
-              <select
+            <div
+              ref={languageMenuRef}
+              className="relative flex items-center"
+              onMouseEnter={() => setLanguageMenuOpen(true)}
+              onMouseLeave={() => setLanguageMenuOpen(false)}
+            >
+              <button
+                type="button"
                 aria-label={t("nav.languageLabel")}
-                value={language}
-                onChange={(e) => setLanguage(e.target.value as "en" | "km")}
-                className="cursor-pointer appearance-none bg-transparent py-1 pl-1 pr-5 text-xs font-semibold text-stone-700 transition hover:text-brand-black focus:outline-none sm:text-sm"
+                aria-haspopup="menu"
+                aria-expanded={languageMenuOpen}
+                aria-controls="language-dropdown-menu"
+                onClick={() => setLanguageMenuOpen((open) => !open)}
+                className="inline-flex cursor-pointer items-center justify-center gap-1 bg-transparent py-1 pl-1 pr-1 text-xs font-semibold text-stone-700 transition hover:text-brand-black focus:outline-none sm:text-sm"
               >
-                <option value="en">EN</option>
-                <option value="km">ខ្មែរ</option>
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-500"
-                aria-hidden="true"
-              />
+                {language === "en" ? "EN" : "ខ្មែរ"}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-stone-500 transition-transform ${
+                    languageMenuOpen ? "rotate-180" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {languageMenuOpen && (
+                <div className="absolute min-w-[50px] right-0 top-full z-50">
+                  <div
+                    id="language-dropdown-menu"
+                    role="menu"
+                    aria-label={t("nav.languageLabel")}
+                    className="min-w-[40px] overflow-hidden rounded-xl border border-stone-200 bg-white py-1.5 text-center shadow-lg shadow-black/10"
+                  >
+                    {(
+                      [
+                        { value: "en", label: "EN" },
+                        { value: "km", label: "ខ្មែរ" },
+                      ] as const
+                    ).map((option) => {
+                      const selected = language === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={selected}
+                          onClick={() => {
+                            setLanguage(option.value);
+                            setLanguageMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center justify-center px-2 py-2 text-center text-sm font-semibold transition ${
+                            selected
+                              ? "bg-stone-200/70 text-brand-black"
+                              : "text-stone-700 hover:bg-stone-50 hover:text-brand-black"
+                          }`}
+                        >
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
+
+            {/* Mobile menu toggle */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              aria-label={
+                mobileMenuOpen ? t("nav.closeMenu") : t("nav.openMenu")
+              }
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-nav-menu"
+              className="inline-flex items-center justify-center p-1 text-stone-700 transition hover:text-brand-black sm:hidden"
+            >
+              {mobileMenuOpen ? (
+                <X
+                  className="h-[18px] w-[18px] max-[350px]:h-4 max-[350px]:w-4"
+                  strokeWidth={1.9}
+                  aria-hidden="true"
+                />
+              ) : (
+                <Menu
+                  className="h-[18px] w-[18px] max-[350px]:h-4 max-[350px]:w-4"
+                  strokeWidth={1.9}
+                  aria-hidden="true"
+                />
+              )}
+            </button>
           </div>
         </div>
 
-        {/* Second Bar: Navlinks (all screen sizes) */}
+        {/* Second Bar: Navlinks (tablet/desktop) */}
         <nav
           aria-label={t("nav.departments")}
-          className="bg-white"
+          className="hidden bg-white sm:block"
         >
           <div className="no-scrollbar flex h-10 w-full items-center gap-1 overflow-x-auto px-3 sm:justify-start sm:gap-2 sm:px-6 lg:h-11 lg:px-8">
             {NAV_LINKS.map((item) => {
@@ -667,6 +878,190 @@ export const Navbar: React.FC = () => {
           </div>
         </nav>
       </header>
+
+      {/* Mobile half-screen sidebar */}
+      {mobileMenuOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-40 bg-black/40 sm:hidden"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <aside
+            id="mobile-nav-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("nav.menu")}
+            className="fixed inset-y-0 right-0 z-50 flex w-1/2 min-w-[200px] max-w-[320px] flex-col bg-white shadow-2xl sm:hidden"
+          >
+            <div className="flex shrink-0 items-center justify-between border-b border-stone-200 px-3 py-3">
+              <span className="text-sm font-black tracking-tight text-brand-black">
+                {t("nav.menu")}
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label={t("nav.closeMenu")}
+                autoFocus
+                className="inline-flex items-center justify-center rounded-md p-1 text-stone-600 transition hover:bg-stone-100 hover:text-brand-black"
+              >
+                <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-2 py-3">
+              <nav aria-label={t("nav.departments")}>
+                <div className="flex flex-col gap-1">
+                  {NAV_LINKS.map((item) => {
+                    const active = isNavLinkActive(
+                      item.id,
+                      location.pathname,
+                      location.search,
+                    );
+                    return (
+                      <Link
+                        key={item.id}
+                        to={item.to}
+                        onClick={() => setMobileMenuOpen(false)}
+                        aria-current={active ? "page" : undefined}
+                        className={`rounded-lg px-2.5 py-2.5 text-sm font-extrabold transition ${
+                          active
+                            ? "bg-brand-black text-brand-volt"
+                            : "text-stone-700 hover:bg-stone-100 hover:text-brand-black"
+                        }`}
+                      >
+                        {t(item.key)}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </nav>
+
+              <div className="my-3 border-t border-stone-200" />
+
+              <nav aria-label={t("nav.account")}>
+                <div className="flex flex-col gap-1">
+                  {!loading &&
+                    (user ? (
+                      <Link
+                        to="/account"
+                        onClick={() => setMobileMenuOpen(false)}
+                        aria-current={
+                          location.pathname === "/account" ? "page" : undefined
+                        }
+                        className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-sm font-extrabold transition ${
+                          location.pathname === "/account"
+                            ? "bg-brand-black text-brand-volt"
+                            : "text-stone-700 hover:bg-stone-100 hover:text-brand-black"
+                        }`}
+                      >
+                        <UserRound
+                          className="h-4 w-4 shrink-0"
+                          strokeWidth={1.9}
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 truncate">
+                          {t("nav.account")}
+                        </span>
+                      </Link>
+                    ) : (
+                      <Link
+                        to="/login"
+                        onClick={() => setMobileMenuOpen(false)}
+                        aria-current={
+                          location.pathname === "/login" ? "page" : undefined
+                        }
+                        className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-sm font-extrabold transition ${
+                          location.pathname === "/login"
+                            ? "bg-brand-black text-brand-volt"
+                            : "text-stone-700 hover:bg-stone-100 hover:text-brand-black"
+                        }`}
+                      >
+                        <UserRound
+                          className="h-4 w-4 shrink-0"
+                          strokeWidth={1.9}
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 truncate">
+                          {t("nav.login")}
+                        </span>
+                      </Link>
+                    ))}
+
+                  <Link
+                    to="/cart"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-current={isCartPage ? "page" : undefined}
+                    className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-sm font-extrabold transition ${
+                      isCartPage
+                        ? "bg-brand-black text-brand-volt"
+                        : "text-stone-700 hover:bg-stone-100 hover:text-brand-black"
+                    }`}
+                  >
+                    <ShoppingBag
+                      className="h-4 w-4 shrink-0"
+                      strokeWidth={1.9}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                      {t("nav.cart")}
+                    </span>
+                    {totalItems > 0 && (
+                      <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-extrabold leading-none text-white">
+                        {totalItems > 99 ? "99+" : totalItems}
+                      </span>
+                    )}
+                  </Link>
+
+                  <Link
+                    to="/about"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-current={
+                      location.pathname === "/about" ? "page" : undefined
+                    }
+                    className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-sm font-extrabold transition ${
+                      location.pathname === "/about"
+                        ? "bg-brand-black text-brand-volt"
+                        : "text-stone-700 hover:bg-stone-100 hover:text-brand-black"
+                    }`}
+                  >
+                    <Users
+                      className="h-4 w-4 shrink-0"
+                      strokeWidth={1.9}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 truncate">
+                      {t("footer.aboutus")}
+                    </span>
+                  </Link>
+
+                  <Link
+                    to="/contact"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-current={
+                      location.pathname === "/contact" ? "page" : undefined
+                    }
+                    className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-sm font-extrabold transition ${
+                      location.pathname === "/contact"
+                        ? "bg-brand-black text-brand-volt"
+                        : "text-stone-700 hover:bg-stone-100 hover:text-brand-black"
+                    }`}
+                  >
+                    <Mail
+                      className="h-4 w-4 shrink-0"
+                      strokeWidth={1.9}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 truncate">
+                      {t("footer.contactus")}
+                    </span>
+                  </Link>
+                </div>
+              </nav>
+            </div>
+          </aside>
+        </>
+      )}
     </>
   );
 };
