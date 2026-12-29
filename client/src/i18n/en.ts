@@ -128,7 +128,7 @@ export const en = {
   'catalog.loadError': 'Could not load the catalog. Please try again.',
   'catalog.retry': 'Try Again',
   'catalog.offlineNotice':
-    'Live catalog is temporarily unavailable. Showing the starter catalog — checkout will work once the API is back.',
+    'Live catalog is temporarily unavailable. Please try again in a moment.',
   'catalog.resultsCount': '{count} products',
   'catalog.sort': 'Sort by',
   'catalog.sort.featured': 'Featured',
@@ -526,8 +526,6 @@ export const en = {
   'home.productsErrorBody':
     'The live store is taking a breather. Try again or browse the full catalog.',
   'home.retry': 'Try Again',
-  'home.offlineNotice':
-    'Live catalog is reconnecting — showing starter gear for now.',
   'home.emptyTitle': 'New gear is landing soon',
   'home.emptyBody':
     'No products are live right now. Check back shortly or browse the full catalog.',
@@ -738,6 +736,7 @@ export const en = {
   'reviews.inlineSummary': '{rating} | {count} reviews',
   'reviews.seeAll': 'See all reviews',
   'reviews.customerTitle': 'What Customers Are Saying',
+  'reviews.empty': 'No reviews yet. Be the first to share your experience.',
   'reviews.verified': 'Verified buyer',
   'reviews.yourReviewBadge': 'Your review',
   'reviews.writeTitle': 'Write a Review',
@@ -764,18 +763,6 @@ export const en = {
   'reviews.time.daysAgo': '{count} days ago',
   'reviews.time.weeksAgo': '{count} weeks ago',
   'reviews.time.monthsAgo': '{count} months ago',
-  'reviews.sample.1.title': 'Built for Cambodian heat',
-  'reviews.sample.1.body':
-    'Held up through a 12 km morning run in Phnom Penh. Lightweight, breathable, and zero chafing even in high humidity.',
-  'reviews.sample.2.title': 'Premium feel for the price',
-  'reviews.sample.2.body':
-    'The finishing is much better than I expected. Ordering was easy, KHQR payment worked instantly, and delivery arrived the next day.',
-  'reviews.sample.3.title': 'Solid everyday training pick',
-  'reviews.sample.3.body':
-    'Three sessions in already and it still looks brand new after a cold wash and air dry. Sizing matches the chart on this page.',
-  'reviews.sample.4.title': 'Fast delivery to the provinces',
-  'reviews.sample.4.body':
-    'Reached Siem Reap in two days with tracking updates. The color looks even better in person than in the photos.',
 
   // Shipping / returns / warranty accordions
   'accordion.eyebrow': 'Good to Know',

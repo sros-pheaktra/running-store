@@ -20,7 +20,6 @@ import { useCartStore } from "../store/cartStore";
 import {
   getAudienceLabel,
   getCategoryLabel,
-  getFallbackProducts,
   getLocalizedProductName,
   getTotalStock,
 } from "../lib/catalog";
@@ -725,7 +724,7 @@ export const Catalog: React.FC = () => {
         setProducts(data);
       } catch {
         if (cancelled) return;
-        setProducts(getFallbackProducts(fetchFilters));
+        setProducts([]);
         setApiFailed(true);
       } finally {
         if (!cancelled) setLoading(false);

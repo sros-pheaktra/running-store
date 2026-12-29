@@ -129,7 +129,7 @@ export const km: Record<TranslationKey, string> = {
   'catalog.loadError': 'មិនអាចផ្ទុកកាតាឡុកបានទេ។ សូមព្យាយាមម្តងទៀត។',
   'catalog.retry': 'ព្យាយាមម្តងទៀត',
   'catalog.offlineNotice':
-    'កាតាឡុកផ្ទាល់មិនអាចប្រើបានជាបណ្តោះអាសន្នទេ។ កំពុងបង្ហាញកាតាឡុកគំរូ — ការបង់ប្រាក់នឹងដំណើរការនៅពេល API ត្រឡប់មកវិញ។',
+    'កាតាឡុកផ្ទាល់មិនអាចប្រើបានជាបណ្តោះអាសន្នទេ។ សូមព្យាយាមម្តងទៀតបន្តិចទៀត។',
   'catalog.resultsCount': 'ផលិតផល {count}',
   'catalog.sort': 'តម្រៀបតាម',
   'catalog.sort.featured': 'ពិសេស',
@@ -532,7 +532,6 @@ export const km: Record<TranslationKey, string> = {
   'home.productsErrorBody':
     'ហាងផ្ទាល់កំពុងសម្រាកបន្តិច។ សូមព្យាយាមម្តងទៀត ឬមើលកាតាឡុកទាំងអស់។',
   'home.retry': 'ព្យាយាមម្តងទៀត',
-  'home.offlineNotice': 'កាតាឡុកផ្ទាល់កំពុងភ្ជាប់ឡើងវិញ — បង្ហាញសម្ភារៈគំរូជាបណ្តោះអាសន្ន។',
   'home.emptyTitle': 'សម្ភារៈថ្មីនឹងមកដល់ឆាប់ៗ',
   'home.emptyBody':
     'មិនទាន់មានផលិតផលបង្ហាញនៅពេលនេះទេ។ សូមត្រឡប់មកមើលឆាប់ៗ ឬចូលមើលកាតាឡុកទាំងអស់។',
@@ -744,6 +743,7 @@ export const km: Record<TranslationKey, string> = {
   'reviews.inlineSummary': '{rating} | {count} មតិ',
   'reviews.seeAll': 'មើលមតិទាំងអស់',
   'reviews.customerTitle': 'អ្វីដែលអតិថិជនកំពុងនិយាយ',
+  'reviews.empty': 'មិនទាន់មានមតិនៅឡើយទេ។ សូមចែករំលែកបទពិសោធន៍របស់អ្នកជាមុនគេ។',
   'reviews.verified': 'អ្នកទិញដែលបានផ្ទៀងផ្ទាត់',
   'reviews.yourReviewBadge': 'មតិរបស់អ្នក',
   'reviews.writeTitle': 'សរសេរមតិ',
@@ -768,18 +768,6 @@ export const km: Record<TranslationKey, string> = {
   'reviews.time.daysAgo': '{count} ថ្ងៃមុន',
   'reviews.time.weeksAgo': '{count} សប្តាហ៍មុន',
   'reviews.time.monthsAgo': '{count} ខែមុន',
-  'reviews.sample.1.title': 'សម្រាប់អាកាសធាតុក្តៅកម្ពុជា',
-  'reviews.sample.1.body':
-    'ប្រើបានល្អពេញមួយការរត់ព្រឹក ១២ គីឡូម៉ែត្រនៅភ្នំពេញ។ ស្រាល ខ្យល់ចេញល្អ និងគ្មានការឈឺចាប់ស្បែកទោះសើមខ្លាំង។',
-  'reviews.sample.2.title': 'គុណភាពល្អធៀបនឹងតម្លៃ',
-  'reviews.sample.2.body':
-    'ការដេរនិងការបញ្ចប់ល្អជាងអ្វីដែលខ្ញុំរំពឹង។ ការបញ្ជាទិញងាយស្រួល បង់ប្រាក់តាម KHQR បានភ្លាមៗ ហើយដឹកជញ្ជូនដល់ថ្ងៃបន្ទាប់។',
-  'reviews.sample.3.title': 'សម្រាប់ការហាត់ប្រចាំថ្ងៃ',
-  'reviews.sample.3.body':
-    'ហាត់បានបីដងហើយ នៅតែដូចថ្មីក្រោយបោកទឹកត្រជាក់ និងហាលខ្យល់។ ទំហំត្រូវនឹងតារាងនៅលើទំព័រនេះ។',
-  'reviews.sample.4.title': 'ដឹកជញ្ជូនលឿនទៅតាមខេត្ត',
-  'reviews.sample.4.body':
-    'ដល់សៀមរាបក្នុងរយៈពេលពីរថ្ងៃ ជាមួយព័ត៌មានតាមដាន។ ពណ៌ស្រស់ស្អាតជាងក្នុងរូបថតទៀត។',
 
   // Shipping / returns / warranty accordions
   'accordion.eyebrow': 'គួរដឹង',

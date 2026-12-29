@@ -28,7 +28,6 @@ import { useLanguage } from "../context/LanguageContext";
 import {
   getAudienceLabel,
   getCategoryLabel,
-  getFallbackProducts,
   getLocalizedDescription,
   getLocalizedProductName,
   getTotalStock,
@@ -636,12 +635,12 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     [product, selectedColor],
   );
   const reviewSummary = useMemo(
-    () => getReviewSummaryWithLive(product, liveReviews),
-    [product, liveReviews],
+    () => getReviewSummaryWithLive(liveReviews),
+    [liveReviews],
   );
   const customerReviews = useMemo(
-    () => mergeCustomerReviews(product, liveReviews, language),
-    [product, liveReviews, language],
+    () => mergeCustomerReviews(liveReviews, language),
+    [liveReviews, language],
   );
   useEffect(() => {
     setQuantity(1);
@@ -890,30 +889,32 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 {localizedName}
               </h1>
 
-              {/* 3. Star review summary */}
-              <a
-                href="#reviews"
-                className="mt-3 inline-flex items-center gap-2 rounded-md text-sm font-semibold text-stone-700 hover:text-brand-black"
-                aria-label={t("reviews.ratingLabel", {
-                  rating: reviewSummary.rating.toFixed(1),
-                })}
-              >
-                <span className="flex items-center" aria-hidden="true">
-                  <Star
-                    className={`h-4 w-4 ${
-                      Math.round(reviewSummary.rating) >= 1
-                        ? "fill-brand-orange text-brand-orange"
-                        : "fill-stone-200 text-stone-200"
-                    }`}
-                  />
-                </span>
-                <span className="text-sm font-bold text-stone-600">
-                  {t("reviews.inlineSummary", {
+              {/* 3. Star review summary (only when real reviews exist) */}
+              {reviewSummary.count > 0 ? (
+                <a
+                  href="#reviews"
+                  className="mt-3 inline-flex items-center gap-2 rounded-md text-sm font-semibold text-stone-700 hover:text-brand-black"
+                  aria-label={t("reviews.ratingLabel", {
                     rating: reviewSummary.rating.toFixed(1),
-                    count: reviewSummary.count,
                   })}
-                </span>
-              </a>
+                >
+                  <span className="flex items-center" aria-hidden="true">
+                    <Star
+                      className={`h-4 w-4 ${
+                        Math.round(reviewSummary.rating) >= 1
+                          ? "fill-brand-orange text-brand-orange"
+                          : "fill-stone-200 text-stone-200"
+                      }`}
+                    />
+                  </span>
+                  <span className="text-sm font-bold text-stone-600">
+                    {t("reviews.inlineSummary", {
+                      rating: reviewSummary.rating.toFixed(1),
+                      count: reviewSummary.count,
+                    })}
+                  </span>
+                </a>
+              ) : null}
 
               {/* 4. Description (no header) */}
               <p className="mt-4 text-sm leading-7 text-stone-600 sm:text-[15px]">
@@ -1454,54 +1455,60 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 </form>
               )}
 
-              <div className="mt-5 divide-y divide-stone-200/80">
-                {customerReviews.map((review) => (
-                  <article
-                    key={review.id}
-                    className="py-5 first:pt-1 last:pb-0"
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <time className="text-[11px] font-medium text-stone-500">
-                        {review.timeLabel}
-                      </time>
+              {customerReviews.length === 0 ? (
+                <p className="mt-5 rounded-2xl border border-dashed border-stone-300 bg-stone-50/60 p-5 text-sm font-semibold text-stone-500">
+                  {t("reviews.empty")}
+                </p>
+              ) : (
+                <div className="mt-5 divide-y divide-stone-200/80">
+                  {customerReviews.map((review) => (
+                    <article
+                      key={review.id}
+                      className="py-5 first:pt-1 last:pb-0"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <time className="text-[11px] font-medium text-stone-500">
+                          {review.timeLabel}
+                        </time>
 
-                      <span
-                        className="flex shrink-0 items-center gap-0.5"
-                        role="img"
-                        aria-label={t("reviews.ratingLabel", {
-                          rating: review.rating,
-                        })}
-                      >
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <Star
-                            key={star}
-                            className={`h-3.5 w-3.5 ${
-                              star <= review.rating
-                                ? "fill-brand-orange text-brand-orange"
-                                : "fill-stone-200 text-stone-200"
-                            }`}
-                            aria-hidden="true"
-                          />
-                        ))}
-                      </span>
-                    </div>
+                        <span
+                          className="flex shrink-0 items-center gap-0.5"
+                          role="img"
+                          aria-label={t("reviews.ratingLabel", {
+                            rating: review.rating,
+                          })}
+                        >
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <Star
+                              key={star}
+                              className={`h-3.5 w-3.5 ${
+                                star <= review.rating
+                                  ? "fill-brand-orange text-brand-orange"
+                                  : "fill-stone-200 text-stone-200"
+                              }`}
+                              aria-hidden="true"
+                            />
+                          ))}
+                        </span>
+                      </div>
 
-                    <p className="mt-2.5 text-sm font-bold text-brand-black">
-                      {review.author}
-                    </p>
+                      <p className="mt-2.5 text-sm font-bold text-brand-black">
+                        {review.author}
+                      </p>
 
-                    {(review.title || review.titleKey) && (
-                      <h3 className="mt-1 text-sm font-bold text-brand-black">
-                        {review.title ?? t(review.titleKey)}
-                      </h3>
-                    )}
+                      {review.title && (
+                        <h3 className="mt-1 text-sm font-bold text-brand-black">
+                          {review.title}
+                        </h3>
+                      )}
 
-                    <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-stone-600">
-                      {review.body ?? t(review.bodyKey)}
-                    </p>
-                  </article>
-                ))}
-              </div>
+                      <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-stone-600">
+                        {review.body}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -1629,35 +1636,13 @@ export const ProductDetail: React.FC = () => {
         try {
           catalog = await api.getProducts();
         } catch {
-          catalog = getFallbackProducts();
+          catalog = [];
         }
         if (cancelled) return;
-        if (!catalog || catalog.length === 0) catalog = getFallbackProducts();
-
-        if (catalog.length <= 1) {
-          const merged = [...catalog];
-          for (const item of getFallbackProducts()) {
-            if (
-              item.id !== data.id &&
-              !merged.some((existing) => existing.id === item.id)
-            ) {
-              merged.push(item);
-            }
-          }
-          catalog = merged;
-        }
         setRelatedProducts(pickRelatedProducts(data, catalog));
       } catch (err) {
         if (cancelled) return;
-        const fallback = getFallbackProducts().find((item) => item.id === id);
-        if (fallback) {
-          setProduct(fallback);
-          setRelatedProducts(
-            pickRelatedProducts(fallback, getFallbackProducts()),
-          );
-        } else {
-          setError(err instanceof Error ? err.message : "load-failed");
-        }
+        setError(err instanceof Error ? err.message : "load-failed");
       } finally {
         if (!cancelled) setLoading(false);
       }

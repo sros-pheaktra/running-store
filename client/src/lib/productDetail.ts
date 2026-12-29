@@ -34,17 +34,12 @@ export interface CustomerReview {
   id: string;
   author: string;
   rating: number;
-  titleKey: TranslationKey;
-  bodyKey: TranslationKey;
-  timeKey: TranslationKey;
-  timeCount: number;
   size: string;
   color: string;
   fitVerdict: FitVerdict;
-  /** Present for real DB-backed reviews submitted by signed-in shoppers. */
-  title?: string;
-  body?: string;
-  timeLabel?: string;
+  title: string;
+  body: string;
+  timeLabel: string;
   isUserReview?: boolean;
 }
 
@@ -259,75 +254,6 @@ export function getFitProfile(product: Product): FitProfile {
   return { verdict, percentages };
 }
 
-export function getReviewSummary(product: Product): ReviewSummary {
-  const seed = hashString(product.id || product.name);
-  const rating = Number((4.4 + (seed % 6) * 0.1).toFixed(1));
-  const count = 48 + (seed % 173);
-  const five = Math.round(60 + (rating - 4.4) * 35);
-  const four = Math.round(22 - (rating - 4.4) * 10);
-  const three = Math.max(2, 100 - five - four - 5);
-  const tail = Math.max(0, 100 - five - four - three);
-  const two = Math.floor(tail * 0.6);
-  const one = Math.max(0, tail - two);
-  return {
-    rating,
-    count,
-    distribution: { 5: five, 4: four, 3: three, 2: two, 1: one },
-  };
-}
-
-const REVIEW_AUTHORS = ['Sokha M.', 'Dara K.', 'Bopha L.', 'Vichea T.'];
-
-export function getCustomerReviews(product: Product): CustomerReview[] {
-  const seed = hashString(`${product.id}:customer-reviews`);
-  const fitVerdict = getFitProfile(product).verdict;
-  const carriedSizes = buildSizeChartRows(product)
-    .filter((row) => row.carried)
-    .map((row) => row.size);
-  const sizes = carriedSizes.length > 0 ? carriedSizes : ['OS'];
-  const colors = getColorways(product).map((colorway) => colorway.color);
-  const colorOptions = colors.length > 0 ? colors : [''];
-
-  const templates: Array<{
-    rating: number;
-    timeKey: TranslationKey;
-    timeCount: number;
-    verdict: FitVerdict;
-  }> = [
-    {
-      rating: 5,
-      timeKey: 'reviews.time.daysAgo',
-      timeCount: 4 + (seed % 5),
-      verdict: fitVerdict,
-    },
-    {
-      rating: 5,
-      timeKey: 'reviews.time.weeksAgo',
-      timeCount: 2 + ((seed >> 2) % 2),
-      verdict: 'true',
-    },
-    {
-      rating: 4,
-      timeKey: 'reviews.time.weeksAgo',
-      timeCount: 3 + ((seed >> 3) % 3),
-      verdict: fitVerdict,
-    },
-  ];
-
-  return templates.map((template, index) => ({
-    id: `${product.id}-review-${index + 1}`,
-    author: REVIEW_AUTHORS[(seed + index) % REVIEW_AUTHORS.length],
-    rating: template.rating,
-    titleKey: `reviews.sample.${index + 1}.title` as TranslationKey,
-    bodyKey: `reviews.sample.${index + 1}.body` as TranslationKey,
-    timeKey: template.timeKey,
-    timeCount: template.timeCount,
-    size: sizes[(seed + index) % sizes.length],
-    color: colorOptions[(seed + index) % colorOptions.length],
-    fitVerdict: template.verdict,
-  }));
-}
-
 export function formatReviewDate(iso: string, language: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
@@ -342,20 +268,15 @@ export function formatReviewDate(iso: string, language: string): string {
   }
 }
 
-/** Real submitted reviews first, followed by the localized sample cards. */
+/** Real DB-backed reviews submitted by signed-in shoppers. */
 export function mergeCustomerReviews(
-  product: Product,
   liveReviews: ProductReview[],
   language: string
 ): CustomerReview[] {
-  const real: CustomerReview[] = liveReviews.map((review) => ({
+  return liveReviews.map((review) => ({
     id: `live-${review.id}`,
     author: review.author_name || 'Runner',
     rating: Math.min(5, Math.max(1, Number(review.rating) || 5)),
-    titleKey: 'reviews.sample.1.title',
-    bodyKey: 'reviews.sample.1.body',
-    timeKey: 'reviews.time.daysAgo',
-    timeCount: 0,
     size: review.size || 'OS',
     color: review.color || '',
     fitVerdict: (['small', 'true', 'large'].includes(review.fit_verdict)
@@ -366,47 +287,22 @@ export function mergeCustomerReviews(
     timeLabel: formatReviewDate(review.created_at, language),
     isUserReview: true,
   }));
-  const samples = getCustomerReviews(product).map((review) => {
-    const daysAgo =
-      review.timeKey === 'reviews.time.weeksAgo'
-        ? review.timeCount * 7
-        : review.timeCount;
-    const date = new Date();
-    date.setDate(date.getDate() - daysAgo);
-    return {
-      ...review,
-      timeLabel: formatReviewDate(date.toISOString(), language),
-    };
-  });
-  return [...real, ...samples];
 }
 
-/** Blends submitted reviews into the baseline rating summary and distribution. */
+/** Rating summary and distribution calculated only from real submitted reviews. */
 export function getReviewSummaryWithLive(
-  product: Product,
   liveReviews: ProductReview[]
 ): ReviewSummary {
-  const baseline = getReviewSummary(product);
-  const counts: Record<1 | 2 | 3 | 4 | 5, number> = {
-    5: Math.round((baseline.distribution[5] / 100) * baseline.count),
-    4: Math.round((baseline.distribution[4] / 100) * baseline.count),
-    3: Math.round((baseline.distribution[3] / 100) * baseline.count),
-    2: Math.round((baseline.distribution[2] / 100) * baseline.count),
-    1: Math.round((baseline.distribution[1] / 100) * baseline.count),
-  };
-
-  let liveRatingSum = 0;
+  const counts: Record<1 | 2 | 3 | 4 | 5, number> = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+  let ratingSum = 0;
   for (const review of liveReviews) {
     const rating = Math.min(5, Math.max(1, Math.round(Number(review.rating) || 5))) as 1 | 2 | 3 | 4 | 5;
     counts[rating] += 1;
-    liveRatingSum += rating;
+    ratingSum += rating;
   }
 
-  const count = baseline.count + liveReviews.length;
-  const rating =
-    count > 0
-      ? Number(((baseline.rating * baseline.count + liveRatingSum) / count).toFixed(1))
-      : 0;
+  const count = liveReviews.length;
+  const rating = count > 0 ? Number((ratingSum / count).toFixed(1)) : 0;
   const distribution = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 } as Record<1 | 2 | 3 | 4 | 5, number>;
   if (count > 0) {
     ([1, 2, 3, 4, 5] as const).forEach((star) => {
@@ -416,12 +312,10 @@ export function getReviewSummaryWithLive(
   return { rating, count, distribution };
 }
 
-/** Blends submitted fit verdicts into the baseline fit-feedback percentages. */
+/** Fit feedback calculated only from real submitted reviews. */
 export function getFitPercentagesWithLive(
-  product: Product,
   liveReviews: ProductReview[]
 ): Record<FitVerdict, number> {
-  const base = getFitProfile(product).percentages;
   const votes: Record<FitVerdict, number> = { small: 0, true: 0, large: 0 };
   for (const review of liveReviews) {
     const verdict = (['small', 'true', 'large'].includes(review.fit_verdict)
@@ -429,15 +323,10 @@ export function getFitPercentagesWithLive(
       : 'true') as FitVerdict;
     votes[verdict] += 1;
   }
-  const weight = 4; // Each real review carries meaningful weight over baseline.
-  const raw = {
-    small: base.small + votes.small * weight,
-    true: base.true + votes.true * weight,
-    large: base.large + votes.large * weight,
-  };
-  const total = raw.small + raw.true + raw.large || 1;
-  const small = Math.round((raw.small / total) * 100);
-  const large = Math.round((raw.large / total) * 100);
+  const total = votes.small + votes.true + votes.large;
+  if (!total) return { small: 0, true: 0, large: 0 };
+  const small = Math.round((votes.small / total) * 100);
+  const large = Math.round((votes.large / total) * 100);
   return { small, true: Math.max(0, 100 - small - large), large };
 }
 

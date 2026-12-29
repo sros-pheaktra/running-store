@@ -19,7 +19,7 @@ import {
 import { api } from "../services/api";
 import { supabase } from "../lib/supabase";
 import { AnnouncementItem, Product } from "../types";
-import { getCategoryLabel, getFallbackProducts } from "../lib/catalog";
+import { getCategoryLabel } from "../lib/catalog";
 import { useCartStore } from "../store/cartStore";
 import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
@@ -115,8 +115,7 @@ const SearchField: React.FC = () => {
         const data = await api.getProducts({ search: trimmed });
         if (!cancelled) setResults(data.slice(0, 8));
       } catch {
-        if (!cancelled)
-          setResults(getFallbackProducts({ search: trimmed }).slice(0, 8));
+        if (!cancelled) setResults([]);
       } finally {
         if (!cancelled) setSearching(false);
       }

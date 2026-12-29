@@ -39,11 +39,7 @@ import { formatEventSchedule } from "../lib/eventSchedule";
 import { HomeContent, Product } from "../types";
 import { useCartStore } from "../store/cartStore";
 import { useLanguage } from "../context/LanguageContext";
-import {
-  getCategoryLabel,
-  getFallbackProducts,
-  HOME_COLLECTIONS,
-} from "../lib/catalog";
+import { getCategoryLabel, HOME_COLLECTIONS } from "../lib/catalog";
 import { Footer } from "../components/Footer";
 import { RunnerKitSection } from "../components/RunnerKit";
 
@@ -216,7 +212,6 @@ export const Home: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState<string | null>(null);
-  const [usingFallback, setUsingFallback] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -256,22 +251,10 @@ export const Home: React.FC = () => {
           (product) => product.is_active !== false,
         );
         setProducts(activeProducts.slice(0, FEATURED_LIMIT));
-        setUsingFallback(false);
       } catch (err: any) {
         if (cancelled) return;
-        const fallback = getFallbackProducts({ sort: "newest" }).slice(
-          0,
-          FEATURED_LIMIT,
-        );
-        if (fallback.length > 0) {
-          setProducts(fallback);
-          setUsingFallback(true);
-          setProductsError(null);
-        } else {
-          setProducts([]);
-          setUsingFallback(false);
-          setProductsError(err?.message || t("home.productsErrorTitle"));
-        }
+        setProducts([]);
+        setProductsError(err?.message || t("home.productsErrorTitle"));
       } finally {
         if (!cancelled) setProductsLoading(false);
       }
@@ -490,15 +473,6 @@ export const Home: React.FC = () => {
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
-
-          {usingFallback && !productsLoading && (
-            <div
-              role="status"
-              className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-relaxed text-amber-900"
-            >
-              {t("home.offlineNotice")}
-            </div>
-          )}
 
           {productsLoading ? (
             <div aria-busy="true" aria-live="polite">

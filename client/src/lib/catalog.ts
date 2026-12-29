@@ -1,6 +1,5 @@
 import { hasTranslation, Language, TranslationKey } from '../i18n';
 import { Product } from '../types';
-import { FALLBACK_PRODUCTS } from '../data/fallbackProducts';
 
 type TranslateFn = (key: TranslationKey) => string;
 
@@ -47,59 +46,6 @@ export interface CatalogFilters {
   audience?: string;
   sort?: string;
   search?: string;
-}
-
-/** Offline-safe starter catalog used when the API/database is unreachable. */
-export function getFallbackProducts(filters: CatalogFilters = {}): Product[] {
-  const search = filters.search?.trim().toLowerCase();
-  const categories =
-    filters.categories && filters.categories.length > 0
-      ? filters.categories
-      : filters.category
-        ? [filters.category]
-        : [];
-  const audiences = (filters.audience || '')
-    .split(',')
-    .map((value) => value.trim())
-    .filter(Boolean);
-
-  const results = FALLBACK_PRODUCTS.filter((product) => {
-    if (!product.is_active) return false;
-    if (filters.department && product.department !== filters.department.toUpperCase()) {
-      return false;
-    }
-    if (categories.length > 0 && !categories.includes(product.category)) return false;
-    if (audiences.length > 0) {
-      const productAudience = product.audience || 'Unisex';
-      const audienceMatches = audiences.some((audience) =>
-        audience === 'Men' || audience === 'Women'
-          ? productAudience === audience || productAudience === 'Unisex'
-          : productAudience === audience
-      );
-      if (!audienceMatches) return false;
-    }
-    if (search) {
-      const haystack = [
-        product.name,
-        product.description,
-        product.description_km,
-        product.category,
-        product.audience,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-      if (!haystack.includes(search)) return false;
-    }
-    return true;
-  });
-
-  if (filters.sort === 'newest') {
-    return [...results].sort(
-      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
-  }
-  return results;
 }
 
 /** Maps the four Home category tiles to catalog query strings. */
