@@ -57,15 +57,6 @@ export const TelegramShell: React.FC<{ children: React.ReactNode }> = ({ childre
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-brand-black">
-      {telegramError && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700"
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>Sign-in failed: {telegramError}</span>
-        </div>
-      )}
 
       <header className="sticky top-0 z-40 flex items-center justify-between border-b border-stone-100 bg-white/95 px-4 py-3 backdrop-blur">
         <div className="flex items-center gap-2">
