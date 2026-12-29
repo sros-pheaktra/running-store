@@ -44,45 +44,73 @@ export function verifyTelegramInitData(
     return null;
   }
 
-  const dataCheckString = [...params.entries()]
-    .filter(([key]) => key !== 'hash' && key !== 'signature')
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([key, value]) => `${key}=${value}`)
-    .join('\n');
+  const buildDataCheckString = (entries: Array<[string, string]>) =>
+    entries
+      .slice()
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([key, value]) => `${key}=${value}`)
+      .join('\n');
+
+  const allEntries = [...params.entries()];
+  // Classic hash validation excludes `hash`. Older/newer Telegram clients differ
+  // on whether `signature` is included in the hash input, so accept both forms.
+  const hashCandidates = [
+    buildDataCheckString(allEntries.filter(([key]) => key !== 'hash')),
+    buildDataCheckString(
+      allEntries.filter(([key]) => key !== 'hash' && key !== 'signature')
+    ),
+  ];
+  // Third-party signature validation excludes both `hash` and `signature`.
+  const signatureDataCheckString = buildDataCheckString(
+    allEntries.filter(([key]) => key !== 'hash' && key !== 'signature')
+  );
 
   let valid = false;
 
   if (hash) {
-    const expected = crypto
-      .createHmac('sha256', botToken)
-      .update(dataCheckString)
-      .digest('hex');
+    // Official algorithm:
+    // secret_key = HMAC_SHA256(key="WebAppData", message=bot_token)
+    // hash = hex(HMAC_SHA256(key=secret_key, message=data_check_string))
+    const secretKey = crypto
+      .createHmac('sha256', Buffer.from('WebAppData'))
+      .update(botToken)
+      .digest();
     const provided = Buffer.from(hash, 'hex');
-    const expectedBuf = Buffer.from(expected, 'hex');
-    if (provided.length === expectedBuf.length && crypto.timingSafeEqual(provided, expectedBuf)) {
-      valid = true;
+    if (provided.length === 32) {
+      for (const dataCheckString of hashCandidates) {
+        const expected = crypto
+          .createHmac('sha256', secretKey)
+          .update(dataCheckString)
+          .digest();
+        if (expected.length === provided.length && crypto.timingSafeEqual(expected, provided)) {
+          valid = true;
+          break;
+        }
+      }
     }
   }
 
   if (!valid && signature) {
     try {
-      // secret_key = HMAC_SHA256("WebAppData", bot_token); Ed25519 public key derived from it.
-      const secretKey = crypto
-        .createHmac('sha256', Buffer.from('WebAppData'))
-        .update(botToken)
-        .digest();
-      const pkcs8Prefix = Buffer.from('302e020100300506032b657004220420', 'hex');
-      const privateKey = crypto.createPrivateKey({
-        key: Buffer.concat([pkcs8Prefix, secretKey]),
+      // Official third-party validation:
+      // data_check_string = "{bot_id}:WebAppData\n" + sorted fields except hash/signature
+      // signature = base64url(Ed25519 sign by Telegram's fixed production public key)
+      const botId = botToken.split(':')[0];
+      if (!/^\d+$/.test(botId)) return null;
+      const telegramPublicKeyHex =
+        'e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d';
+      const spkiPrefix = Buffer.from('302a300506032b6570032100', 'hex');
+      const publicKey = crypto.createPublicKey({
+        key: Buffer.concat([spkiPrefix, Buffer.from(telegramPublicKeyHex, 'hex')]),
         format: 'der',
-        type: 'pkcs8',
+        type: 'spki',
       });
-      const publicKey = crypto.createPublicKey(privateKey);
+      const signatureData = `${botId}:WebAppData\n${signatureDataCheckString}`;
       valid = crypto.verify(
         null,
-        Buffer.from(dataCheckString),
+        Buffer.from(signatureData),
         publicKey,
-        Buffer.from(signature, 'hex')
+        Buffer.from(signature, 'base64url')
       );
     } catch {
       valid = false;
