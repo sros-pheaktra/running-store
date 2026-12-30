@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Product, ProductVariant } from "../types";
-
+import { useLanguage } from "../context/LanguageContext";
 interface KitHotspot {
   id: string;
   label: string;
@@ -177,6 +177,7 @@ export function RunnerKitSection({
       ),
     []
   );
+  const { t } = useLanguage();
 
   useEffect(() => {
     if (productIds.length === 0) return;
@@ -238,9 +239,9 @@ export function RunnerKitSection({
         <div className="px-3 pt-6 text-center sm:px-8 sm:pt-8">
           <h2
             id="kit-section-heading"
-            className="text-3xl font-black tracking-tight text-brand-black sm:text-5xl lg:text-6xl"
+            className="text-3xl font-black tracking-tight text-brand-black sm:text-5xl lg:text-6xl uppercase"
           >
-            GEAR UP FOR EVERY RUN
+            {t('home.GearUp')}
           </h2>
         </div>
 

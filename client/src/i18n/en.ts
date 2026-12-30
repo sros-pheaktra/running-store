@@ -567,6 +567,7 @@ export const en = {
   'favorite.remove': 'Remove from Favorites',
   'favorite.added': 'Added to favorites',
   'favorite.removed': 'Removed from favorites',
+  'home.GearUp': "Gear Up Every Run",
 
   // Favorites page
   'favorites.eyebrow': 'Saved For Your Next Run',
@@ -644,7 +645,7 @@ export const en = {
   'footer.payments': 'Accepted Payments',
   'footer.securePay': 'Secure checkout via Bakong KHQR',
   'footer.rights': 'All rights reserved.',
-  'footer.followUs': 'Follow the crew',
+  'footer.followUs': 'Follow us',
   'footer.apparel' : 'Apparel',
   'footer.footwear' : 'Footwear',
   'footer.accessories' : 'Accessories',

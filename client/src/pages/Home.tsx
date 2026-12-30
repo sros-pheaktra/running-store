@@ -811,6 +811,42 @@ export const Home: React.FC = () => {
         </div>
       </section>
 
+      {/* 6. Bottom CTA */}
+      <section
+        aria-labelledby="home-cta-heading"
+        className="relative w-full overflow-hidden pb-12 sm:pb-14 xl:pb-20 text-brand-black"
+      >
+        <h2 id="home-cta-heading" className="sr-only">
+          {t("home.cta.title")}
+        </h2>
+        <div className="flex w-max animate-marquee-horizontal">
+          {Array.from({ length: 8 }).map((_, index) => (
+            <div
+              key={index}
+              aria-hidden={index > 0 ? "true" : undefined}
+              className="flex shrink-0 items-center gap-5 pr-5 sm:gap-8 sm:pr-8"
+            >
+              <Link
+                to="/"
+                aria-label="Glit home"
+                tabIndex={index > 0 ? -1 : undefined}
+                className="shrink-0 transition hover:opacity-80"
+              >
+                <img
+                  src="/glit-logo.svg"
+                  alt=""
+                  className="h-12 w-auto object-contain sm:h-20 lg:h-24"
+                />
+              </Link>
+              <span className="whitespace-nowrap text-2xl font-black leading-tight tracking-tight sm:text-5xl lg:text-7xl">
+                {t("home.cta.title")}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+
       {/* 5. Mid-page promo banner */}
       <section className="w-full px-4 pb-14 sm:px-6 sm:pb-16 lg:px-10 lg:pb-20 xl:px-16">
         <div className="mx-auto w-full max-w-[1600px]">
@@ -977,41 +1013,7 @@ export const Home: React.FC = () => {
         </div>
       </section>
 
-      {/* 6. Bottom CTA */}
-      <section
-        aria-labelledby="home-cta-heading"
-        className="relative w-full overflow-hidden bg-brand-black py-10 text-white sm:py-12 lg:py-14"
-      >
-        <h2 id="home-cta-heading" className="sr-only">
-          {t("home.cta.title")}
-        </h2>
-        <div className="flex w-max animate-marquee-horizontal">
-          {Array.from({ length: 8 }).map((_, index) => (
-            <div
-              key={index}
-              aria-hidden={index > 0 ? "true" : undefined}
-              className="flex shrink-0 items-center gap-5 pr-5 sm:gap-8 sm:pr-8"
-            >
-              <Link
-                to="/"
-                aria-label="Glit home"
-                tabIndex={index > 0 ? -1 : undefined}
-                className="shrink-0 transition hover:opacity-80"
-              >
-                <img
-                  src="/glit-logo-white.svg"
-                  alt=""
-                  className="h-12 w-auto object-contain sm:h-20 lg:h-24"
-                />
-              </Link>
-              <span className="whitespace-nowrap text-2xl font-black leading-tight tracking-tight sm:text-5xl lg:text-7xl">
-                {t("home.cta.title")}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
-
+      
       <Footer />
     </div>
   );

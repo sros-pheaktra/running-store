@@ -573,6 +573,7 @@ export const km: Record<TranslationKey, string> = {
   'favorite.remove': 'ដកចេញពីចូលចិត្ត',
   'favorite.added': 'បានបន្ថែមទៅបញ្ជីចូលចិត្ត',
   'favorite.removed': 'បានដកចេញពីបញ្ជីចូលចិត្ត',
+  'home.GearUp': "ត្រៀមខ្លួនសម្រាប់គ្រប់ការរត់",
 
   // Favorites page
   'favorites.eyebrow': 'រក្សាទុកសម្រាប់ការរត់បន្ទាប់របស់អ្នក',
@@ -627,7 +628,7 @@ export const km: Record<TranslationKey, string> = {
 
   // Home bottom CTA
   'home.cta.eyebrow': 'ត្រៀមរត់ហើយមែនទេ?',
-  'home.cta.title': 'គីឡូម៉ែត្របន្ទាប់របស់អ្នកចាប់ផ្តើមជាមួយសម្ភារៈត្រឹមត្រូវ។',
+  'home.cta.title': 'គីឡូម៉ែត្របន្ទាប់របស់អ្នកចាប់ផ្តើមជាមួយសម្ភារៈត្រឹមត្រូវ',
   'home.cta.body':
     'ទិញបណ្តុំទំនិញទាំងអស់ ឬទាក់ទងក្រុមការងារយើងសម្រាប់ទំហំ ការដឹកជញ្ជូន និងជំនួយការបញ្ជាទិញ។',
   'home.cta.shop': 'ទិញសម្ភារៈទាំងអស់',
@@ -650,8 +651,8 @@ export const km: Record<TranslationKey, string> = {
   'footer.hours': 'ច័ន្ទ–អាទិត្យ · ៨:០០–២២:០០',
   'footer.payments': 'ការទូទាត់ដែលទទួលយក',
   'footer.securePay': "ការទូទាត់សុវត្ថិភាពតាម Bakong KHQR",
-  'footer.rights': 'រក្សាសិទ្ធិគ្រប់យ៉ាង។',
-  'footer.followUs': 'តាមដានសហគមន៍យើង',
+  'footer.rights': 'រក្សាសិទ្ធិគ្រប់យ៉ាង',
+  'footer.followUs': 'តាមដានយើង',
   'footer.apparel' : 'សម្លៀកបំពាក់',
   'footer.footwear' : 'Footwear',
   'footer.accessories' : 'សម្ភារៈ',
