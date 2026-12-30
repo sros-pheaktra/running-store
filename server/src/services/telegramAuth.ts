@@ -179,8 +179,23 @@ export function verifyTelegramWebLogin(
  * Maps a verified Telegram user to a Supabase Auth user and returns a one-time
  * magic-link token hash that the client exchanges for a real Supabase session.
  */
+async function findUserByEmail(email: string) {
+  const normalized = email.trim().toLowerCase();
+  const perPage = 1000;
+  for (let page = 1; page <= 100; page += 1) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage });
+    if (error) throw new Error(error.message);
+    const users = data?.users || [];
+    const match = users.find((user) => String(user.email || '').toLowerCase() === normalized);
+    if (match) return match;
+    if (users.length < perPage) return null;
+  }
+  return null;
+}
+
 async function issueTelegramSession(tgUser: TelegramInitUser) {
-  const email = `tg${tgUser.id}@telegram.local`;
+  const email = `${tgUser.id}@glit.store`;
+  const legacyEmail = `tg${tgUser.id}@telegram.local`;
   const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ').trim();
   const metadata = {
     full_name: fullName || tgUser.first_name,
@@ -189,42 +204,51 @@ async function issueTelegramSession(tgUser: TelegramInitUser) {
     telegram_photo_url: tgUser.photo_url || null,
   };
 
-  // Generate a magic link for the linked email. If GoTrue requires the user to
-  // exist first, create it and retry.
-  let linkResult = await supabaseAdmin.auth.admin.generateLink({
-    type: 'magiclink',
-    email,
-    options: { data: metadata },
-  });
+  // Find the Telegram-linked account. Existing `@telegram.local` accounts are
+  // migrated to the new `<telegram_id>@glit.store` address on their next login.
+  let existingUser = await findUserByEmail(email);
+  if (!existingUser) {
+    const legacyUser = await findUserByEmail(legacyEmail);
+    if (legacyUser) {
+      const { data: migrated, error: migrateError } =
+        await supabaseAdmin.auth.admin.updateUserById(legacyUser.id, {
+          email,
+          email_confirm: true,
+        });
+      if (migrateError || !migrated.user) {
+        throw new Error(migrateError?.message || 'Could not migrate Telegram user');
+      }
+      existingUser = migrated.user;
+    }
+  }
 
-  if (linkResult.error && /not found|does not exist|404/i.test(linkResult.error.message || '')) {
-    const { error: createError } = await supabaseAdmin.auth.admin.createUser({
+  if (!existingUser) {
+    const { data: created, error: createError } = await supabaseAdmin.auth.admin.createUser({
       email,
       password: crypto.randomBytes(32).toString('hex'),
       email_confirm: true,
       user_metadata: metadata,
       app_metadata: { role: 'customer' },
     });
-    if (createError) throw new Error(createError.message);
-    linkResult = await supabaseAdmin.auth.admin.generateLink({
-      type: 'magiclink',
-      email,
-      options: { data: metadata },
-    });
-  }
-
-  const linkData = linkResult.data;
-  if (linkResult.error || !linkData?.properties?.hashed_token || !linkData.user) {
-    throw new Error(linkResult.error?.message || 'Could not create Telegram session');
+    if (createError || !created.user) {
+      // A concurrent login may have created the account first.
+      const racedUser = await findUserByEmail(email);
+      if (!racedUser) {
+        throw new Error(createError?.message || 'Could not create Telegram user');
+      }
+      existingUser = racedUser;
+    } else {
+      existingUser = created.user;
+    }
   }
 
   // Refresh Telegram metadata on every login while never elevating roles.
-  const existingUser = linkData.user;
   const currentRole = String(existingUser.app_metadata?.role || 'customer').toLowerCase();
   const safeRole = currentRole === 'admin' || currentRole === 'staff' ? currentRole : 'customer';
   const { data: updated, error: updateError } = await supabaseAdmin.auth.admin.updateUserById(
     existingUser.id,
     {
+      email_confirm: true,
       user_metadata: { ...(existingUser.user_metadata || {}), ...metadata },
       app_metadata: { ...(existingUser.app_metadata || {}), role: safeRole },
     }
@@ -233,6 +257,18 @@ async function issueTelegramSession(tgUser: TelegramInitUser) {
     throw new Error(updateError?.message || 'Could not update Telegram user');
   }
   const user = updated.user;
+
+  // Generate the magic-link token only after the user exists and is confirmed;
+  // Supabase's implicit user creation via generateLink leaves email unconfirmed
+  // and the resulting token fails verifyOtp on first login.
+  const linkResult = await supabaseAdmin.auth.admin.generateLink({
+    type: 'magiclink',
+    email,
+  });
+  const linkData = linkResult.data;
+  if (linkResult.error || !linkData?.properties?.hashed_token) {
+    throw new Error(linkResult.error?.message || 'Could not create Telegram session');
+  }
 
   return {
     token_hash: linkData.properties.hashed_token,

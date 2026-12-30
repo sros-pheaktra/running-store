@@ -978,25 +978,37 @@ export const Home: React.FC = () => {
       </section>
 
       {/* 6. Bottom CTA */}
-      <section className="relative w-full overflow-hidden bg-brand-black text-white">
-        <div className="relative mx-auto flex w-full max-w-[1600px] flex-col items-center justify-center gap-4 px-4 py-10 text-center sm:gap-6 sm:px-6 sm:py-14 lg:py-16 xl:px-16">
-          <Link
-            to="/"
-            aria-label="Glit home"
-            className="shrink-0 transition hover:opacity-80"
-          >
-            <img
-              src="/glit-logo-white.svg"
-              alt="Glit"
-              className="h-16 w-auto object-contain sm:h-24 lg:h-28"
-            />
-          </Link>
-
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className="text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-5xl">
-              {t("home.cta.title")}
-            </h2>
-          </div>
+      <section
+        aria-labelledby="home-cta-heading"
+        className="relative w-full overflow-hidden bg-brand-black py-10 text-white sm:py-12 lg:py-14"
+      >
+        <h2 id="home-cta-heading" className="sr-only">
+          {t("home.cta.title")}
+        </h2>
+        <div className="flex w-max animate-marquee-horizontal">
+          {Array.from({ length: 8 }).map((_, index) => (
+            <div
+              key={index}
+              aria-hidden={index > 0 ? "true" : undefined}
+              className="flex shrink-0 items-center gap-5 pr-5 sm:gap-8 sm:pr-8"
+            >
+              <Link
+                to="/"
+                aria-label="Glit home"
+                tabIndex={index > 0 ? -1 : undefined}
+                className="shrink-0 transition hover:opacity-80"
+              >
+                <img
+                  src="/glit-logo-white.svg"
+                  alt=""
+                  className="h-12 w-auto object-contain sm:h-20 lg:h-24"
+                />
+              </Link>
+              <span className="whitespace-nowrap text-2xl font-black leading-tight tracking-tight sm:text-5xl lg:text-7xl">
+                {t("home.cta.title")}
+              </span>
+            </div>
+          ))}
         </div>
       </section>
 

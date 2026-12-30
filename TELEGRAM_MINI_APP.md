@@ -60,8 +60,9 @@ orders, and reviews work unchanged.
 3. `server/src/services/telegramAuth.ts` verifies the `auth_date` freshness and
    validates `initData` using either the classic HMAC-SHA256 `hash` or the newer
    Ed25519 `signature` derived from `TELEGRAM_BOT_TOKEN`.
-4. The server finds or creates a Supabase Auth user with email
-   `tg<telegram_user_id>@telegram.local`, stores Telegram name/username/photo in
+4. The server finds or creates a confirmed Supabase Auth user with email
+   `<telegram_user_id>@glit.store` (legacy `tg<id>@telegram.local` accounts are
+   migrated on next login), stores Telegram name/username/photo in
    `user_metadata`, and returns a one-time magic-link `token_hash`.
 5. The client calls `supabase.auth.verifyOtp({ type: 'magiclink', token_hash })`
    to obtain a normal Supabase session, so `getAuthHeaders()` and every existing
@@ -74,8 +75,9 @@ preserved; all new Telegram users are `customer`.
 
 The normal web `Login` and `Register` pages also show an official Telegram Login
 Widget (via `client/src/components/TelegramLoginButton.tsx`). It uses the same
-`tg<telegram_user_id>@telegram.local` Supabase account as the Mini App, so users
-can sign in from either surface.
+`<telegram_user_id>@glit.store` Supabase account as the Mini App, so users
+can sign in from either surface. First-time logins from the Login page create
+the account automatically.
 
 1. In [@BotFather](https://t.me/BotFather), open your bot → **Bot Settings** →
    **Domain** and add every web origin that will host the widget (for example

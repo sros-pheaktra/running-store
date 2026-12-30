@@ -21,8 +21,8 @@ const HOTSPOTS: KitHotspot[] = [
 {
     id: "sun-glasses",
     label: "Sun Glasses",
-    productId: "e95b3be7-a1a7-4ea3-a9e8-38d212c906a5",
-    variantId: "8ae595ce-7274-4a81-80b8-d931fcfddb8a",
+    productId: "",
+    variantId: "",
     dot: { x: 30.2, y: 12.8 },
     elbow: { x: 27.2, y: 8 },
     card: { x: 24.5, y: 6.5 },
@@ -32,8 +32,8 @@ const HOTSPOTS: KitHotspot[] = [
   {
     id: "Singlet",
     label: "Singlets & Tops",
-    productId: "e95b3be7-a1a7-4ea3-a9e8-38d212c906a5",
-    variantId: "8ae595ce-7274-4a81-80b8-d931fcfddb8a",
+    productId: "",
+    variantId: "",
     dot: { x: 30.2, y: 31.8 },
     elbow: { x: 23.2, y: 27.2 },
     card: { x: 20.5, y: 26.5 },
