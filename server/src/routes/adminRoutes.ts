@@ -47,22 +47,20 @@ const router = Router();
 // Every admin endpoint requires a valid Supabase session with role 'admin' or 'staff'.
 router.use(requireStaff);
 
-// ADMIN + STAFF: fulfillment and stock operations
+// ADMIN + STAFF: overview, fulfillment, stock operations, and product management
+router.get('/overview', getAdminOverview);
 router.get('/products', listAdminProducts);
+router.post('/products', createProductWithVariants);
+router.patch('/products/:productId', updateAdminProduct);
+router.delete('/products/:productId', deleteAdminProduct);
+router.post('/products/:productId/variants', addProductVariant);
+router.patch('/products/:productId/variants/:variantId', updateProductVariant);
+router.delete('/products/:productId/variants/:variantId', deleteProductVariant);
+router.post('/upload', uploadProductImage);
 router.patch('/variants/:variantId', updateVariantStock);
 router.get('/orders', listAdminOrders);
 router.get('/orders/:id', getAdminOrderById);
 router.patch('/orders/:id/status', updateOrderFulfillmentStatus);
-
-// ADMIN only: revenue overview, catalog management, payments audit
-router.get('/overview', requireAdmin, getAdminOverview);
-router.post('/products', requireAdmin, createProductWithVariants);
-router.patch('/products/:productId', requireAdmin, updateAdminProduct);
-router.delete('/products/:productId', requireAdmin, deleteAdminProduct);
-router.post('/products/:productId/variants', requireAdmin, addProductVariant);
-router.patch('/products/:productId/variants/:variantId', requireAdmin, updateProductVariant);
-router.delete('/products/:productId/variants/:variantId', requireAdmin, deleteProductVariant);
-router.post('/upload', requireAdmin, uploadProductImage);
 router.get('/payments', requireAdmin, listAdminPayments);
 router.get('/payments/quota', requireAdmin, getAdminBakongQuota);
 router.post('/payments/recheck-pending', requireAdmin, recheckAllPendingPayments);

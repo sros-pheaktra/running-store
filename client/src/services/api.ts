@@ -9,6 +9,7 @@ import {
   Product,
   ProductReview,
   ProductReviewInput,
+  UserAddress,
 } from '../types';
 import { supabase } from '../lib/supabase';
 
@@ -156,11 +157,21 @@ export const api = {
   registerCustomer: (payload: {
     email: string;
     password: string;
-    phone: string;
+    phone?: string;
     full_name?: string;
   }): Promise<{ id: string; email?: string }> =>
     request<{ id: string; email?: string }>('/auth/register', {
       method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateProfile: (payload: {
+    full_name?: string;
+    phone?: string;
+    addresses?: UserAddress[];
+  }): Promise<{ full_name: string; phone: string; addresses: UserAddress[] }> =>
+    request<{ full_name: string; phone: string; addresses: UserAddress[] }>('/auth/profile', {
+      method: 'PATCH',
       body: JSON.stringify(payload),
     }),
 

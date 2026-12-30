@@ -116,6 +116,7 @@ export interface Product {
   compare_at_price?: number | string | null;
   image_url?: string | null;
   color_images?: ColorImage[];
+  detail_images?: string[];
   material_tech?: string | null;
   fit_note?: string | null;
   capacity_weight?: string | null;
@@ -220,6 +221,17 @@ export interface ProductReviewInput {
   fit_verdict: FitVerdictValue;
   size?: string | null;
   color?: string | null;
+}
+
+export interface UserAddress {
+  id: string;
+  label: string;
+  recipient_name: string;
+  phone: string;
+  address: string;
+  city: string;
+  notes: string;
+  is_default: boolean;
 }
 
 export interface OrderItemSnapshot {

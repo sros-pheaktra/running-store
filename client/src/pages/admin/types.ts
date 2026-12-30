@@ -28,6 +28,7 @@ export interface AdminProduct {
   compare_at_price?: number | string | null;
   image_url?: string | null;
   color_images?: Array<{ color: string; hex: string; image_url: string }>;
+  detail_images?: string[];
   material_tech?: string | null;
   fit_note?: string | null;
   capacity_weight?: string | null;
@@ -175,12 +176,14 @@ export interface OverviewData {
     today: OverviewPeriodStats;
     last_7_days: OverviewPeriodStats;
     last_30_days: OverviewPeriodStats;
+    all_time: OverviewPeriodStats;
   };
   aov: number;
   pending_verification_count: number;
   customers: OverviewCustomers;
   action_queue: OverviewActionQueue;
   daily_revenue: OverviewDailyRevenue[];
+  all_time_daily_revenue: OverviewDailyRevenue[];
   top_products: OverviewTopProduct[];
   system_health: OverviewSystemHealth;
 }

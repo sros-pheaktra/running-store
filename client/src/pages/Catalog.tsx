@@ -1111,7 +1111,7 @@ export const Catalog: React.FC = () => {
           <div
             role="group"
             aria-label={t("catalog.department")}
-            className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
+            className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1"
           >
             {DEPARTMENTS.map((item) => {
               const active = department === item.value;

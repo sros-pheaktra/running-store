@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { Lock, Mail, Phone, User } from 'lucide-react';
+import { Lock, Mail, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { defaultDestinationForRole } from '../lib/roles';
@@ -18,7 +18,6 @@ export const Register: React.FC = () => {
   const { t } = useLanguage();
 
   const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -35,11 +34,6 @@ export const Register: React.FC = () => {
     e.preventDefault();
     setError(null);
 
-    const phoneDigits = phone.replace(/\D/g, '');
-    if (!/^\+?[0-9\s().-]{7,20}$/.test(phone.trim()) || phoneDigits.length < 7) {
-      setError(t('auth.phoneInvalid'));
-      return;
-    }
     if (password.length < 8) {
       setError(t('auth.passwordTooShort'));
       return;
@@ -51,7 +45,7 @@ export const Register: React.FC = () => {
 
     setSubmitting(true);
     try {
-      const result = await register(email, password, phone, fullName);
+      const result = await register(email, password, fullName);
       if (result.error) {
         setError(result.error);
         return;
@@ -96,25 +90,6 @@ export const Register: React.FC = () => {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder={t('auth.fullNamePlaceholder')}
-                className="w-full rounded-xl border border-stone-300 py-2.5 pl-9 pr-3.5 text-sm focus:border-brand-black focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-stone-700" htmlFor="register-phone">
-              {t('auth.phone')}
-            </label>
-            <div className="relative mt-1">
-              <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-              <input
-                id="register-phone"
-                type="tel"
-                required
-                autoComplete="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder={t('auth.phonePlaceholder')}
                 className="w-full rounded-xl border border-stone-300 py-2.5 pl-9 pr-3.5 text-sm focus:border-brand-black focus:outline-none"
               />
             </div>

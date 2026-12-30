@@ -1,12 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import React, { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
   Check,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   Minus,
   Package,
@@ -45,7 +44,7 @@ import {
   pickRelatedProducts,
   type GalleryImage,
 } from "../lib/productDetail";
-
+import { Footer } from "../components/Footer";
 interface ProductGalleryProps {
   images: GalleryImage[];
   activeIndex: number;
@@ -89,16 +88,6 @@ const ProductGallery: React.FC<ProductGalleryProps> = ({
     total > 0 ? Math.min(Math.max(activeIndex, 0), total - 1) : 0;
   const current = images[safeIndex] || images[0];
 
-  const goPrev = useCallback(() => {
-    if (total <= 1) return;
-    onIndexChange((safeIndex - 1 + total) % total);
-  }, [onIndexChange, safeIndex, total]);
-
-  const goNext = useCallback(() => {
-    if (total <= 1) return;
-    onIndexChange((safeIndex + 1) % total);
-  }, [onIndexChange, safeIndex, total]);
-
   if (!current) return null;
 
   const imageAlt = (image: GalleryImage, index: number) =>
@@ -109,98 +98,80 @@ const ProductGallery: React.FC<ProductGalleryProps> = ({
     });
 
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-stone-200 bg-stone-100">
-      <div
-        className="relative aspect-square w-full cursor-zoom-in overflow-hidden bg-stone-100"
-        onMouseMove={handleImageMouseMove}
-        onMouseLeave={() => {
-          setZoomed(false);
-          setZoomOrigin({ x: 50, y: 50 });
-        }}
-      >
-        <img
-          src={current.url}
-          alt={imageAlt(current, safeIndex)}
-          style={{
-            transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
-            transform: zoomed ? "scale(2)" : "scale(1)",
-          }}
-          className="h-full w-full object-cover transition-transform duration-200 ease-out will-change-transform"
-        />
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-end bg-gradient-to-t from-black/60 via-black/10 to-transparent px-4 pb-3.5 pt-12 text-white">
-          <span className="rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-extrabold tabular-nums backdrop-blur-sm">
-            {safeIndex + 1} / {total}
-          </span>
-        </span>
-      </div>
-
-      <div className="pointer-events-none absolute left-4 top-4 z-10 flex flex-col items-start gap-2">
-        {soldOut ? (
-          <span className="rounded-full bg-brand-black px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-sm">
-            {t("stock.out")}
-          </span>
-        ) : null}
-        {!soldOut && discountPct > 0 ? (
-          <span className="rounded-full bg-brand-orange px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-sm">
-            -{discountPct}% {t("product.sale")}
-          </span>
-        ) : null}
-      </div>
-
-      {total > 1 ? (
-        <>
-          <button
-            type="button"
-            onClick={goPrev}
-            aria-label={t("product.gallery.previous")}
-            className="absolute left-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-stone-200 bg-white/90 text-brand-black shadow-sm backdrop-blur transition hover:bg-white"
+    <div className="overflow-hidden">
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-start">
+        {total > 0 ? (
+          <div
+            role="group"
+            aria-label={t("product.gallery.thumbnails")}
+            className="no-scrollbar flex gap-2.5 overflow-x-auto p-1 sm:max-h-[620px] sm:w-[90px] sm:shrink-0 sm:flex-col sm:overflow-x-hidden sm:overflow-y-auto"
           >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={goNext}
-            aria-label={t("product.gallery.next")}
-            className="absolute right-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-stone-200 bg-white/90 text-brand-black shadow-sm backdrop-blur transition hover:bg-white"
+            {images.map((image, index) => {
+              const isActive = index === safeIndex;
+              return (
+                <button
+                  key={`${image.url}-${index}`}
+                  type="button"
+                  onClick={() => onIndexChange(index)}
+                  aria-label={imageAlt(image, index)}
+                  aria-current={isActive ? "true" : undefined}
+                  className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border bg-white transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-black ${
+                    isActive
+                      ? "border-brand-black ring-2 ring-brand-black ring-offset-1"
+                      : "border-stone-200 hover:border-stone-400"
+                  } sm:h-20 sm:w-full`}
+                >
+                  <img
+                    src={image.url}
+                    alt=""
+                    aria-hidden="true"
+                    loading={index < 4 ? "eager" : "lazy"}
+                    className="h-full w-full object-cover"
+                  />
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+        <div className="relative min-w-0 flex-1 overflow-hidden rounded-2xl bg-stone-100">
+          <div
+            className="relative aspect-square w-full cursor-zoom-in overflow-hidden bg-stone-100"
+            onMouseMove={handleImageMouseMove}
+            onMouseLeave={() => {
+              setZoomed(false);
+              setZoomOrigin({ x: 50, y: 50 });
+            }}
           >
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </>
-      ) : null}
+            <img
+              src={current.url}
+              alt={imageAlt(current, safeIndex)}
+              style={{
+                transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
+                transform: zoomed ? "scale(2)" : "scale(1)",
+              }}
+              className="h-full w-full object-cover transition-transform duration-200 ease-out will-change-transform"
+            />
+            <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-end bg-gradient-to-t from-black/60 via-black/10 to-transparent px-4 pb-3.5 pt-12 text-white">
+              <span className="rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-extrabold tabular-nums backdrop-blur-sm">
+                {safeIndex + 1} / {total}
+              </span>
+            </span>
+          </div>
 
-      {total > 0 ? (
-        <div
-          role="group"
-          aria-label={t("product.gallery.thumbnails")}
-          className="no-scrollbar flex gap-2.5 overflow-x-auto border-t border-stone-200 bg-white p-3"
-        >
-          {images.map((image, index) => {
-            const isActive = index === safeIndex;
-            return (
-              <button
-                key={`${image.url}-${index}`}
-                type="button"
-                onClick={() => onIndexChange(index)}
-                aria-label={imageAlt(image, index)}
-                aria-current={isActive ? "true" : undefined}
-                className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 bg-stone-100 transition sm:h-[74px] sm:w-[74px] ${
-                  isActive
-                    ? "border-brand-black ring-2 ring-brand-volt/70 ring-offset-1"
-                    : "border-stone-200 opacity-75 hover:border-stone-400 hover:opacity-100"
-                }`}
-              >
-                <img
-                  src={image.url}
-                  alt=""
-                  aria-hidden="true"
-                  loading="lazy"
-                  className="h-full w-full object-cover"
-                />
-              </button>
-            );
-          })}
+          <div className="pointer-events-none absolute left-4 top-4 z-10 flex flex-col items-start gap-2">
+            {soldOut ? (
+              <span className="rounded-full bg-brand-black px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-sm">
+                {t("stock.out")}
+              </span>
+            ) : null}
+            {!soldOut && discountPct > 0 ? (
+              <span className="rounded-full bg-brand-orange px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-sm">
+                -{discountPct}% {t("product.sale")}
+              </span>
+            ) : null}
+          </div>
         </div>
-      ) : null}
+      </div>
     </div>
   );
 };
@@ -359,7 +330,7 @@ const RelatedProductsRow: React.FC<RelatedProductsRowProps> = ({
   return (
     <section
       aria-labelledby="related-heading"
-      className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 lg:p-8"
+      className="py-4 lg:py-10"
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -389,7 +360,7 @@ const RelatedProductsRow: React.FC<RelatedProductsRowProps> = ({
           </p>
         </div>
       ) : (
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
+        <div className="mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto py-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3 xl:grid-cols-6">
           {products.map((related) => {
             const name = getLocalizedProductName(related, language);
             const categoryLabel = getCategoryLabel(related.category, t);
@@ -410,7 +381,7 @@ const RelatedProductsRow: React.FC<RelatedProductsRowProps> = ({
             return (
               <article
                 key={related.id}
-                className="group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white transition duration-300 hover:-translate-y-0.5 hover:border-brand-black/20 hover:shadow-lg"
+                className="group flex h-full w-[76vw] max-w-[280px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white transition duration-300 hover:-translate-y-0.5 hover:border-brand-black/20 hover:shadow-lg sm:w-auto sm:max-w-none"
               >
                 <Link
                   to={`/product/${related.id}`}
@@ -506,6 +477,89 @@ const RelatedProductsRow: React.FC<RelatedProductsRowProps> = ({
   );
 };
 
+const normalizeLinkText = (value: string | null | undefined) =>
+  (value || "").trim().toLowerCase();
+
+const resolveLinkedSelection = (
+  product: Product,
+  search: string,
+  state: unknown,
+): { color: string; size: string } => {
+  const variants = product.variants || [];
+  const params = new URLSearchParams(search || "");
+  const linkState =
+    state && typeof state === "object"
+      ? (state as { variantId?: unknown; variant?: unknown })
+      : {};
+
+  const findById = (id: string | null | undefined) => {
+    const trimmed = (id || "").trim();
+    if (!trimmed) return null;
+    return variants.find((variant) => variant.id === trimmed) || null;
+  };
+
+  const stateVariantId =
+    typeof linkState.variantId === "string" ? linkState.variantId : "";
+  const paramVariantId = params.get("variant") || "";
+
+  for (const candidateId of [paramVariantId, stateVariantId]) {
+    const match = findById(candidateId);
+    if (match) return { color: match.color, size: match.size };
+  }
+
+  if (linkState.variant && typeof linkState.variant === "object") {
+    const stateVariant = linkState.variant as Partial<ProductVariant>;
+    const matchById = findById(stateVariant.id);
+    if (matchById) return { color: matchById.color, size: matchById.size };
+
+    if (stateVariant.color && stateVariant.size) {
+      const matchByFields = variants.find(
+        (variant) =>
+          normalizeLinkText(variant.color) ===
+            normalizeLinkText(stateVariant.color) &&
+          normalizeLinkText(variant.size) ===
+            normalizeLinkText(stateVariant.size),
+      );
+      if (matchByFields)
+        return { color: matchByFields.color, size: matchByFields.size };
+    }
+  }
+
+  const colorParam = params.get("color") || "";
+  const sizeParam = params.get("size") || "";
+
+  if (colorParam) {
+    const colorVariants = variants.filter(
+      (variant) =>
+        normalizeLinkText(variant.color) === normalizeLinkText(colorParam),
+    );
+    if (colorVariants.length > 0) {
+      if (sizeParam) {
+        const exact = colorVariants.find(
+          (variant) =>
+            normalizeLinkText(variant.size) === normalizeLinkText(sizeParam),
+        );
+        if (exact) return { color: exact.color, size: exact.size };
+      }
+      const color = colorVariants[0].color;
+      return { color, size: getInitialSizeForColor(product, color) };
+    }
+  }
+
+  if (sizeParam) {
+    const sizeVariants = variants.filter(
+      (variant) =>
+        normalizeLinkText(variant.size) === normalizeLinkText(sizeParam),
+    );
+    const match =
+      sizeVariants.find((variant) => variant.stock_quantity > 0) ||
+      sizeVariants[0];
+    if (match) return { color: match.color, size: match.size };
+  }
+
+  return getInitialSelection(product);
+};
+
 export interface ProductDetailViewProps {
   product: Product;
   relatedProducts?: Product[];
@@ -518,6 +572,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const { language, t } = useLanguage();
   const { user } = useAuth();
   const addItem = useCartStore((state) => state.addItem);
+  const location = useLocation();
 
   const localizedName = getLocalizedProductName(product, language);
   const localizedDescription = getLocalizedDescription(product, language);
@@ -526,15 +581,23 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
 
   const variants = useMemo(() => product.variants || [], [product]);
   const colorways = useMemo(() => getColorways(product), [product]);
-  const initialSelection = useMemo(
-    () => getInitialSelection(product),
-    [product],
+  const linkedSelection = useMemo(
+    () => resolveLinkedSelection(product, location.search, location.state),
+    [product, location.search, location.state],
   );
 
-  const [selectedColor, setSelectedColor] = useState(initialSelection.color);
-  const [selectedSize, setSelectedSize] = useState(initialSelection.size);
+  const [selectedColor, setSelectedColor] = useState(linkedSelection.color);
+  const [selectedSize, setSelectedSize] = useState(linkedSelection.size);
+
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
+
+  useEffect(() => {
+    setSelectedColor(linkedSelection.color);
+    setSelectedSize(linkedSelection.size);
+    setActiveImageIndex(0);
+    setQuantity(1);
+  }, [linkedSelection, location.key]);
   const [openAccordions, setOpenAccordions] = useState<string[]>(["shipping"]);
   const [sizeFinderOpen, setSizeFinderOpen] = useState(false);
   const [finderHeight, setFinderHeight] = useState("");
@@ -631,8 +694,8 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const canAddToCart =
     !productSoldOut && Boolean(activeVariant) && currentStock > 0;
   const galleryImages = useMemo(
-    () => getGalleryImages(product, selectedColor),
-    [product, selectedColor],
+    () => getGalleryImages(product, selectedColor, activeVariant),
+    [product, selectedColor, activeVariant],
   );
   const reviewSummary = useMemo(
     () => getReviewSummaryWithLive(liveReviews),
@@ -831,7 +894,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   return (
     <div className="w-full bg-stone-50">
       <section
-        className="border-b border-stone-200 bg-white"
+        className="bg-white"
         aria-labelledby="product-title"
       >
         <div className="mx-auto w-full max-w-[1600px] px-4 pb-10 pt-5 sm:px-6 lg:px-8 lg:pb-14 lg:pt-6 xl:px-12">
@@ -1212,7 +1275,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
         </div>
       </section>
 
-      <div className="mx-auto w-full max-w-[1600px] space-y-8 px-4 py-8 sm:px-6 lg:space-y-10 lg:px-8 xl:px-12 lg:py-12">
+      <div className="mx-auto w-full max-w-[1600px] px-4 pb-10 pt-5 sm:px-6 lg:px-8 lg:pb-14 lg:pt-6 xl:px-12">
         {/* Related product */}
         <RelatedProductsRow products={relatedProducts} />
 
@@ -1220,7 +1283,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
         <section
           id="reviews"
           aria-labelledby="reviews-heading"
-          className="scroll-mt-24 rounded-3xl border border-stone-200 bg-white p-5 sm:p-7 lg:p-8"
+          className="scroll-mt-24 py-10 lg:py-14"
         >
           <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-brand-orange">
             {t("reviews.eyebrow")}
@@ -1516,7 +1579,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
         {/* Shipping / Returns / Warranty accordions */}
         <section
           aria-labelledby="accordion-heading"
-          className="grid gap-5 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] lg:items-start lg:gap-8"
+          className="py-10 lg:py-14grid gap-5 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] lg:items-start lg:gap-8"
         >
           <div>
             <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-brand-orange">
@@ -1539,6 +1602,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
           />
         </section>
       </div>
+      <Footer/>
     </div>
   );
 };

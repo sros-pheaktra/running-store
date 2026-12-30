@@ -48,10 +48,30 @@ export const Checkout: React.FC = () => {
 
   useEffect(() => {
     if (!user) return;
-    const profileName = String(user.user_metadata?.full_name || "").trim();
-    const profilePhone = String(user.user_metadata?.phone || "").trim();
+    const metadata = user.user_metadata || {};
+    const profileName = String(metadata.full_name || "").trim();
+    const profilePhone = String(metadata.phone || "").trim();
+    const rawAddresses = Array.isArray(metadata.addresses)
+      ? metadata.addresses
+      : [];
+    const defaultAddress = (rawAddresses.find(
+      (entry: any) => entry && entry.is_default,
+    ) || rawAddresses[0]) as Record<string, unknown> | undefined;
+
     if (profileName) setCustomerName((prev) => prev || profileName);
     if (profilePhone) setCustomerPhone((prev) => prev || profilePhone);
+
+    if (defaultAddress) {
+      const recipient = String(defaultAddress.recipient_name || "").trim();
+      const phone = String(defaultAddress.phone || "").trim();
+      const line = String(defaultAddress.address || "").trim();
+      const city = String(defaultAddress.city || "").trim();
+      const notes = String(defaultAddress.notes || "").trim();
+      const fullAddress = [line, city, notes].filter(Boolean).join(", ");
+      if (recipient) setCustomerName((prev) => prev || recipient);
+      if (phone) setCustomerPhone((prev) => prev || phone);
+      if (fullAddress) setShippingAddress((prev) => prev || fullAddress);
+    }
   }, [user]);
 
   const [submitting, setSubmitting] = useState(false);

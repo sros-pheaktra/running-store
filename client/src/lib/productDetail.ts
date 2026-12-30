@@ -147,7 +147,11 @@ export function getInitialSelection(product: Product): InitialSelection {
   return { color, size: getInitialSizeForColor(product, color) };
 }
 
-export function getGalleryImages(product: Product, activeColor: string): GalleryImage[] {
+export function getGalleryImages(
+  product: Product,
+  activeColor: string,
+  activeVariant?: ProductVariant | null
+): GalleryImage[] {
   const images: GalleryImage[] = [];
   const seen = new Set<string>();
   const add = (url: string | null | undefined, color: string) => {
@@ -160,9 +164,10 @@ export function getGalleryImages(product: Product, activeColor: string): Gallery
   (product.color_images || [])
     .filter((image) => image.color === activeColor)
     .forEach((image) => add(image.image_url, image.color));
-  (product.variants || [])
-    .filter((variant) => variant.color === activeColor)
-    .forEach((variant) => add(variant.image_url, variant.color));
+  if (activeVariant) add(activeVariant.image_url, activeVariant.color);
+  (product.variants || []).forEach((variant) =>
+    add(variant.image_url, variant.color)
+  );
   const colorImageUrls = new Set(
     (product.color_images || [])
       .map((image) => (image.image_url || '').trim())
@@ -172,6 +177,7 @@ export function getGalleryImages(product: Product, activeColor: string): Gallery
   if (productImage && (images.length === 0 || !colorImageUrls.has(productImage))) {
     add(productImage, activeColor);
   }
+  (product.detail_images || []).forEach((detailImage) => add(detailImage, activeColor));
 
   if (images.length === 0) {
     (product.color_images || []).forEach((image) => add(image.image_url, image.color));
@@ -673,5 +679,5 @@ export function pickRelatedProducts(product: Product, catalog: Product[]): Produ
     if (b.score !== a.score) return b.score - a.score;
     return new Date(b.candidate.created_at).getTime() - new Date(a.candidate.created_at).getTime();
   });
-  return scored.slice(0, 5).map((entry) => entry.candidate);
+  return scored.slice(0, 6).map((entry) => entry.candidate);
 }

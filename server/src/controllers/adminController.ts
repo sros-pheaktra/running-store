@@ -171,6 +171,20 @@ interface NormalizedColorImage {
   image_url: string;
 }
 
+function sanitizeDetailImages(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const entry of raw) {
+    const url = typeof entry === 'string' ? entry.trim() : '';
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    result.push(url);
+    if (result.length >= 20) break;
+  }
+  return result;
+}
+
 function sanitizeColorImages(raw: unknown): NormalizedColorImage[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
@@ -290,6 +304,7 @@ export async function createProductWithVariants(req: Request, res: Response) {
       compare_at_price,
       image_url,
       color_images,
+      detail_images,
       material_tech,
       fit_note,
       capacity_weight,
@@ -337,17 +352,14 @@ export async function createProductWithVariants(req: Request, res: Response) {
 
     const productName = String(name).trim();
     const normalizedColorImages = sanitizeColorImages(color_images);
+    const normalizedDetailImages = sanitizeDetailImages(detail_images);
     const productSlug = slugifyValue(slug) || slugifyValue(productName) || null;
     const fallbackImage =
       trimOrNull(image_url) ||
       normalizedColorImages[0]?.image_url ||
       placeholderImageUrl(productName);
     const skuPrefix =
-      slugifyValue(productName)
-        .toUpperCase()
-        .replace(/[^A-Z0-9]+/g, '-')
-        .replace(/(^-|-$)/g, '')
-        .slice(0, 14) || 'KP';
+      (productSlug || slugifyValue(productName) || 'product').slice(0, 60) || 'product';
 
     const { data: product, error: productError } = await supabaseAdmin
       .from('products')
@@ -364,6 +376,7 @@ export async function createProductWithVariants(req: Request, res: Response) {
         compare_at_price: compareAtPrice,
         image_url: fallbackImage,
         color_images: normalizedColorImages,
+        detail_images: normalizedDetailImages,
         material_tech: trimOrNull(material_tech),
         fit_note: trimOrNull(fit_note),
         capacity_weight: trimOrNull(capacity_weight),
@@ -398,7 +411,7 @@ export async function createProductWithVariants(req: Request, res: Response) {
     const seenSkus = new Set<string>();
     let variantRows: Array<Record<string, unknown>>;
     try {
-      variantRows = rawVariants.map((v: any, idx: number) => {
+      variantRows = rawVariants.map((v: any) => {
         const size = normalizeSize(v.size);
         const color = String(v.color || 'Black').trim() || 'Black';
         const key = `${size}::${color.toLowerCase()}`;
@@ -407,11 +420,11 @@ export async function createProductWithVariants(req: Request, res: Response) {
         }
         seen.add(key);
 
+        const colorPart = slugifyValue(color) || 'color';
+        const sizePart = slugifyValue(size) || 'size';
         const generatedSku =
           String(v.sku || '').trim() ||
-          `${skuPrefix}-${idx + 1}-${size.replace(/[^A-Z0-9]/gi, '')}-${Math.floor(
-            1000 + Math.random() * 9000
-          )}`.slice(0, 100);
+          `${skuPrefix}-${colorPart}-${sizePart}`.toUpperCase().slice(0, 100);
         if (seenSkus.has(generatedSku.toLowerCase())) {
           throw new Error(`Duplicate SKU "${generatedSku}"`);
         }
@@ -509,6 +522,10 @@ export async function updateAdminProduct(req: Request, res: Response) {
 
     if (body.color_images !== undefined) {
       updates.color_images = sanitizeColorImages(body.color_images);
+    }
+
+    if (body.detail_images !== undefined) {
+      updates.detail_images = sanitizeDetailImages(body.detail_images);
     }
 
     if (body.material_tech !== undefined) {
@@ -889,28 +906,45 @@ export async function getAdminOverview(_req: Request, res: Response) {
       return key && key >= last30StartKey && key <= todayKey;
     });
 
-    const dailyMap = new Map<
-      string,
-      { date: string; revenue: number; paid_orders: number; orders: number }
-    >(
-      last30Keys.map((key) => [
-        key,
-        { date: key, revenue: 0, paid_orders: 0, orders: 0 },
-      ])
-    );
-    for (const order of allOrders) {
-      const bucket = dailyMap.get(orderKey(order));
-      if (!bucket) continue;
-      bucket.orders += 1;
-      if (order.payment_status === 'PAID') {
-        bucket.paid_orders += 1;
-        bucket.revenue += Number(order.total_amount || 0);
-      }
+    const allOrderDateKeys = allOrders
+      .map(orderKey)
+      .filter(Boolean)
+      .sort();
+    const firstOrderKey = allOrderDateKeys[0] || todayKey;
+    const allTimeKeys: string[] = [];
+    let cursorKey = firstOrderKey <= todayKey ? firstOrderKey : todayKey;
+    while (cursorKey <= todayKey && allTimeKeys.length < 10000) {
+      allTimeKeys.push(cursorKey);
+      cursorKey = shiftDateKey(cursorKey, 1);
     }
-    const dailyRevenue = last30Keys.map((key) => {
-      const bucket = dailyMap.get(key)!;
-      return { ...bucket, revenue: roundMoney(bucket.revenue) };
-    });
+
+    const buildDailySeries = (keys: string[]) => {
+      const dailyMap = new Map<
+        string,
+        { date: string; revenue: number; paid_orders: number; orders: number }
+      >(
+        keys.map((key) => [
+          key,
+          { date: key, revenue: 0, paid_orders: 0, orders: 0 },
+        ])
+      );
+      for (const order of allOrders) {
+        const bucket = dailyMap.get(orderKey(order));
+        if (!bucket) continue;
+        bucket.orders += 1;
+        if (order.payment_status === 'PAID') {
+          bucket.paid_orders += 1;
+          bucket.revenue += Number(order.total_amount || 0);
+        }
+      }
+      return keys.map((key) => {
+        const bucket = dailyMap.get(key)!;
+        return { ...bucket, revenue: roundMoney(bucket.revenue) };
+      });
+    };
+
+    const dailyRevenue = buildDailySeries(last30Keys);
+    const allTimeDailyRevenue = buildDailySeries(allTimeKeys);
 
     const paidUnfulfilled = paidOrders.filter(
       (o) => o.order_status !== 'DELIVERED' && o.order_status !== 'CANCELLED'
@@ -1066,6 +1100,7 @@ export async function getAdminOverview(_req: Request, res: Response) {
       today: summarizePeriod(todayOrders),
       last_7_days: summarizePeriod(last7Orders),
       last_30_days: summarizePeriod(last30Orders),
+      all_time: summarizePeriod(allOrders),
     };
 
     return res.json({
@@ -1099,6 +1134,7 @@ export async function getAdminOverview(_req: Request, res: Response) {
           stuck_payments: stuckPayments.slice(0, 6).map(enrichOrder),
         },
         daily_revenue: dailyRevenue,
+        all_time_daily_revenue: allTimeDailyRevenue,
         top_products: topProducts,
         system_health: {
           api: { status: 'operational', host: 'api.glit.store' },

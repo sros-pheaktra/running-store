@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
@@ -36,7 +36,7 @@ import {
 import { useAdminRealtime } from './useAdminRealtime';
 import { useToast } from './Toast';
 
-type PeriodKey = 'today' | '7d' | '30d';
+type PeriodKey = 'today' | '7d' | '30d' | 'all';
 type StockFilter = 'all' | 'low' | 'out';
 
 /**
@@ -53,15 +53,16 @@ function normalizeOverview(raw: Partial<OverviewData>): OverviewData {
     orders: totalOrders,
     aov: paidOrders > 0 ? Number((totalRevenue / paidOrders).toFixed(2)) : 0,
   };
-  const periods = raw.periods || {
-    today: {
+  const periods = {
+    today: raw.periods?.today || {
       revenue: 0,
       paid_orders: 0,
       orders: Number(raw.orders_today || 0),
       aov: 0,
     },
-    last_7_days: fallbackPeriod,
-    last_30_days: fallbackPeriod,
+    last_7_days: raw.periods?.last_7_days || fallbackPeriod,
+    last_30_days: raw.periods?.last_30_days || fallbackPeriod,
+    all_time: raw.periods?.all_time || fallbackPeriod,
   };
   const customers = raw.customers || {
     active_customers: Number(raw.active_users || 0),
@@ -108,6 +109,8 @@ function normalizeOverview(raw: Partial<OverviewData>): OverviewData {
       stuck_payments: [],
     },
     daily_revenue: raw.daily_revenue || [],
+    all_time_daily_revenue:
+      raw.all_time_daily_revenue || raw.daily_revenue || [],
     top_products: raw.top_products || [],
     system_health: systemHealth,
   };
@@ -117,7 +120,34 @@ const PERIOD_OPTIONS: Array<{ value: PeriodKey; label: string }> = [
   { value: 'today', label: 'Today' },
   { value: '7d', label: '7D' },
   { value: '30d', label: '30D' },
+  { value: 'all', label: 'All Time' },
 ];
+
+function aggregateMonthly(
+  points: OverviewData['daily_revenue']
+): OverviewData['daily_revenue'] {
+  const buckets = new Map<string, OverviewData['daily_revenue'][number]>();
+  for (const point of points) {
+    const monthKey = point.date.slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(monthKey)) continue;
+    const current = buckets.get(monthKey) || {
+      date: monthKey,
+      revenue: 0,
+      paid_orders: 0,
+      orders: 0,
+    };
+    current.revenue += Number(point.revenue || 0);
+    current.paid_orders += Number(point.paid_orders || 0);
+    current.orders += Number(point.orders || 0);
+    buckets.set(monthKey, current);
+  }
+  return Array.from(buckets.values())
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((bucket) => ({
+      ...bucket,
+      revenue: Number(bucket.revenue.toFixed(2)),
+    }));
+}
 
 function nextFulfillmentStep(
   status: string
@@ -145,6 +175,15 @@ function nextFulfillmentStep(
 }
 
 function formatDayLabel(dateKey: string): string {
+  if (/^\d{4}-\d{2}$/.test(dateKey)) {
+    const date = new Date(`${dateKey}-01T00:00:00Z`);
+    if (Number.isNaN(date.getTime())) return dateKey;
+    return date.toLocaleDateString('en-US', {
+      month: 'short',
+      year: '2-digit',
+      timeZone: 'UTC',
+    });
+  }
   const date = new Date(`${dateKey}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return dateKey;
   return date.toLocaleDateString('en-US', {
@@ -205,12 +244,19 @@ export const OverviewSection: React.FC<{
     section: AdminSection,
     options?: { createProduct?: boolean; stockFilter?: StockFilter }
   ) => void;
-}> = ({ onNavigateSection }) => {
+  canManagePayments?: boolean;
+  canManageContent?: boolean;
+}> = ({
+  onNavigateSection,
+  canManagePayments = true,
+  canManageContent = true,
+}) => {
   const { showToast } = useToast();
+  const navigate = useNavigate();
   const [data, setData] = useState<OverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [period, setPeriod] = useState<PeriodKey>('7d');
+  const [period, setPeriod] = useState<PeriodKey>('today');
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [recheckingId, setRecheckingId] = useState<string | null>(null);
   const [reconciling, setReconciling] = useState(false);
@@ -253,14 +299,27 @@ export const OverviewSection: React.FC<{
     if (!data) return null;
     if (period === 'today') return data.periods.today;
     if (period === '30d') return data.periods.last_30_days;
+    if (period === 'all') return data.periods.all_time;
     return data.periods.last_7_days;
   }, [data, period]);
 
   const periodLabel =
-    period === 'today' ? 'Today' : period === '30d' ? 'Last 30 days' : 'Last 7 days';
+    period === 'today'
+      ? 'Today'
+      : period === '30d'
+        ? 'Last 30 days'
+        : period === 'all'
+          ? 'All time'
+          : 'Last 7 days';
 
   const chartWindow = useMemo(() => {
     if (!data) return [];
+    if (period === 'all') {
+      const allTimeSeries = data.all_time_daily_revenue;
+      return allTimeSeries.length > 45
+        ? aggregateMonthly(allTimeSeries)
+        : allTimeSeries;
+    }
     const days = period === '30d' ? 30 : 7;
     return data.daily_revenue.slice(-days);
   }, [data, period]);
@@ -626,19 +685,21 @@ export const OverviewSection: React.FC<{
                           </div>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleRunReconciliation()}
-                        disabled={reconciling}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-[10px] font-extrabold text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
-                      >
-                        {reconciling ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <RefreshCw className="h-3 w-3" />
-                        )}
-                        Recheck all
-                      </button>
+                      {canManagePayments && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRunReconciliation()}
+                          disabled={reconciling}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-[10px] font-extrabold text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
+                        >
+                          {reconciling ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <RefreshCw className="h-3 w-3" />
+                          )}
+                          Recheck all
+                        </button>
+                      )}
                     </div>
 
                     {data.action_queue.stuck_payments.length === 0 ? (
@@ -675,21 +736,23 @@ export const OverviewSection: React.FC<{
                               <PaymentStatusBadge
                                 status={order.payment_status}
                               />
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() =>
-                                  void handleRecheckPayment(order)
-                                }
-                                className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-[10px] font-extrabold text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
-                              >
-                                {busy ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : (
-                                  <RefreshCw className="h-3 w-3" />
-                                )}
-                                Recheck
-                              </button>
+                              {canManagePayments && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void handleRecheckPayment(order)
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-[10px] font-extrabold text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
+                                >
+                                  {busy ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <RefreshCw className="h-3 w-3" />
+                                  )}
+                                  Recheck
+                                </button>
+                              )}
                             </div>
                           </div>
                         );
@@ -782,8 +845,13 @@ export const OverviewSection: React.FC<{
                       Revenue Trend
                     </h2>
                     <p className="mt-0.5 text-[11px] font-semibold text-stone-500">
-                      Paid revenue for the last{' '}
-                      {period === '30d' ? '30' : '7'} days
+                      {period === 'all'
+                        ? chartWindow.some((point) => /^\d{4}-\d{2}$/.test(point.date))
+                          ? 'Paid revenue by month across all time'
+                          : 'Paid revenue by day across all time'
+                        : `Paid revenue for the last ${
+                            period === '30d' ? '30' : '7'
+                          } days`}
                     </p>
                   </div>
                   <div className="text-right">
@@ -980,11 +1048,13 @@ export const OverviewSection: React.FC<{
                         return (
                           <tr
                             key={order.id}
-                            className="hover:bg-stone-50/70"
+                            onClick={() => navigate(`/admin/orders/${order.id}`)}
+                            className="cursor-pointer hover:bg-stone-50/70"
                           >
                             <td className="whitespace-nowrap px-4 py-3 align-top sm:px-5">
                               <Link
                                 to={`/admin/orders/${order.id}`}
+                                onClick={(event) => event.stopPropagation()}
                                 className="font-black text-brand-black underline decoration-stone-300 underline-offset-2 hover:text-brand-orange hover:decoration-brand-orange"
                               >
                                 {order.tran_id}
@@ -1053,7 +1123,11 @@ export const OverviewSection: React.FC<{
                     Jump straight to common store tasks.
                   </p>
                 </div>
-                <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3 sm:p-5">
+                <div
+                  className={`grid grid-cols-1 gap-3 p-4 sm:p-5 ${
+                    canManageContent ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() =>
@@ -1094,23 +1168,25 @@ export const OverviewSection: React.FC<{
                     </span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onNavigateSection?.('content')}
-                    className="group flex items-start gap-3 rounded-xl border border-stone-200 bg-stone-50/60 p-3.5 text-left transition hover:border-brand-black hover:bg-white"
-                  >
-                    <span className="rounded-lg bg-violet-100 p-2 text-violet-700">
-                      <Images className="h-4 w-4" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-xs font-black text-brand-black">
-                        Home Content & Promo Events
+                  {canManageContent && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateSection?.('content')}
+                      className="group flex items-start gap-3 rounded-xl border border-stone-200 bg-stone-50/60 p-3.5 text-left transition hover:border-brand-black hover:bg-white"
+                    >
+                      <span className="rounded-lg bg-violet-100 p-2 text-violet-700">
+                        <Images className="h-4 w-4" />
                       </span>
-                      <span className="mt-0.5 block text-[11px] font-semibold leading-relaxed text-stone-500">
-                        Update event banner, hero slides, and announcements.
+                      <span className="min-w-0">
+                        <span className="block text-xs font-black text-brand-black">
+                          Home Content & Promo Events
+                        </span>
+                        <span className="mt-0.5 block text-[11px] font-semibold leading-relaxed text-stone-500">
+                          Update event banner, hero slides, and announcements.
+                        </span>
                       </span>
-                    </span>
-                  </button>
+                    </button>
+                  )}
                 </div>
               </div>
 

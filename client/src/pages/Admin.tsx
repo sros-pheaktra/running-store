@@ -209,8 +209,10 @@ export const Admin: React.FC = () => {
 
   const visibleNavItems = isAdmin
     ? NAV_ITEMS
-    : NAV_ITEMS.filter((item) => item.id === 'orders' || item.id === 'stock');
-  const defaultSection: AdminSection = isAdmin ? 'overview' : 'orders';
+    : NAV_ITEMS.filter((item) =>
+        ['overview', 'stock', 'catalog', 'orders'].includes(item.id)
+      );
+  const defaultSection: AdminSection = 'overview';
   const requested = requestedSection && visibleNavItems.some((item) => item.id === requestedSection)
     ? requestedSection
     : null;
@@ -301,8 +303,12 @@ export const Admin: React.FC = () => {
             />
           ) : (
             <>
-              {activeSection === 'overview' && isAdmin && (
-                <OverviewSection onNavigateSection={goToSection} />
+              {activeSection === 'overview' && (
+                <OverviewSection
+                  onNavigateSection={goToSection}
+                  canManagePayments={isAdmin}
+                  canManageContent={isAdmin}
+                />
               )}
               {activeSection === 'stock' && (
                 <StockSection
@@ -310,7 +316,7 @@ export const Admin: React.FC = () => {
                   initialFilter={stockInitialFilter}
                 />
               )}
-              {activeSection === 'catalog' && isAdmin && (
+              {activeSection === 'catalog' && (
                 <CatalogSection autoCreate={catalogAutoCreate} />
               )}
               {activeSection === 'orders' && (

@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { normalizeRole, type AppRole } from '../lib/roles';
 import { api } from '../services/api';
 import { getTelegramWebApp } from '../lib/telegram';
+import type { UserAddress } from '../types';
 
 let telegramAuthPromise: Promise<Session | null> | null = null;
 
@@ -25,9 +26,13 @@ interface AuthContextValue {
   register: (
     email: string,
     password: string,
-    phone: string,
     fullName?: string
   ) => Promise<AuthResult>;
+  updateProfile: (payload: {
+    full_name?: string;
+    phone?: string;
+    addresses?: UserAddress[];
+  }) => Promise<{ error?: string }>;
   signOut: () => Promise<void>;
 }
 
@@ -131,20 +136,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const register = async (
       email: string,
       password: string,
-      phone: string,
       fullName?: string
     ): Promise<AuthResult> => {
       try {
         await api.registerCustomer({
           email: email.trim().toLowerCase(),
           password,
-          phone: phone.trim(),
           full_name: fullName?.trim() || undefined,
         });
       } catch (err: any) {
         return { error: err?.message || 'Could not create your account.' };
       }
       return signIn(email, password);
+    };
+
+    const updateProfile = async (payload: {
+      full_name?: string;
+      phone?: string;
+      addresses?: UserAddress[];
+    }): Promise<{ error?: string }> => {
+      try {
+        await api.updateProfile(payload);
+        const { data, error } = await supabase.auth.refreshSession();
+        if (!error && data.user) {
+          setSession(data.session ?? null);
+          setUser(data.user);
+        } else {
+          const { data: fresh, error: freshError } = await supabase.auth.getUser();
+          if (freshError) throw freshError;
+          if (fresh.user) setUser(fresh.user);
+        }
+        return {};
+      } catch (err: any) {
+        return { error: err?.message || 'Could not update profile.' };
+      }
     };
 
     const signOut = async () => {
@@ -168,6 +193,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       telegramError,
       signIn,
       register,
+      updateProfile,
       signOut,
     };
   }, [user, session, loading, telegramError]);

@@ -21,8 +21,14 @@ function departmentLabel(value: string): string {
   );
 }
 
-export const CatalogSection: React.FC<{ autoCreate?: boolean }> = ({
+export const CatalogSection: React.FC<{
+  autoCreate?: boolean;
+  canEditProducts?: boolean;
+  canDeleteProducts?: boolean;
+}> = ({
   autoCreate = false,
+  canEditProducts = true,
+  canDeleteProducts = true,
 }) => {
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [loading, setLoading] = useState(true);
@@ -159,7 +165,9 @@ export const CatalogSection: React.FC<{ autoCreate?: boolean }> = ({
                   <th className="px-4 py-3">Price</th>
                   <th className="px-4 py-3">Variants</th>
                   <th className="px-4 py-3">Stock</th>
-                  <th className="px-4 py-3 text-right sm:px-5">Actions</th>
+                  {(canEditProducts || canDeleteProducts) && (
+                    <th className="px-4 py-3 text-right sm:px-5">Actions</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
@@ -227,31 +235,37 @@ export const CatalogSection: React.FC<{ autoCreate?: boolean }> = ({
                       <td className="whitespace-nowrap px-4 py-3 font-semibold text-stone-700">
                         {totalStock} units
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right sm:px-5">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setEditingProduct(product)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-stone-700 transition hover:border-brand-black hover:text-brand-black"
-                          >
-                            <Pencil className="h-3 w-3" />
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleDeleteProduct(product)}
-                            disabled={deletingId === product.id}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-red-600 transition hover:border-red-400 hover:bg-red-50 disabled:opacity-50"
-                          >
-                            {deletingId === product.id ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : (
-                              <Trash2 className="h-3 w-3" />
+                      {(canEditProducts || canDeleteProducts) && (
+                        <td className="whitespace-nowrap px-4 py-3 text-right sm:px-5">
+                          <div className="inline-flex items-center gap-1.5">
+                            {canEditProducts && (
+                              <button
+                                type="button"
+                                onClick={() => setEditingProduct(product)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-stone-700 transition hover:border-brand-black hover:text-brand-black"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                Edit
+                              </button>
                             )}
-                            Delete
-                          </button>
-                        </div>
-                      </td>
+                            {canDeleteProducts && (
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteProduct(product)}
+                                disabled={deletingId === product.id}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-red-600 transition hover:border-red-400 hover:bg-red-50 disabled:opacity-50"
+                              >
+                                {deletingId === product.id ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <Trash2 className="h-3 w-3" />
+                                )}
+                                Delete
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

@@ -136,7 +136,7 @@ const RACE_KIT_LINK = `/catalog?categories=${encodeURIComponent(
   "Short Sleeves T-Shirt,Shorts,Tank Top,Socks,Cap,Flask",
 )}`;
 
-const FEATURED_LIMIT = 8;
+const FEATURED_LIMIT = 6;
 
 export const Home: React.FC = () => {
   const { t, language } = useLanguage();
@@ -467,7 +467,7 @@ export const Home: React.FC = () => {
             </div>
             <Link
               to="/catalog"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-stone-300 bg-white px-4 py-2.5 text-xs font-extrabold text-brand-black transition hover:border-brand-black hover:bg-brand-black hover:text-brand-volt"
+              className="inline-flex w-fit shrink-0 items-center gap-1.5 self-start rounded-full border border-stone-300 bg-white px-4 py-2.5 text-xs font-extrabold text-brand-black transition hover:border-brand-black hover:bg-brand-black hover:text-brand-volt sm:self-auto"
             >
               {t("home.browseCatalog")}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -477,11 +477,11 @@ export const Home: React.FC = () => {
           {productsLoading ? (
             <div aria-busy="true" aria-live="polite">
               <span className="sr-only">{t("home.loadingProducts")}</span>
-              <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-                {Array.from({ length: 5 }).map((_, index) => (
+              <div className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto py-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 lg:grid-cols-3 xl:grid-cols-6">
+                {Array.from({ length: 6 }).map((_, index) => (
                   <div
                     key={index}
-                    className="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white"
+                    className="flex w-[76vw] max-w-[280px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white sm:w-auto sm:max-w-none"
                   >
                     <div className="aspect-square w-full animate-pulse bg-stone-200" />
                     <div className="flex flex-1 flex-col p-4">
@@ -542,8 +542,8 @@ export const Home: React.FC = () => {
               </Link>
             </div>
           ) : (
-            <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-              {products.slice(0, 5).map((product) => {
+            <div className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto py-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 lg:grid-cols-3 xl:grid-cols-6">
+              {products.slice(0, FEATURED_LIMIT).map((product) => {
                 const variants = product.variants || [];
                 const firstAvailable = variants.find(
                   (v) => v.stock_quantity > 0,
@@ -572,7 +572,7 @@ export const Home: React.FC = () => {
                         return;
                       navigate(`/product/${product.id}`);
                     }}
-                    className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white transition duration-300 hover:-translate-y-0.5 hover:border-brand-black/20 hover:shadow-lg"
+                    className="group flex w-[76vw] max-w-[280px] shrink-0 snap-start cursor-pointer flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white transition duration-300 hover:-translate-y-0.5 hover:border-brand-black/20 hover:shadow-lg sm:w-auto sm:max-w-none"
                   >
                     <div className="relative aspect-square overflow-hidden bg-stone-100">
                       <Link
@@ -690,14 +690,14 @@ export const Home: React.FC = () => {
             </Link>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto py-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 lg:grid-cols-4">
             {CATEGORY_TILES.map((tile, index) => {
               const Icon = tile.icon;
               return (
                 <Link
                   key={tile.id}
                   to={tile.to}
-                  className={`group relative flex min-h-[280px] flex-col justify-between overflow-hidden rounded-3xl border p-6 transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:min-h-[320px] lg:min-h-[360px] ${tile.surface}`}
+                  className={`group relative flex min-h-[280px] w-[78vw] max-w-[320px] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-3xl border p-6 transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:min-h-[320px] sm:w-auto sm:max-w-none lg:min-h-[360px] ${tile.surface}`}
                 >
                   {/* Background Image */}
                   <img
@@ -780,11 +780,11 @@ export const Home: React.FC = () => {
             </h2>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto py-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 md:grid-cols-3">
             {WHY_RUN_ITEMS.map((item) => (
               <article
                 key={item.titleKey}
-                className="relative flex min-h-[260px] flex-col justify-end overflow-hidden rounded-3xl bg-brand-black p-6 text-white sm:min-h-[300px]"
+                className="relative flex min-h-[260px] w-[78vw] max-w-[320px] shrink-0 snap-start flex-col justify-end overflow-hidden rounded-3xl bg-brand-black p-6 text-white sm:min-h-[300px] sm:w-auto sm:max-w-none"
               >
                 <img
                   src={item.image}
@@ -979,21 +979,21 @@ export const Home: React.FC = () => {
 
       {/* 6. Bottom CTA */}
       <section className="relative w-full overflow-hidden bg-brand-black text-white">
-        <div className="relative mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-4 py-4 sm:px-6 sm:py-16 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-10 lg:py-10 xl:px-16">
+        <div className="relative mx-auto flex w-full max-w-[1600px] flex-col items-center justify-center gap-4 px-4 py-10 text-center sm:gap-6 sm:px-6 sm:py-14 lg:py-16 xl:px-16">
           <Link
             to="/"
             aria-label="Glit home"
-            className="shrink-0 self-start transition hover:opacity-80 lg:self-center"
+            className="shrink-0 transition hover:opacity-80"
           >
             <img
               src="/glit-logo-white.svg"
               alt="Glit"
-              className="h-16 w-auto object-contain sm:h-24 lg:h-32 pr-40"
+              className="h-16 w-auto object-contain sm:h-24 lg:h-28"
             />
           </Link>
-          
-          <div className="max-w-2xl">
-            <h2 className="mt-3 text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-5xl">
+
+          <div className="mx-auto max-w-3xl text-center">
+            <h2 className="text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-5xl">
               {t("home.cta.title")}
             </h2>
           </div>

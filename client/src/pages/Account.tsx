@@ -1,21 +1,59 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import {
+  Check,
   LogOut,
   MapPin,
   Package,
+  Pencil,
   Phone,
+  Plus,
   ShieldCheck,
+  Trash2,
   UserCircle2,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { api } from '../services/api';
-import { OrderRecord } from '../types';
+import { OrderRecord, UserAddress } from '../types';
 import { ORDER_STATUS_COPY } from '../i18n/orderStatus';
 import { OrderConfirmation } from './OrderConfirmation';
 
 type AccountTab = 'profile' | 'orders' | 'addresses';
+
+interface AddressDraft {
+  id: string | null;
+  label: string;
+  recipient_name: string;
+  phone: string;
+  address: string;
+  city: string;
+  notes: string;
+  is_default: boolean;
+}
+
+const readMetadataAddresses = (value: unknown): UserAddress[] => {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
+    .map((entry, index) => ({
+      id: String(entry.id || `address-${index + 1}`),
+      label: String(entry.label || 'Home'),
+      recipient_name: String(entry.recipient_name || ''),
+      phone: String(entry.phone || ''),
+      address: String(entry.address || ''),
+      city: String(entry.city || ''),
+      notes: String(entry.notes || ''),
+      is_default: Boolean(entry.is_default),
+    }))
+    .filter((entry) => Boolean(entry.address.trim()));
+};
+
+const createAddressId = () =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `addr-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 const PAYMENT_STATUS_KEYS = {
   PENDING: 'account.payment.PENDING',
@@ -27,7 +65,7 @@ const PAYMENT_STATUS_KEYS = {
 } as const;
 
 export const Account: React.FC = () => {
-  const { user, loading, isAdmin, isStaff, canAccessAdmin, signOut } = useAuth();
+  const { user, loading, isAdmin, isStaff, canAccessAdmin, signOut, updateProfile } = useAuth();
   const { t, language } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedTranId = searchParams.get('order')?.trim() || null;
@@ -38,10 +76,35 @@ export const Account: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
+  const [profileEditing, setProfileEditing] = useState(false);
+  const [profileName, setProfileName] = useState('');
+  const [profilePhone, setProfilePhone] = useState('');
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
+
+  const [addresses, setAddresses] = useState<UserAddress[]>([]);
+  const [addressDraft, setAddressDraft] = useState<AddressDraft | null>(null);
+  const [addressSaving, setAddressSaving] = useState(false);
+  const [addressError, setAddressError] = useState<string | null>(null);
+  const [addressSuccess, setAddressSuccess] = useState<string | null>(null);
+
   const tRef = useRef(t);
   tRef.current = t;
 
   const userId = user?.id;
+
+  useEffect(() => {
+    if (!user) return;
+    setProfileName(String(user.user_metadata?.full_name || '').trim());
+    setProfilePhone(String(user.user_metadata?.phone || '').trim());
+    setAddresses(readMetadataAddresses(user.user_metadata?.addresses));
+  }, [
+    userId,
+    user?.user_metadata?.full_name,
+    user?.user_metadata?.phone,
+    user?.user_metadata?.addresses,
+  ]);
 
   useEffect(() => {
     if (selectedTranId) {
@@ -103,6 +166,123 @@ export const Account: React.FC = () => {
     }
   };
 
+  const handleProfileSave = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setProfileError(null);
+    setProfileSuccess(null);
+    setProfileSaving(true);
+    const result = await updateProfile({
+      full_name: profileName.trim(),
+      phone: profilePhone.trim(),
+    });
+    setProfileSaving(false);
+    if (result.error) {
+      setProfileError(result.error);
+      return;
+    }
+    setProfileEditing(false);
+    setProfileSuccess(t('account.profileUpdated'));
+  };
+
+  const persistAddresses = async (next: UserAddress[], successMessage: string) => {
+    setAddressSaving(true);
+    setAddressError(null);
+    setAddressSuccess(null);
+    const result = await updateProfile({ addresses: next });
+    setAddressSaving(false);
+    if (result.error) {
+      setAddressError(result.error);
+      return false;
+    }
+    setAddresses(next);
+    setAddressSuccess(successMessage);
+    return true;
+  };
+
+  const openNewAddress = () => {
+    setAddressDraft({
+      id: null,
+      label: 'Home',
+      recipient_name: String(user?.user_metadata?.full_name || '').trim(),
+      phone: String(user?.user_metadata?.phone || '').trim(),
+      address: '',
+      city: '',
+      notes: '',
+      is_default: addresses.length === 0,
+    });
+    setAddressError(null);
+    setAddressSuccess(null);
+  };
+
+  const openEditAddress = (address: UserAddress) => {
+    setAddressDraft({ ...address, id: address.id });
+    setAddressError(null);
+    setAddressSuccess(null);
+  };
+
+  const handleAddressSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!addressDraft) return;
+    if (!addressDraft.address.trim()) {
+      setAddressError(t('account.addressRequired'));
+      return;
+    }
+
+    const saved: UserAddress = {
+      id: addressDraft.id || createAddressId(),
+      label: addressDraft.label.trim() || 'Home',
+      recipient_name: addressDraft.recipient_name.trim(),
+      phone: addressDraft.phone.trim(),
+      address: addressDraft.address.trim(),
+      city: addressDraft.city.trim(),
+      notes: addressDraft.notes.trim(),
+      is_default: addressDraft.is_default,
+    };
+
+    let next = addressDraft.id
+      ? addresses.map((entry) => (entry.id === addressDraft.id ? saved : entry))
+      : [...addresses, saved];
+
+    if (saved.is_default) {
+      next = next.map((entry) => ({
+        ...entry,
+        is_default: entry.id === saved.id,
+      }));
+    } else if (next.length > 0 && !next.some((entry) => entry.is_default)) {
+      next = next.map((entry, index) => ({
+        ...entry,
+        is_default: index === 0,
+      }));
+    }
+
+    const ok = await persistAddresses(next, t('account.addressSaved'));
+    if (ok) setAddressDraft(null);
+  };
+
+  const handleSetDefaultAddress = async (addressId: string) => {
+    const next = addresses.map((entry) => ({
+      ...entry,
+      is_default: entry.id === addressId,
+    }));
+    await persistAddresses(next, t('account.addressSaved'));
+  };
+
+  const handleDeleteAddress = async (addressId: string) => {
+    const confirmed =
+      typeof window === 'undefined' ||
+      window.confirm(t('account.confirmDeleteAddress'));
+    if (!confirmed) return;
+
+    let next = addresses.filter((entry) => entry.id !== addressId);
+    if (next.length > 0 && !next.some((entry) => entry.is_default)) {
+      next = next.map((entry, index) => ({
+        ...entry,
+        is_default: index === 0,
+      }));
+    }
+    await persistAddresses(next, t('account.addressDeleted'));
+  };
+
   if (loading) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-16 text-center text-sm text-stone-500">
@@ -160,7 +340,7 @@ export const Account: React.FC = () => {
     },
     {
       id: 'addresses',
-      label: 'Addresses',
+      label: t('account.addresses'),
       icon: <MapPin className="h-4 w-4 shrink-0" />,
     },
   ];
@@ -392,49 +572,182 @@ export const Account: React.FC = () => {
           {/* PROFILE TAB */}
           {activeTab === 'profile' && (
             <div className="rounded-2xl border border-stone-200 bg-white p-6">
-              <div className="flex flex-wrap items-center gap-4">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-stone-900 text-brand-volt">
-                  <UserCircle2 className="h-7 w-7" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold uppercase tracking-wider text-stone-400">
-                    {t('account.signedInAs')}
-                  </div>
-                  <div className="truncate text-lg font-black text-brand-black">
-                    {displayName}
-                  </div>
-                  <span
-                    className={`mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
-                      canAccessAdmin
-                        ? 'bg-brand-black text-brand-volt'
-                        : 'bg-stone-100 text-stone-700'
-                    }`}
-                  >
-                    {canAccessAdmin && <ShieldCheck className="h-3 w-3" />}
-                    {isAdmin
-                      ? t('account.adminRole')
-                      : isStaff
-                        ? t('account.staffRole')
-                        : t('account.customerRole')}
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex min-w-0 flex-wrap items-center gap-4">
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-stone-900 text-brand-volt">
+                    <UserCircle2 className="h-7 w-7" />
                   </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-bold uppercase tracking-wider text-stone-400">
+                      {t('account.signedInAs')}
+                    </div>
+                    <div className="truncate text-lg font-black text-brand-black">
+                      {displayName}
+                    </div>
+                    <span
+                      className={`mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                        canAccessAdmin
+                          ? 'bg-brand-black text-brand-volt'
+                          : 'bg-stone-100 text-stone-700'
+                      }`}
+                    >
+                      {canAccessAdmin && <ShieldCheck className="h-3 w-3" />}
+                      {isAdmin
+                        ? t('account.adminRole')
+                        : isStaff
+                          ? t('account.staffRole')
+                          : t('account.customerRole')}
+                    </span>
+                  </div>
                 </div>
+                {!profileEditing && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileName(
+                        String(user.user_metadata?.full_name || '').trim(),
+                      );
+                      setProfilePhone(
+                        String(user.user_metadata?.phone || '').trim(),
+                      );
+                      setProfileError(null);
+                      setProfileSuccess(null);
+                      setProfileEditing(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-3.5 py-2 text-xs font-bold text-stone-700 transition hover:border-brand-black hover:bg-stone-50"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    {t('account.editProfile')}
+                  </button>
+                )}
               </div>
 
-              <dl className="mt-6 divide-y divide-stone-100 border-t border-stone-100 text-sm">
-                <div className="flex flex-wrap justify-between gap-2 py-3.5">
-                  <dt className="font-semibold text-stone-500">Email</dt>
-                  <dd className="font-bold text-brand-black">{user.email}</dd>
+              {profileSuccess && (
+                <div
+                  role="status"
+                  className="mt-5 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-700"
+                >
+                  <Check className="h-4 w-4 shrink-0" />
+                  {profileSuccess}
                 </div>
-                <div className="flex flex-wrap justify-between gap-2 py-3.5">
-                  <dt className="inline-flex items-center gap-1.5 font-semibold text-stone-500">
-                    <Phone className="h-3.5 w-3.5 text-stone-400" />
-                    Phone
-                  </dt>
-                  <dd className="font-bold text-brand-black">
-                    {displayPhone || 'Not added'}
-                  </dd>
-                </div>
-              </dl>
+              )}
+
+              {profileEditing ? (
+                <form
+                  onSubmit={handleProfileSave}
+                  className="mt-6 space-y-4 border-t border-stone-100 pt-5"
+                >
+                  {profileError && (
+                    <div
+                      role="alert"
+                      className="rounded-xl bg-red-50 p-3 text-xs font-semibold text-red-700"
+                    >
+                      {profileError}
+                    </div>
+                  )}
+                  <div>
+                    <label
+                      htmlFor="profile-full-name"
+                      className="block text-xs font-bold text-stone-700"
+                    >
+                      {t('account.fullName')}
+                    </label>
+                    <input
+                      id="profile-full-name"
+                      type="text"
+                      autoComplete="name"
+                      value={profileName}
+                      onChange={(event) => setProfileName(event.target.value)}
+                      placeholder={t('account.fullNamePlaceholder')}
+                      className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="profile-phone"
+                      className="block text-xs font-bold text-stone-700"
+                    >
+                      {t('account.phone')}
+                    </label>
+                    <input
+                      id="profile-phone"
+                      type="tel"
+                      autoComplete="tel"
+                      value={profilePhone}
+                      onChange={(event) => setProfilePhone(event.target.value)}
+                      placeholder={t('account.phonePlaceholder')}
+                      className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-stone-700">
+                      {t('account.email')}
+                    </label>
+                    <div className="mt-1 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm text-stone-500">
+                      {user.email}
+                    </div>
+                    <p className="mt-1 text-[11px] text-stone-400">
+                      {t('account.emailReadOnly')}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="submit"
+                      disabled={profileSaving}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand-black px-4 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      {profileSaving
+                        ? t('account.saving')
+                        : t('account.saveChanges')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileEditing(false);
+                        setProfileError(null);
+                        setProfileName(
+                          String(user.user_metadata?.full_name || '').trim(),
+                        );
+                        setProfilePhone(
+                          String(user.user_metadata?.phone || '').trim(),
+                        );
+                      }}
+                      disabled={profileSaving}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-4 py-2.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50 disabled:opacity-60"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      {t('account.cancel')}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <dl className="mt-6 divide-y divide-stone-100 border-t border-stone-100 text-sm">
+                  <div className="flex flex-wrap justify-between gap-2 py-3.5">
+                    <dt className="font-semibold text-stone-500">
+                      {t('account.fullName')}
+                    </dt>
+                    <dd className="font-bold text-brand-black">
+                      {displayName || t('account.phoneMissing')}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2 py-3.5">
+                    <dt className="font-semibold text-stone-500">
+                      {t('account.email')}
+                    </dt>
+                    <dd className="font-bold text-brand-black">{user.email}</dd>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2 py-3.5">
+                    <dt className="inline-flex items-center gap-1.5 font-semibold text-stone-500">
+                      <Phone className="h-3.5 w-3.5 text-stone-400" />
+                      {t('account.phone')}
+                    </dt>
+                    <dd className="font-bold text-brand-black">
+                      {displayPhone || t('account.phoneMissing')}
+                    </dd>
+                  </div>
+                </dl>
+              )}
 
               <div className="mt-6 border-t border-stone-100 pt-5 lg:hidden">
                 <button
@@ -452,14 +765,346 @@ export const Account: React.FC = () => {
 
           {/* ADDRESSES TAB */}
           {activeTab === 'addresses' && (
-            <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center">
-              <MapPin className="mx-auto h-8 w-8 text-stone-400" />
-              <h2 className="mt-3 text-sm font-extrabold text-brand-black">
-                No saved addresses yet
-              </h2>
-              <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-stone-500">
-                Save your Phnom Penh or province delivery address and landmarks for faster checkout.
-              </p>
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-black text-brand-black">
+                    {t('account.addresses')}
+                  </h2>
+                  <p className="mt-1 max-w-xl text-xs leading-relaxed text-stone-500">
+                    {t('account.noAddressesBody')}
+                  </p>
+                </div>
+                {!addressDraft && (
+                  <button
+                    type="button"
+                    onClick={openNewAddress}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand-black px-4 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    {t('account.addAddress')}
+                  </button>
+                )}
+              </div>
+
+              {addressSuccess && !addressDraft && (
+                <div
+                  role="status"
+                  className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-700"
+                >
+                  <Check className="h-4 w-4 shrink-0" />
+                  {addressSuccess}
+                </div>
+              )}
+              {addressError && !addressDraft && (
+                <div
+                  role="alert"
+                  className="rounded-xl bg-red-50 p-3 text-xs font-semibold text-red-700"
+                >
+                  {addressError}
+                </div>
+              )}
+
+              {addressDraft && (
+                <form
+                  onSubmit={handleAddressSubmit}
+                  className="rounded-2xl border border-stone-200 bg-white p-5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-black text-brand-black">
+                      {addressDraft.id
+                        ? t('account.editAddress')
+                        : t('account.newAddress')}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddressDraft(null);
+                        setAddressError(null);
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-stone-500 hover:text-brand-black"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      {t('account.cancel')}
+                    </button>
+                  </div>
+
+                  {addressError && (
+                    <div
+                      role="alert"
+                      className="mt-4 rounded-xl bg-red-50 p-3 text-xs font-semibold text-red-700"
+                    >
+                      {addressError}
+                    </div>
+                  )}
+
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="address-label"
+                        className="block text-xs font-bold text-stone-700"
+                      >
+                        {t('account.addressLabel')}
+                      </label>
+                      <input
+                        id="address-label"
+                        type="text"
+                        value={addressDraft.label}
+                        onChange={(event) =>
+                          setAddressDraft((prev) =>
+                            prev ? { ...prev, label: event.target.value } : prev,
+                          )
+                        }
+                        placeholder={t('account.addressLabelPlaceholder')}
+                        className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="address-recipient"
+                        className="block text-xs font-bold text-stone-700"
+                      >
+                        {t('account.recipientName')}
+                      </label>
+                      <input
+                        id="address-recipient"
+                        type="text"
+                        autoComplete="name"
+                        value={addressDraft.recipient_name}
+                        onChange={(event) =>
+                          setAddressDraft((prev) =>
+                            prev
+                              ? { ...prev, recipient_name: event.target.value }
+                              : prev,
+                          )
+                        }
+                        placeholder={t('account.fullNamePlaceholder')}
+                        className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="address-phone"
+                        className="block text-xs font-bold text-stone-700"
+                      >
+                        {t('account.phone')}
+                      </label>
+                      <input
+                        id="address-phone"
+                        type="tel"
+                        autoComplete="tel"
+                        value={addressDraft.phone}
+                        onChange={(event) =>
+                          setAddressDraft((prev) =>
+                            prev ? { ...prev, phone: event.target.value } : prev,
+                          )
+                        }
+                        placeholder={t('account.phonePlaceholder')}
+                        className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="address-city"
+                        className="block text-xs font-bold text-stone-700"
+                      >
+                        {t('account.city')}
+                      </label>
+                      <input
+                        id="address-city"
+                        type="text"
+                        value={addressDraft.city}
+                        onChange={(event) =>
+                          setAddressDraft((prev) =>
+                            prev ? { ...prev, city: event.target.value } : prev,
+                          )
+                        }
+                        placeholder={t('account.cityPlaceholder')}
+                        className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="address-line"
+                        className="block text-xs font-bold text-stone-700"
+                      >
+                        {t('account.addressLine')} *
+                      </label>
+                      <textarea
+                        id="address-line"
+                        required
+                        rows={3}
+                        autoComplete="street-address"
+                        value={addressDraft.address}
+                        onChange={(event) =>
+                          setAddressDraft((prev) =>
+                            prev
+                              ? { ...prev, address: event.target.value }
+                              : prev,
+                          )
+                        }
+                        placeholder={t('account.addressLinePlaceholder')}
+                        className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="address-notes"
+                        className="block text-xs font-bold text-stone-700"
+                      >
+                        {t('account.addressNotes')}
+                      </label>
+                      <input
+                        id="address-notes"
+                        type="text"
+                        value={addressDraft.notes}
+                        onChange={(event) =>
+                          setAddressDraft((prev) =>
+                            prev ? { ...prev, notes: event.target.value } : prev,
+                          )
+                        }
+                        placeholder={t('account.addressNotesPlaceholder')}
+                        className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <label className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-stone-700">
+                    <input
+                      type="checkbox"
+                      checked={addressDraft.is_default}
+                      onChange={(event) =>
+                        setAddressDraft((prev) =>
+                          prev
+                            ? { ...prev, is_default: event.target.checked }
+                            : prev,
+                        )
+                      }
+                      className="h-4 w-4 rounded border-stone-300"
+                    />
+                    {t('account.defaultAddress')}
+                  </label>
+
+                  <div className="mt-5 flex flex-wrap items-center gap-2">
+                    <button
+                      type="submit"
+                      disabled={addressSaving}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand-black px-4 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      {addressSaving
+                        ? t('account.saving')
+                        : t('account.saveChanges')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddressDraft(null);
+                        setAddressError(null);
+                      }}
+                      disabled={addressSaving}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-4 py-2.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50 disabled:opacity-60"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      {t('account.cancel')}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {addresses.length === 0 && !addressDraft ? (
+                <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center">
+                  <MapPin className="mx-auto h-8 w-8 text-stone-400" />
+                  <h2 className="mt-3 text-sm font-extrabold text-brand-black">
+                    {t('account.noAddresses')}
+                  </h2>
+                  <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-stone-500">
+                    {t('account.noAddressesBody')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={openNewAddress}
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-brand-black px-4 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    {t('account.addAddress')}
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {addresses.map((address) => (
+                    <article
+                      key={address.id}
+                      className="rounded-2xl border border-stone-200 bg-white p-5"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-black text-brand-black">
+                              {address.label || 'Home'}
+                            </span>
+                            {address.is_default && (
+                              <span className="rounded-full bg-brand-black px-2.5 py-0.5 text-[10px] font-extrabold text-brand-volt">
+                                {t('account.defaultBadge')}
+                              </span>
+                            )}
+                          </div>
+                          {(address.recipient_name || address.phone) && (
+                            <div className="mt-1.5 text-xs font-semibold text-stone-600">
+                              {[address.recipient_name, address.phone]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </div>
+                          )}
+                          <p className="mt-2 whitespace-pre-line text-sm font-semibold text-stone-800">
+                            {address.address}
+                          </p>
+                          {address.city && (
+                            <p className="mt-1 text-xs text-stone-500">
+                              {address.city}
+                            </p>
+                          )}
+                          {address.notes && (
+                            <p className="mt-1 text-xs text-stone-500">
+                              {address.notes}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {!address.is_default && (
+                            <button
+                              type="button"
+                              onClick={() => handleSetDefaultAddress(address.id)}
+                              disabled={addressSaving}
+                              className="rounded-lg border border-stone-300 px-2.5 py-1.5 text-[11px] font-bold text-stone-700 transition hover:border-brand-black disabled:opacity-60"
+                            >
+                              {t('account.setDefault')}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => openEditAddress(address)}
+                            disabled={addressSaving}
+                            className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1.5 text-[11px] font-bold text-stone-700 transition hover:border-brand-black disabled:opacity-60"
+                          >
+                            <Pencil className="h-3 w-3" />
+                            {t('account.edit')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAddress(address.id)}
+                            disabled={addressSaving}
+                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-[11px] font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-60"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            {t('account.delete')}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </section>

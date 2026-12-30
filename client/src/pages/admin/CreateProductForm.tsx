@@ -102,40 +102,6 @@ const COLORWAY_SWATCH_PRESETS = [
   '#D6D3D1',
 ];
 
-const COLOR_CODES: Record<string, string> = {
-  black: 'BLK',
-  'volt black': 'VBK',
-  white: 'WHT',
-  orange: 'ORG',
-  'signal orange': 'ORG',
-  red: 'RED',
-  blue: 'BLU',
-  navy: 'NVY',
-  green: 'GRN',
-  grey: 'GRY',
-  gray: 'GRY',
-  yellow: 'YLW',
-  pink: 'PNK',
-  purple: 'PRP',
-  volt: 'VLT',
-  teal: 'TEL',
-  brown: 'BRN',
-  beige: 'BGE',
-  cream: 'CRM',
-  maroon: 'MAR',
-  silver: 'SLV',
-  gold: 'GLD',
-  slate: 'SLT',
-  'midnight slate': 'MDS',
-  stone: 'STN',
-  olive: 'OLV',
-  coral: 'COR',
-  mint: 'MNT',
-  lavender: 'LAV',
-  sand: 'SND',
-  tan: 'TAN',
-};
-
 const labelClass =
   'block text-[11px] font-extrabold uppercase tracking-wider text-stone-500';
 const inputClass =
@@ -156,37 +122,16 @@ function normalizeHex(value: string, fallback = '#0F1115'): string {
   return /^#[0-9A-Fa-f]{6}$/.test(trimmed) ? trimmed.toUpperCase() : fallback;
 }
 
-function categoryCode(category: string): string {
-  const tokens = category
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  return (tokens[0] || 'ITEM').slice(0, 4);
+function skuBaseFromProduct(slugValue: string, nameValue: string): string {
+  const base = slugify(slugValue.trim() || nameValue.trim()) || 'product';
+  return base.slice(0, 60);
 }
 
-function colorCode(color: string): string {
-  const key = color.trim().toLowerCase();
-  if (!key) return 'CLR';
-  if (COLOR_CODES[key]) return COLOR_CODES[key];
-  const firstToken =
-    key
-      .toUpperCase()
-      .replace(/[^A-Z0-9]+/g, ' ')
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)[0] || 'CLR';
-  return firstToken.slice(0, 3).padEnd(3, 'X');
-}
-
-function sizeCode(size: string): string {
-  return size.toUpperCase().replace(/[^A-Z0-9]+/g, '') || 'SZ';
-}
-
-/** Builds a suggested SKU in the style KP-TANK-ORG-M. */
-function buildSku(category: string, color: string, size: string): string {
-  return `KP-${categoryCode(category)}-${colorCode(color)}-${sizeCode(size)}`.slice(0, 100);
+/** Builds a suggested SKU from the product slug, colour, and size. */
+function buildSku(skuBase: string, color: string, size: string): string {
+  const colorPart = slugify(color) || 'color';
+  const sizePart = slugify(size) || 'size';
+  return `${skuBase}-${colorPart}-${sizePart}`.toUpperCase().slice(0, 100);
 }
 
 interface ColorwayDraft {
@@ -326,7 +271,7 @@ function buildInitialEditorState(product?: AdminProduct): {
 
 function refreshAutoSkus(
   variantList: VariantDraft[],
-  category: string,
+  skuBase: string,
   colorwayList: ColorwayDraft[]
 ): VariantDraft[] {
   const colorById = new Map(colorwayList.map((colorway) => [colorway.id, colorway.color.trim()]));
@@ -334,7 +279,7 @@ function refreshAutoSkus(
     if (variant.skuTouched) return variant;
     return {
       ...variant,
-      sku: buildSku(category, colorById.get(variant.colorId) || '', variant.size),
+      sku: buildSku(skuBase, colorById.get(variant.colorId) || '', variant.size),
     };
   });
 }
@@ -410,6 +355,18 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
 
   const [colorways, setColorways] = useState<ColorwayDraft[]>(initialEditor.colorways);
   const [coverColorId, setCoverColorId] = useState<string | null>(initialEditor.coverColorId);
+  const [detailImages, setDetailImages] = useState<
+    Array<{ id: string; image_url: string; uploading: boolean; error: string | null }>
+  >(() =>
+    (initialProduct?.detail_images || [])
+      .filter((url): url is string => typeof url === 'string' && Boolean(url.trim()))
+      .map((url, index) => ({
+        id: `detail-${index + 1}`,
+        image_url: url.trim(),
+        uploading: false,
+        error: null,
+      }))
+  );
   const [variants, setVariants] = useState<VariantDraft[]>(initialEditor.variants);
   const [generateColorId, setGenerateColorId] = useState('');
   const [dragOverId, setDragOverId] = useState<string | null>(null);
@@ -423,7 +380,10 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
 
   const natureOptions = CREATE_PRODUCT_NATURES[department];
   const sizeOptions = SIZE_PRESETS[department];
-  const isUploading = colorways.some((colorway) => colorway.uploading);
+  const skuBase = skuBaseFromProduct(slug, name);
+  const isUploading =
+    colorways.some((colorway) => colorway.uploading) ||
+    detailImages.some((image) => image.uploading);
 
   const namedColorways = useMemo(
     () => colorways.filter((colorway) => colorway.color.trim()),
@@ -439,6 +399,10 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
   useEffect(() => {
     if (!slugTouched) setSlug(slugify(name));
   }, [name, slugTouched]);
+
+  useEffect(() => {
+    setVariants((prev) => refreshAutoSkus(prev, skuBase, colorways));
+  }, [slug, name]);
 
   useEffect(() => {
     setCoverColorId((current) => pickCoverColorId(colorways, current));
@@ -459,7 +423,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
         isEditing
           ? prev
           : prev.filter((variant) => nextSizes.includes(variant.size)),
-        nextCategory,
+        skuBase,
         colorways
       )
     );
@@ -468,7 +432,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
 
   const handleCategoryChange = (nextCategory: string) => {
     setCategory(nextCategory);
-    setVariants((prev) => refreshAutoSkus(prev, nextCategory, colorways));
+    setVariants((prev) => refreshAutoSkus(prev, skuBase, colorways));
   };
 
   const updateColorway = (
@@ -480,7 +444,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
     );
     setColorways(nextColorways);
     if (patch.color !== undefined) {
-      setVariants((prev) => refreshAutoSkus(prev, category, nextColorways));
+      setVariants((prev) => refreshAutoSkus(prev, skuBase, nextColorways));
     }
   };
 
@@ -603,6 +567,71 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
     }
   };
 
+  const handleDetailFiles = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const files = Array.from(input.files || []);
+    input.value = '';
+    if (files.length === 0) return;
+
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) {
+        showToast('Please choose an image file (JPG, PNG, WebP, etc.).', 'error');
+        continue;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        showToast('Image is larger than 25MB. Please choose a smaller file.', 'error');
+        continue;
+      }
+
+      const id = `detail-${++idRef.current}`;
+      setDetailImages((prev) => [
+        ...prev,
+        { id, image_url: '', uploading: true, error: null },
+      ]);
+
+      void (async () => {
+        try {
+          const base64Data = await compressImageToDataUrl(file);
+          const baseName = file.name.replace(/\.[^./\\]+$/, '') || 'detail';
+          const data = await adminFetch<{ path: string; publicUrl: string }>(
+            '/admin/upload',
+            {
+              method: 'POST',
+              body: JSON.stringify({
+                fileName: `detail-${baseName}.jpg`,
+                contentType: 'image/jpeg',
+                base64Data,
+              }),
+            }
+          );
+          if (!data?.publicUrl) throw new Error('Upload did not return an image URL.');
+          setDetailImages((prev) =>
+            prev.map((image) =>
+              image.id === id
+                ? { ...image, image_url: data.publicUrl, uploading: false, error: null }
+                : image
+            )
+          );
+          showToast('Detail image uploaded.');
+        } catch (err: any) {
+          const message = err?.message || 'Image upload failed.';
+          setDetailImages((prev) =>
+            prev.map((image) =>
+              image.id === id
+                ? { ...image, uploading: false, error: message }
+                : image
+            )
+          );
+          showToast(message, 'error');
+        }
+      })();
+    }
+  };
+
+  const removeDetailImage = (id: string) => {
+    setDetailImages((prev) => prev.filter((image) => image.id !== id));
+  };
+
   const generateVariantsForColor = (colorId: string) => {
     const colorway = colorways.find(
       (item) => item.id === colorId && item.color.trim()
@@ -626,7 +655,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
           id: `variant-${++idRef.current}`,
           colorId,
           size,
-          sku: buildSku(category, colorway.color.trim(), size),
+          sku: buildSku(skuBase, colorway.color.trim(), size),
           skuTouched: false,
           stock_quantity: '10',
           price_override: '',
@@ -662,7 +691,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
         id: `variant-${++idRef.current}`,
         colorId,
         size,
-        sku: buildSku(category, colorway?.color.trim() || '', size),
+        sku: buildSku(skuBase, colorway?.color.trim() || '', size),
         skuTouched: false,
         stock_quantity: '10',
         price_override: '',
@@ -681,7 +710,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
           !next.skuTouched
         ) {
           const colorway = colorways.find((item) => item.id === next.colorId);
-          next.sku = buildSku(category, colorway?.color.trim() || '', next.size);
+          next.sku = buildSku(skuBase, colorway?.color.trim() || '', next.size);
         }
         return next;
       })
@@ -696,7 +725,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
         return {
           ...variant,
           skuTouched: false,
-          sku: buildSku(category, colorway?.color.trim() || '', variant.size),
+          sku: buildSku(skuBase, colorway?.color.trim() || '', variant.size),
         };
       })
     );
@@ -831,7 +860,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
       seenVariantKeys.add(variantKey);
 
       const sku =
-        variant.sku.trim() || buildSku(category, colorName, variant.size);
+        variant.sku.trim() || buildSku(skuBase, colorName, variant.size);
       if (seenSkus.has(sku.toLowerCase())) {
         fail(`Duplicate SKU "${sku}". Make sure every variant has a unique SKU.`);
         return;
@@ -867,6 +896,9 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
         hex: normalizeHex(colorway.hex),
         image_url: colorway.image_url.trim(),
       })),
+      detail_images: detailImages
+        .map((image) => image.image_url.trim())
+        .filter(Boolean),
       is_active: status === 'active',
       is_featured: isFeatured,
       is_best_seller: isBestSeller,
@@ -947,48 +979,21 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
       setSubmitStage('Creating product...');
       const created = await adminFetch<AdminProduct>('/admin/products', {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          ...payload,
+          variants: preparedVariants.map(({ existingVariantId: _unused, ...variant }) => variant),
+        }),
       });
-
-      const createdVariants: AdminVariant[] = [];
-      try {
-        for (let index = 0; index < preparedVariants.length; index += 1) {
-          setSubmitStage(`Saving variants ${index + 1} of ${preparedVariants.length}...`);
-          const { existingVariantId: _unused, ...variant } = preparedVariants[index];
-          const saved = await adminFetch<AdminVariant>(
-            `/admin/products/${created.id}/variants`,
-            {
-              method: 'POST',
-              body: JSON.stringify(variant),
-            }
-          );
-          createdVariants.push(saved);
-        }
-      } catch (variantError: any) {
-        let rollbackNote = 'The product was rolled back.';
-        try {
-          await adminFetch<{ id: string }>(`/admin/products/${created.id}`, {
-            method: 'DELETE',
-          });
-        } catch {
-          rollbackNote = `The product exists but could not be rolled back automatically (ID: ${created.id}).`;
-        }
-        throw new Error(
-          `Could not save variants: ${
-            variantError?.message || 'Unknown error'
-          }. ${rollbackNote}`
-        );
-      }
 
       const completeProduct: AdminProduct = {
         ...created,
         image_url: coverColorway.image_url.trim(),
         color_images: payload.color_images,
-        variants: createdVariants,
+        variants: created.variants || [],
       };
       showToast(
-        `Created "${created.name}" with ${createdVariants.length} variant${
-          createdVariants.length === 1 ? '' : 's'
+        `Created "${created.name}" with ${completeProduct.variants.length} variant${
+          completeProduct.variants.length === 1 ? '' : 's'
         }.`
       );
       onCreated(completeProduct);
@@ -1794,7 +1799,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
                                   skuTouched: true,
                                 })
                               }
-                              placeholder="KP-TANK-ORG-M"
+                              placeholder="MEKONG-AERO-SINGLET-SIGNAL-ORANGE-M"
                               className={`${inputClass} min-w-0 px-2.5 font-mono text-xs uppercase`}
                             />
                             <button
@@ -1872,6 +1877,78 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
                 })}
               </div>
             )}
+          </FormSection>
+
+          {/* 4. Additional product gallery images */}
+          <FormSection
+            step="4"
+            title="Product gallery images"
+            description="Images shown as thumbnails beside the main product photo."
+          >
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {detailImages.map((image, index) => (
+                <div
+                  key={image.id}
+                  className="relative overflow-hidden rounded-xl border border-stone-200 bg-stone-50"
+                >
+                  {image.image_url ? (
+                    <img
+                      src={image.image_url}
+                      alt={`Product gallery image ${index + 1}`}
+                      className="aspect-[4/5] w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 text-stone-400">
+                      {image.uploading ? (
+                        <>
+                          <Loader2 className="h-5 w-5 animate-spin" />
+                          <span className="text-[11px] font-bold">Uploading...</span>
+                        </>
+                      ) : (
+                        <AlertCircle className="h-5 w-5 text-red-500" />
+                      )}
+                    </div>
+                  )}
+                  {!image.uploading && (
+                    <button
+                      type="button"
+                      onClick={() => removeDetailImage(image.id)}
+                      aria-label={`Remove gallery image ${index + 1}`}
+                      className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-stone-700 shadow-sm transition hover:text-red-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {image.error && (
+                    <p
+                      role="alert"
+                      className="bg-red-50 px-2.5 py-2 text-[11px] font-semibold text-red-700"
+                    >
+                      {image.error}
+                    </p>
+                  )}
+                </div>
+              ))}
+
+              <label className="relative flex aspect-[4/5] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-stone-300 bg-white text-center transition hover:border-brand-black hover:bg-stone-50">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-stone-100 text-stone-600">
+                  <Upload className="h-4 w-4" />
+                </span>
+                <span className="text-xs font-extrabold text-stone-700">
+                  Upload gallery images
+                </span>
+                <span className="px-3 text-[10px] font-semibold text-stone-400">
+                  JPG, PNG, WebP · max 25MB
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="sr-only"
+                  onChange={handleDetailFiles}
+                />
+              </label>
+            </div>
           </FormSection>
 
         </div>
