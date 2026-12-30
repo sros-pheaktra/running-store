@@ -121,21 +121,65 @@ export function verifyTelegramInitData(
 }
 
 /**
- * Maps a verified Telegram user to a Supabase Auth user and returns a one-time
- * magic-link token hash that the Mini App exchanges for a real Supabase session.
+ * Validates a Telegram Login Widget payload per official docs.
+ * Unlike Mini App initData, the secret key is SHA256(bot_token) and the
+ * payload fields are flat (`id`, `first_name`, `username`, `auth_date`, ...).
+ * Docs: https://core.telegram.org/widgets/login#checking-authorization
  */
-export async function authenticateTelegramInitData(initData: string) {
-  const botToken = process.env.TELEGRAM_BOT_TOKEN || '';
-  if (!botToken) {
-    throw new Error('TELEGRAM_BOT_TOKEN is not configured on the server');
+export function verifyTelegramWebLogin(
+  payload: unknown,
+  botToken: string,
+  maxAgeSeconds = 24 * 60 * 60
+): TelegramInitUser | null {
+  if (!payload || typeof payload !== 'object' || !botToken) return null;
+
+  const entries = Object.entries(payload as Record<string, unknown>).filter(
+    (entry): entry is [string, string | number] =>
+      typeof entry[1] === 'string' || typeof entry[1] === 'number'
+  );
+  const fields = new Map(entries.map(([key, value]) => [key, String(value)]));
+  const hash = fields.get('hash') || '';
+  if (!hash) return null;
+
+  const authDate = Number(fields.get('auth_date'));
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  if (!Number.isFinite(authDate) || authDate <= 0) return null;
+  if (nowSeconds - authDate > maxAgeSeconds || authDate > nowSeconds + 60) return null;
+
+  const id = Number(fields.get('id'));
+  const firstName = (fields.get('first_name') || '').trim();
+  if (!Number.isFinite(id) || id <= 0 || !firstName) return null;
+
+  const dataCheckString = Array.from(fields.keys())
+    .filter((key) => key !== 'hash')
+    .sort()
+    .map((key) => `${key}=${fields.get(key)}`)
+    .join('\n');
+
+  // Official algorithm:
+  // secret_key = SHA256(bot_token)
+  // hash = hex(HMAC_SHA256(secret_key, data_check_string))
+  const secretKey = crypto.createHash('sha256').update(botToken).digest();
+  const expected = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest();
+  const provided = Buffer.from(hash, 'hex');
+  if (provided.length !== expected.length || !crypto.timingSafeEqual(expected, provided)) {
+    return null;
   }
 
-  const maxAgeSeconds = Number(process.env.TELEGRAM_AUTH_MAX_AGE_SECONDS) || 24 * 60 * 60;
-  const tgUser = verifyTelegramInitData(initData, botToken, maxAgeSeconds);
-  if (!tgUser) {
-    throw new Error('Invalid or expired Telegram Mini App data');
-  }
+  return {
+    id,
+    first_name: firstName,
+    last_name: (fields.get('last_name') || '').trim() || undefined,
+    username: (fields.get('username') || '').trim() || undefined,
+    photo_url: (fields.get('photo_url') || '').trim() || undefined,
+  };
+}
 
+/**
+ * Maps a verified Telegram user to a Supabase Auth user and returns a one-time
+ * magic-link token hash that the client exchanges for a real Supabase session.
+ */
+async function issueTelegramSession(tgUser: TelegramInitUser) {
   const email = `tg${tgUser.id}@telegram.local`;
   const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ').trim();
   const metadata = {
@@ -200,4 +244,37 @@ export async function authenticateTelegramInitData(initData: string) {
       username: tgUser.username || null,
     },
   };
+}
+
+export async function authenticateTelegramInitData(initData: string) {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN || '';
+  if (!botToken) {
+    throw new Error('TELEGRAM_BOT_TOKEN is not configured on the server');
+  }
+
+  const maxAgeSeconds = Number(process.env.TELEGRAM_AUTH_MAX_AGE_SECONDS) || 24 * 60 * 60;
+  const tgUser = verifyTelegramInitData(initData, botToken, maxAgeSeconds);
+  if (!tgUser) {
+    throw new Error('Invalid or expired Telegram Mini App data');
+  }
+
+  return issueTelegramSession(tgUser);
+}
+
+export async function authenticateTelegramWebLogin(payload: unknown) {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN || '';
+  if (!botToken) {
+    throw new Error('TELEGRAM_BOT_TOKEN is not configured on the server');
+  }
+
+  const maxAgeSeconds =
+    Number(process.env.TELEGRAM_WEB_AUTH_MAX_AGE_SECONDS) ||
+    Number(process.env.TELEGRAM_AUTH_MAX_AGE_SECONDS) ||
+    24 * 60 * 60;
+  const tgUser = verifyTelegramWebLogin(payload, botToken, maxAgeSeconds);
+  if (!tgUser) {
+    throw new Error('Invalid or expired Telegram login data');
+  }
+
+  return issueTelegramSession(tgUser);
 }

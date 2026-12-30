@@ -23,6 +23,7 @@ interface AuthContextValue {
   canAccessAdmin: boolean;
   telegramError: string | null;
   signIn: (email: string, password: string) => Promise<AuthResult>;
+  signInWithTelegram: (payload: Record<string, unknown>) => Promise<AuthResult>;
   register: (
     email: string,
     password: string,
@@ -133,6 +134,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { user: data.user };
     };
 
+    const signInWithTelegram = async (
+      payload: Record<string, unknown>
+    ): Promise<AuthResult> => {
+      try {
+        const { token_hash } = await api.telegramWebAuthenticate(payload);
+        const { data, error } = await supabase.auth.verifyOtp({
+          type: 'magiclink',
+          token_hash,
+        });
+        if (error || !data.session || !data.user) {
+          return { error: friendlyAuthError(error?.message || '') };
+        }
+        setSession(data.session);
+        setUser(data.user);
+        return { user: data.user };
+      } catch (err: any) {
+        return { error: err?.message || 'Could not sign in with Telegram.' };
+      }
+    };
+
     const register = async (
       email: string,
       password: string,
@@ -192,6 +213,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       canAccessAdmin: isAdmin || isStaff,
       telegramError,
       signIn,
+      signInWithTelegram,
       register,
       updateProfile,
       signOut,

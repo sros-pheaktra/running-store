@@ -447,6 +447,9 @@ export const en = {
   'auth.passwordTooShort': 'Password must be at least 8 characters long.',
   'auth.invalidCredentials': 'Invalid email or password.',
   'auth.genericError': 'Authentication failed. Please try again.',
+  'auth.telegramDivider': 'or continue with Telegram',
+  'auth.telegramSigningIn': 'Signing in with Telegram...',
+  'auth.telegramError': 'Could not sign in with Telegram. Please try again.',
   'auth.adminTitle': 'Admin Portal Sign In',
   'auth.adminSubtitle':
     'Sign in with your admin or staff account to manage orders, stock, and products.',

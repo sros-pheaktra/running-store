@@ -4,6 +4,10 @@ import { Lock, Mail } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { defaultDestinationForRole } from '../lib/roles';
+import {
+  TelegramLoginButton,
+  type TelegramLoginWidgetUser,
+} from '../components/TelegramLoginButton';
 
 function safeRedirect(value: string | null, fallback: string): string {
   if (!value || !value.startsWith('/') || value.startsWith('//')) return fallback;
@@ -14,12 +18,13 @@ export const Login: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirectParam = searchParams.get('redirect');
-  const { user, loading, signIn } = useAuth();
+  const { user, loading, signIn, signInWithTelegram } = useAuth();
   const { t } = useLanguage();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [telegramSubmitting, setTelegramSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!loading && user) {
@@ -51,6 +56,24 @@ export const Login: React.FC = () => {
       );
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleTelegramAuth = async (payload: TelegramLoginWidgetUser) => {
+    setTelegramSubmitting(true);
+    setError(null);
+    try {
+      const result = await signInWithTelegram(payload);
+      if (result.error) {
+        setError(result.error || t('auth.telegramError'));
+        return;
+      }
+      navigate(
+        safeRedirect(redirectParam, defaultDestinationForRole(result.user?.app_metadata?.role)),
+        { replace: true }
+      );
+    } finally {
+      setTelegramSubmitting(false);
     }
   };
 
@@ -120,6 +143,12 @@ export const Login: React.FC = () => {
             {submitting ? t('auth.signingIn') : t('auth.signInButton')}
           </button>
         </form>
+
+        <TelegramLoginButton
+          onAuth={handleTelegramAuth}
+          loading={telegramSubmitting}
+          disabled={submitting}
+        />
 
         <p className="mt-5 text-center text-xs text-stone-600">
           {t('auth.noAccount')}{' '}

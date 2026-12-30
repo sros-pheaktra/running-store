@@ -4,6 +4,10 @@ import { Lock, Mail, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { defaultDestinationForRole } from '../lib/roles';
+import {
+  TelegramLoginButton,
+  type TelegramLoginWidgetUser,
+} from '../components/TelegramLoginButton';
 
 function safeRedirect(value: string | null, fallback: string): string {
   if (!value || !value.startsWith('/') || value.startsWith('//')) return fallback;
@@ -14,7 +18,7 @@ export const Register: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirectParam = searchParams.get('redirect');
-  const { user, loading, register } = useAuth();
+  const { user, loading, register, signInWithTelegram } = useAuth();
   const { t } = useLanguage();
 
   const [fullName, setFullName] = useState('');
@@ -22,6 +26,7 @@ export const Register: React.FC = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [telegramSubmitting, setTelegramSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!loading && user) {
@@ -54,6 +59,24 @@ export const Register: React.FC = () => {
       navigate(safeRedirect(redirectParam, '/catalog'), { replace: true });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleTelegramAuth = async (payload: TelegramLoginWidgetUser) => {
+    setTelegramSubmitting(true);
+    setError(null);
+    try {
+      const result = await signInWithTelegram(payload);
+      if (result.error) {
+        setError(result.error || t('auth.telegramError'));
+        return;
+      }
+      navigate(
+        safeRedirect(redirectParam, defaultDestinationForRole(result.user?.app_metadata?.role)),
+        { replace: true }
+      );
+    } finally {
+      setTelegramSubmitting(false);
     }
   };
 
@@ -163,6 +186,12 @@ export const Register: React.FC = () => {
             {submitting ? t('auth.registering') : t('auth.registerButton')}
           </button>
         </form>
+
+        <TelegramLoginButton
+          onAuth={handleTelegramAuth}
+          loading={telegramSubmitting}
+          disabled={submitting}
+        />
 
         <p className="mt-5 text-center text-xs text-stone-600">
           {t('auth.haveAccount')}{' '}

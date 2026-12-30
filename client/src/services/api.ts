@@ -180,4 +180,13 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ initData }),
     }),
+
+  getTelegramAuthConfig: (): Promise<{ enabled: boolean; bot_username: string | null }> =>
+    request<{ enabled: boolean; bot_username: string | null }>('/auth/telegram/config'),
+
+  telegramWebAuthenticate: (payload: Record<string, unknown>): Promise<{ token_hash: string }> =>
+    request<{ token_hash: string }>('/auth/telegram/web', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };

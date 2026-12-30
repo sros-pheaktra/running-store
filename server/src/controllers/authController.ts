@@ -1,7 +1,11 @@
 import { Request, Response } from 'express';
 import { randomUUID } from 'crypto';
 import { supabaseAdmin } from '../config/supabase';
-import { authenticateTelegramInitData } from '../services/telegramAuth';
+import {
+  authenticateTelegramInitData,
+  authenticateTelegramWebLogin,
+} from '../services/telegramAuth';
+import { getTelegramBotHealth } from '../services/telegramHealth';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -202,6 +206,66 @@ export async function telegramAuthenticate(req: Request, res: Response) {
     }
 
     const result = await authenticateTelegramInitData(initData);
+    return res.json({ success: true, data: result });
+  } catch (err: any) {
+    const message = String(err?.message || 'Telegram authentication failed');
+    const status = /invalid or expired/i.test(message) ? 401 : 500;
+    return res.status(status).json({ success: false, message });
+  }
+}
+
+/**
+ * Public Telegram Login Widget configuration for the web Login/Register pages.
+ * Returns the bot username only when the bot token is configured.
+ */
+export async function telegramAuthConfig(_req: Request, res: Response) {
+  try {
+    const token = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+    if (!token) {
+      return res.json({ success: true, data: { enabled: false, bot_username: null } });
+    }
+
+    const envUsername = (process.env.TELEGRAM_BOT_USERNAME || '')
+      .trim()
+      .replace(/^@+/, '');
+    const health = await getTelegramBotHealth();
+    const botUsername = envUsername || health.username || '';
+    return res.json({
+      success: true,
+      data: {
+        enabled: Boolean(botUsername),
+        bot_username: botUsername || null,
+      },
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      success: false,
+      message: err?.message || 'Could not load Telegram configuration',
+    });
+  }
+}
+
+/**
+ * Verifies a Telegram Login Widget payload and returns a one-time Supabase
+ * token_hash for the same linked Telegram account used by the Mini App.
+ */
+export async function telegramWebAuthenticate(req: Request, res: Response) {
+  try {
+    const payload = req.body;
+    if (!payload || typeof payload !== 'object' || !payload.id || !payload.hash) {
+      return res.status(400).json({
+        success: false,
+        message: 'Telegram login payload is incomplete',
+      });
+    }
+    if (!process.env.TELEGRAM_BOT_TOKEN) {
+      return res.status(503).json({
+        success: false,
+        message: 'Telegram login is not configured (missing TELEGRAM_BOT_TOKEN)',
+      });
+    }
+
+    const result = await authenticateTelegramWebLogin(payload);
     return res.json({ success: true, data: result });
   } catch (err: any) {
     const message = String(err?.message || 'Telegram authentication failed');

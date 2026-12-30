@@ -453,6 +453,9 @@ export const km: Record<TranslationKey, string> = {
   'auth.passwordTooShort': 'ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច ៨ តួអក្សរ។',
   'auth.invalidCredentials': 'អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ។',
   'auth.genericError': 'ការផ្ទៀងផ្ទាត់បរាជ័យ។ សូមព្យាយាមម្តងទៀត។',
+  'auth.telegramDivider': 'ឬបន្តជាមួយ Telegram',
+  'auth.telegramSigningIn': 'កំពុងចូលជាមួយ Telegram...',
+  'auth.telegramError': 'មិនអាចចូលជាមួយ Telegram បានទេ។ សូមព្យាយាមម្តងទៀត។',
   'auth.adminTitle': 'ចូលគណនីអ្នកគ្រប់គ្រង',
   'auth.adminSubtitle':
     'ចូលដោយគណនីអ្នកគ្រប់គ្រង ឬបុគ្គលិក ដើម្បីគ្រប់គ្រងការបញ្ជាទិញ ស្តុក និងផលិតផល។',

@@ -70,13 +70,35 @@ orders, and reviews work unchanged.
 Telegram login never elevates roles: only existing `admin`/`staff` roles are
 preserved; all new Telegram users are `customer`.
 
+## Web login with Telegram
+
+The normal web `Login` and `Register` pages also show an official Telegram Login
+Widget (via `client/src/components/TelegramLoginButton.tsx`). It uses the same
+`tg<telegram_user_id>@telegram.local` Supabase account as the Mini App, so users
+can sign in from either surface.
+
+1. In [@BotFather](https://t.me/BotFather), open your bot → **Bot Settings** →
+   **Domain** and add every web origin that will host the widget (for example
+   `glit.store`, plus `localhost` for local testing if Telegram permits it).
+   Use the HTTPS production domain for real sign-in.
+2. The server must expose the bot username. `GET /api/auth/telegram/config`
+   reads it from Bot API `getMe` (or the optional `TELEGRAM_BOT_USERNAME` env
+   override). Ensure `TELEGRAM_BOT_TOKEN` is set and the API is reachable.
+3. `POST /api/auth/telegram/web` validates the Login Widget payload using the
+   widget HMAC algorithm (`secret = SHA256(bot_token)`, `auth_date` freshness)
+   and returns the same one-time `token_hash` used by the Mini App flow.
+4. If the widget does not appear on the login/register page, verify that
+   `/api/auth/telegram/config` returns the bot username and that BotFather has the exact
+   domain configured (including `www.` if applicable).
+
 ## Files
 
-- `server/src/services/telegramAuth.ts` — `initData` verification + Supabase user mapping
-- `server/src/controllers/authController.ts` — `telegramAuthenticate`
-- `server/src/routes/authRoutes.ts` — `POST /api/auth/telegram`
+- `server/src/services/telegramAuth.ts` — `initData` + Login Widget verification + Supabase user mapping
+- `server/src/controllers/authController.ts` — `telegramAuthenticate`, `telegramAuthConfig`, `telegramWebAuthenticate`
+- `server/src/routes/authRoutes.ts` — `GET /api/auth/telegram/config`, `POST /api/auth/telegram`, `POST /api/auth/telegram/web`
+- `client/src/components/TelegramLoginButton.tsx` — Telegram Login Widget for web auth pages
 - `client/src/lib/telegram.ts` — WebApp SDK helper (ready/expand/haptics/BackButton)
 - `client/src/components/telegram/TelegramShell.tsx` — compact Mini App shell + bottom tabs
-- `client/src/context/AuthContext.tsx` — automatic Telegram sign-in when `initData` is present
+- `client/src/context/AuthContext.tsx` — automatic Telegram sign-in when `initData` is present + web Telegram sign-in
 - `client/src/App.tsx` — switches between desktop shell and Telegram shell
 - `client/index.html` — loads Telegram WebApp SDK
