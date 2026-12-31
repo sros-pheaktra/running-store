@@ -13,6 +13,7 @@ import {
   RefreshCw,
   RotateCcw,
   Ruler,
+  Share2,
   ShieldCheck,
   ShoppingBag,
   Star,
@@ -23,6 +24,7 @@ import { Product, ProductReview, ProductVariant } from "../types";
 import { useCartStore } from "../store/cartStore";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
+import { getTelegramWebApp } from "../lib/telegram";
 
 import {
   getAudienceLabel,
@@ -838,6 +840,53 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     setFinderSuggestion(pick);
   };
 
+  const shareUrl = useMemo(() => {
+    if (typeof window === "undefined") return "";
+    const configuredOrigin = String(
+      (import.meta as ImportMeta & { env?: { VITE_SHARE_ORIGIN?: string } })
+        .env?.VITE_SHARE_ORIGIN || "",
+    ).trim();
+    const origin = (configuredOrigin || window.location.origin).replace(
+      /\/+$/,
+      "",
+    );
+    const url = new URL(
+      `/product/${encodeURIComponent(product.id)}`,
+      origin,
+    );
+    const variantId =
+      activeVariant?.id || variantsForColor.find((v) => v.image_url)?.id || variantsForColor[0]?.id;
+    if (variantId) {
+      url.searchParams.set("variant", variantId);
+    } else if (selectedColor) {
+      url.searchParams.set("color", selectedColor);
+    }
+    return url.toString();
+  }, [
+    product.id,
+    activeVariant?.id,
+    variantsForColor,
+    selectedColor,
+  ]);
+
+  const handleShare = () => {
+    if (!shareUrl) return;
+    const shareText = `${localizedName}${selectedColor ? ` — ${selectedColor}` : ""} | Glit`;
+    const telegramShareUrl = `https://t.me/share/url?url=${encodeURIComponent(
+      shareUrl,
+    )}&text=${encodeURIComponent(shareText)}`;
+    const tg = getTelegramWebApp();
+    try {
+      if (tg?.openTelegramLink) {
+        tg.openTelegramLink(telegramShareUrl);
+        return;
+      }
+    } catch {
+      // Fall through to a normal browser tab.
+    }
+    window.open(telegramShareUrl, "_blank", "noopener,noreferrer");
+  };
+
   const handleAddToBag = () => {
     if (!activeVariant || activeVariant.stock_quantity <= 0 || productSoldOut)
       return;
@@ -1268,6 +1317,14 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                     aria-hidden="true"
                   />
                   {canAddToCart ? t("product.addToCart") : t("stock.out")}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  className="mt-2.5 inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-5 text-sm font-extrabold text-brand-black transition hover:border-brand-black hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-black focus-visible:ring-offset-2"
+                >
+                  <Share2 className="h-4 w-4" aria-hidden="true" />
+                  {t("product.share")}
                 </button>
               </div>
             </div>

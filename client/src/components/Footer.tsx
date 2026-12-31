@@ -17,7 +17,7 @@ export const Footer: React.FC = () => {
   const { t } = useLanguage();
 
   return (
-<footer className="w-full border-t border-stone-800 bg-brand-black px-4 py-14 text-stone-300 sm:px-6 sm:py-16 lg:px-10 lg:py-20 xl:px-16">
+<footer className="w-full border-t border-stone-800 bg-black px-4 py-14 text-stone-300 sm:px-6 sm:py-16 lg:px-10 lg:py-20 xl:px-16">
       <div className="mx-auto w-full max-w-[1600px]">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-5">
           {/* Shop */}

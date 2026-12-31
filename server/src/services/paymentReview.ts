@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
+import { queueOrderStatusNotification } from './telegramNotifications';
 
 export type PaymentStatus =
   | 'PENDING'
@@ -111,6 +112,13 @@ export async function approveOrderPayment(input: {
         }
       | null;
     const alreadyPaid = Boolean(row?.already_paid);
+    if (!alreadyPaid) {
+      queueOrderStatusNotification({
+        orderId: input.orderId,
+        tranId: row?.tran_id || input.tranId || null,
+        stage: 'PAID',
+      });
+    }
     return {
       tran_id: row?.tran_id || input.tranId || '',
       payment_status: 'PAID',
@@ -211,8 +219,15 @@ export async function approveOrderPayment(input: {
     throw new PaymentReviewError(updateResult.error.message, 500);
   }
 
+  const approvedTranId = updateResult.data?.tran_id || order.tran_id;
+  queueOrderStatusNotification({
+    orderId: order.id,
+    tranId: approvedTranId,
+    stage: 'PAID',
+  });
+
   return {
-    tran_id: updateResult.data?.tran_id || order.tran_id,
+    tran_id: approvedTranId,
     payment_status: 'PAID',
     order_status: updateResult.data?.order_status || 'PROCESSING',
     is_paid: true,

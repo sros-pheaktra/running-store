@@ -529,6 +529,11 @@ export const km: Record<TranslationKey, string> = {
   'account.addressSaved': 'បានរក្សាទុកអាសយដ្ឋាន។',
   'account.addressDeleted': 'បានលុបអាសយដ្ឋាន។',
   'account.confirmDeleteAddress': 'លុបអាសយដ្ឋាននេះឬ?',
+  'account.copyDelivery': 'ចម្លងព័ត៌មានដឹកជញ្ជូន',
+  'account.copied': 'បានចម្លង!',
+  'account.copyFailed': 'មិនអាចចម្លងព័ត៌មានដឹកជញ្ជូនបានទេ។ សូមចម្លងដោយខ្លួនឯង។',
+  'account.reorder': 'បញ្ជាទិញម្តងទៀត',
+  'account.reorderUnavailable': 'ទំនិញទាំងនេះមិនមានសម្រាប់បញ្ជាទិញម្តងទៀតនៅពេលនេះទេ។',
 
   // Navbar links & announcement bar
   'nav.men': 'បុរស',
@@ -670,6 +675,7 @@ export const km: Record<TranslationKey, string> = {
   'product.decreaseQuantity': 'បន្ថយចំនួន',
   'product.increaseQuantity': 'បង្កើនចំនួន',
   'product.addedToCart': 'បានដាក់ក្នុងកាបូបរបស់អ្នក',
+  'product.share': 'ចែករំលែកទំនិញនេះ',
   'product.colorSoldOut': 'ពណ៌នេះអស់ពីស្តុកហើយ។ សូមសាកល្បងពណ៌ផ្សេង។',
   'product.quickShipping': 'ថ្លៃដឹកជញ្ជូនថេរ $2.00 ទូទាំងភ្នំពេញ និងតាមខេត្ត។',
   'product.quickReturns': 'ប្តូរទំហំបានងាយក្នុងរយៈពេល ៧ ថ្ងៃ សម្រាប់ទំនិញមិនទាន់ប្រើ។',

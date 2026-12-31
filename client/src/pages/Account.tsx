@@ -1,13 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Check,
+  Copy,
   LogOut,
   MapPin,
   Package,
   Pencil,
   Phone,
   Plus,
+  RotateCcw,
   ShieldCheck,
   Trash2,
   UserCircle2,
@@ -16,6 +18,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { api } from '../services/api';
+import { useCartStore } from '../store/cartStore';
 import { OrderRecord, UserAddress } from '../types';
 import { ORDER_STATUS_COPY } from '../i18n/orderStatus';
 import { OrderConfirmation } from './OrderConfirmation';
@@ -68,7 +71,27 @@ export const Account: React.FC = () => {
   const { user, loading, isAdmin, isStaff, canAccessAdmin, signOut, updateProfile } = useAuth();
   const { t, language } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const addItem = useCartStore((state) => state.addItem);
+  const closeCart = useCartStore((state) => state.closeCart);
   const selectedTranId = searchParams.get('order')?.trim() || null;
+
+  const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
+  const [reorderFeedback, setReorderFeedback] = useState<{
+    orderId: string;
+    tone: 'error' | 'info';
+    message: string;
+  } | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    },
+    [],
+  );
 
   const [activeTab, setActiveTab] = useState<AccountTab>('orders');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
@@ -283,6 +306,101 @@ export const Account: React.FC = () => {
     await persistAddresses(next, t('account.addressDeleted'));
   };
 
+  const writeClipboard = async (value: string) => {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(value);
+        return;
+      } catch {
+        // Fall back to a temporary textarea below.
+      }
+    }
+    const textarea = document.createElement('textarea');
+    textarea.value = value;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    let copied = false;
+    try {
+      copied = document.execCommand('copy');
+    } finally {
+      document.body.removeChild(textarea);
+    }
+    if (!copied) throw new Error('copy-failed');
+  };
+
+  const handleCopyDelivery = async (order: OrderRecord) => {
+    const value = [
+      `${t('account.orderNumber')} #${order.tran_id}`,
+      order.customer_name,
+      order.customer_phone,
+      order.shipping_address,
+      order.map_url ? `Map: ${order.map_url}` : '',
+    ]
+      .map((line) => String(line || '').trim())
+      .filter(Boolean)
+      .join('\n');
+    if (!value) return;
+    try {
+      await writeClipboard(value);
+      setCopiedOrderId(order.id);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedOrderId((current) => (current === order.id ? null : current));
+        copyTimerRef.current = null;
+      }, 2000);
+    } catch {
+      setReorderFeedback({
+        orderId: order.id,
+        tone: 'error',
+        message: t('account.copyFailed'),
+      });
+    }
+  };
+
+  const handleReorder = (order: OrderRecord) => {
+    let added = 0;
+    for (const item of order.items || []) {
+      const info = item.reorder;
+      if (!info || !info.product_active || info.stock_quantity <= 0) continue;
+      const quantity = Math.min(
+        Math.max(1, Number(item.quantity) || 1),
+        info.stock_quantity,
+      );
+      addItem({
+        variantId: info.variant_id,
+        productId: info.product_id,
+        name:
+          language === 'km' && info.name_km ? info.name_km : info.name,
+        sku: info.sku,
+        size: info.size,
+        color: info.color,
+        price: info.price,
+        maxStock: info.stock_quantity,
+        image: info.image,
+        quantity,
+      });
+      added += 1;
+    }
+
+    if (added === 0) {
+      setReorderFeedback({
+        orderId: order.id,
+        tone: 'error',
+        message: t('account.reorderUnavailable'),
+      });
+      return;
+    }
+
+    setReorderFeedback(null);
+    closeCart();
+    navigate('/cart');
+  };
+
   if (loading) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-16 text-center text-sm text-stone-500">
@@ -486,6 +604,16 @@ export const Account: React.FC = () => {
                         const paymentLabel = paymentKey
                           ? t(paymentKey)
                           : order.payment_status;
+                        const canReorder = (order.items || []).some(
+                          (item) =>
+                            Boolean(item.reorder) &&
+                            Boolean(item.reorder?.product_active) &&
+                            Number(item.reorder?.stock_quantity || 0) > 0,
+                        );
+                        const orderFeedback =
+                          reorderFeedback?.orderId === order.id
+                            ? reorderFeedback
+                            : null;
 
                         return (
                           <div
@@ -548,17 +676,59 @@ export const Account: React.FC = () => {
                                 {t('account.total')}: $
                                 {Number(order.total_amount || 0).toFixed(2)}
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setActiveTab('orders');
-                                  setSelectedOrderParam(order.tran_id);
-                                }}
-                                className="rounded-xl border border-stone-300 px-4 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-50"
-                              >
-                                {t('account.viewOrder')}
-                              </button>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyDelivery(order)}
+                                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-3.5 py-2 text-xs font-bold text-stone-700 transition hover:border-brand-black hover:bg-stone-50"
+                                >
+                                  {copiedOrderId === order.id ? (
+                                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                  ) : (
+                                    <Copy className="h-3.5 w-3.5" />
+                                  )}
+                                  {copiedOrderId === order.id
+                                    ? t('account.copied')
+                                    : t('account.copyDelivery')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleReorder(order)}
+                                  disabled={!canReorder}
+                                  title={
+                                    canReorder
+                                      ? undefined
+                                      : t('account.reorderUnavailable')
+                                  }
+                                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-black px-3.5 py-2 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-500"
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                  {t('account.reorder')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveTab('orders');
+                                    setSelectedOrderParam(order.tran_id);
+                                  }}
+                                  className="rounded-xl border border-stone-300 px-4 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-50"
+                                >
+                                  {t('account.viewOrder')}
+                                </button>
+                              </div>
                             </div>
+                            {orderFeedback && (
+                              <p
+                                role={orderFeedback.tone === 'error' ? 'alert' : 'status'}
+                                className={`mt-3 rounded-xl p-3 text-xs font-semibold ${
+                                  orderFeedback.tone === 'error'
+                                    ? 'bg-red-50 text-red-700'
+                                    : 'bg-stone-100 text-stone-700'
+                                }`}
+                              >
+                                {orderFeedback.message}
+                              </p>
+                            )}
                           </div>
                         );
                       })}

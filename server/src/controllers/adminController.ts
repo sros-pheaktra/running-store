@@ -7,6 +7,7 @@ import {
   reconcilePendingPayments,
 } from '../services/paymentReconciliation';
 import { getTelegramBotHealth } from '../services/telegramHealth';
+import { queueOrderStatusNotification } from '../services/telegramNotifications';
 import { getBakongQuotaStatus } from '../services/bakongQuota';
 import {
   approveOrderPayment,
@@ -1854,15 +1855,54 @@ export async function updateOrderFulfillmentStatus(req: AuthenticatedRequest, re
       });
     }
 
-    const { data, error } = await supabaseAdmin
+    const { data: existingOrder, error: existingError } = await supabaseAdmin
       .from('orders')
-      .update({ order_status })
+      .select('id, tran_id, user_id, order_status')
       .eq('id', id)
-      .select('*')
-      .single();
+      .maybeSingle();
 
-    if (error || !data) {
-      throw new Error(error?.message || 'Failed to update order status');
+    if (existingError) throw new Error(existingError.message);
+    if (!existingOrder) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    let data: any = null;
+    if (existingOrder.order_status === order_status) {
+      const { data: current, error: currentError } = await supabaseAdmin
+        .from('orders')
+        .select('*')
+        .eq('id', id)
+        .single();
+      if (currentError || !current) {
+        throw new Error(currentError?.message || 'Failed to load order status');
+      }
+      data = current;
+    } else {
+      const { data: updated, error } = await supabaseAdmin
+        .from('orders')
+        .update({ order_status })
+        .eq('id', id)
+        .eq('order_status', existingOrder.order_status)
+        .select('*')
+        .maybeSingle();
+
+      if (error) throw new Error(error.message);
+      if (!updated) {
+        return res.status(409).json({
+          success: false,
+          message: 'Order status changed. Please refresh and try again.',
+        });
+      }
+      data = updated;
+
+      if (order_status === 'SHIPPED' || order_status === 'DELIVERED') {
+        queueOrderStatusNotification({
+          orderId: data.id,
+          tranId: data.tran_id,
+          userId: data.user_id,
+          stage: order_status,
+        });
+      }
     }
 
     return res.json({ success: true, data });

@@ -234,12 +234,30 @@ export interface UserAddress {
   is_default: boolean;
 }
 
+export interface OrderItemReorderInfo {
+  variant_id: string;
+  product_id: string;
+  name: string;
+  name_km: string | null;
+  sku: string;
+  size: string;
+  color: string;
+  price: number;
+  stock_quantity: number;
+  image: string;
+  product_active: boolean;
+  category: string | null;
+  department: string | null;
+}
+
 export interface OrderItemSnapshot {
   id: string;
+  variant_id?: string | null;
   product_name_snapshot: string;
   variant_snapshot: string;
   quantity: number;
   unit_price: number;
+  reorder?: OrderItemReorderInfo | null;
 }
 
 export interface OrderRecord {

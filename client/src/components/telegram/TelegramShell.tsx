@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -24,12 +24,36 @@ export const TelegramShell: React.FC<{ children: React.ReactNode }> = ({ childre
   const navigate = useNavigate();
   const itemCount = useCartStore((s) => s.getTotalItems());
   const { telegramError } = useAuth();
+  const handledStartParam = useRef<string | null>(null);
 
   const isRoot = location.pathname === '/';
 
   useEffect(() => {
     initTelegramUi();
   }, []);
+
+  // Deep link from order notification DMs:
+  // https://t.me/<bot>?startapp=order_<tranId> -> /account?order=<tranId>
+  useEffect(() => {
+    const startParam = getTelegramWebApp()?.initDataUnsafe?.start_param;
+    if (!startParam || handledStartParam.current === startParam) return;
+    handledStartParam.current = startParam;
+
+    let decoded = startParam;
+    try {
+      decoded = decodeURIComponent(startParam);
+    } catch {
+      // Keep the raw value if it is not valid percent-encoding.
+    }
+
+    const match = /^order_([A-Za-z0-9_-]+)$/.exec(decoded.trim());
+    if (!match) return;
+    const tranId = match[1];
+    if (location.pathname === '/account' && location.search.includes(`order=${tranId}`)) {
+      return;
+    }
+    navigate(`/account?order=${encodeURIComponent(tranId)}`, { replace: true });
+  }, [location.pathname, location.search, navigate]);
 
   // Sync Telegram's native back button with router history.
   useEffect(() => {

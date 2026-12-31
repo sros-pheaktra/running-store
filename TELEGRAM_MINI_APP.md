@@ -29,6 +29,21 @@ orders, and reviews work unchanged.
    nginx/Caddy (proxying `/api` to Express).
    Add the public origin to `CLIENT_URL` in `server/.env` (comma-separated) and
    restart the server so CORS allows API calls from the Mini App.
+   Also proxy `/product/` to Express (on the same public origin) so shared
+   product links serve server-rendered Open Graph tags with the built SPA shell.
+   Example nginx location:
+
+   ```nginx
+   location /api/ { proxy_pass http://127.0.0.1:5000; }
+   location /product/ { proxy_pass http://127.0.0.1:5000; }
+   location / { try_files $uri $uri/ /index.html; }
+   ```
+
+   If the storefront and API use different origins, set `VITE_SHARE_ORIGIN` to
+   the public storefront origin; Express then returns OG tags plus a redirect to
+   that storefront. In local dev, `client/vite.config.ts` proxies crawler
+   requests for `/product/:id` to `VITE_SHARE_PROXY_TARGET` (default
+   `http://127.0.0.1:5000`).
 
 3. **Attach the Mini App to the bot** (either or both):
    - BotFather → `/mybots` → your bot → **Bot Settings** → **Menu Button** →
@@ -93,9 +108,48 @@ the account automatically.
    `/api/auth/telegram/config` returns the bot username and that BotFather has the exact
    domain configured (including `www.` if applicable).
 
+## Order status notifications (bot DM)
+
+When an order is placed (**Pending Payment**), then marked **PAID** (payment
+approval), **SHIPPED**, or **DELIVERED** (admin fulfillment transition), the
+server sends a Telegram DM using `TELEGRAM_BOT_TOKEN` to the customer's Telegram
+account linked at sign-in.
+
+- Customers must have started/opened the storefront bot once so Telegram allows
+  the bot to message their chat ID.
+- Each DM includes a **Track your order** button. When the bot username is known
+  (from `TELEGRAM_BOT_USERNAME` or Bot API `getMe`), it opens the Mini App with
+  `startapp=order_<tranId>`; `TelegramShell` consumes that parameter and routes
+  to `/account?order=<tranId>`. Otherwise it links to the storefront account
+  order page.
+- Notifications are fire-and-forget: failures are logged and never block payment
+  approval or order updates.
+- Web-only customers without a linked Telegram ID are skipped.
+
+## Shareable variant deep links
+
+The product page has a **Share this item** button that shares
+`/product/<id>?variant=<variantId>` through Telegram. The Express route
+`GET /product/:id` resolves the requested variant (or `color`/`size`) and renders
+Open Graph metadata using that color's image, then serves the SPA (same-origin
+deployment) or redirects to the storefront (separate-origin deployment).
+
+## Mini App order history & reorder
+
+`/account` shows order history from `GET /api/orders/mine`. Each order card can:
+
+- **Copy delivery details** (order number, recipient, phone, address, map link)
+  to the clipboard with a fallback for older WebViews.
+- **Reorder** in one tap: current prices, stock, images, and availability are
+  resolved live from the catalog, available variants are added to the cart, and
+  the app navigates to `/cart` to complete checkout.
+
 ## Files
 
 - `server/src/services/telegramAuth.ts` — `initData` + Login Widget verification + Supabase user mapping
+- `server/src/services/telegramNotifications.ts` — Telegram order status DMs and Mini App order deep links
+- `server/src/controllers/shareController.ts` — server-rendered Open Graph preview for `/product/:id`
+- `server/src/controllers/orderController.ts` — customer order history with live reorder metadata
 - `server/src/controllers/authController.ts` — `telegramAuthenticate`, `telegramAuthConfig`, `telegramWebAuthenticate`
 - `server/src/routes/authRoutes.ts` — `GET /api/auth/telegram/config`, `POST /api/auth/telegram`, `POST /api/auth/telegram/web`
 - `client/src/components/TelegramLoginButton.tsx` — Telegram Login Widget for web auth pages

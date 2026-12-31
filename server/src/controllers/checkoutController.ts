@@ -13,6 +13,7 @@ import {
   isMissingPaymentReviewSchemaError,
   paymentReviewSchemaMessage,
 } from '../services/paymentReview';
+import { queueOrderStatusNotification } from '../services/telegramNotifications';
 
 interface CartRequestItem {
   variant_id: string;
@@ -185,6 +186,14 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
       await supabaseAdmin.from('orders').delete().eq('id', createdOrder.id);
       throw itemsError;
     }
+
+    // Notify Telegram-linked buyers that the order is awaiting payment.
+    queueOrderStatusNotification({
+      orderId: createdOrder.id,
+      tranId: createdOrder.tran_id,
+      userId: req.user?.id || null,
+      stage: 'PENDING',
+    });
 
     return res.status(201).json({
       success: true,

@@ -523,6 +523,11 @@ export const en = {
   'account.addressSaved': 'Address saved.',
   'account.addressDeleted': 'Address deleted.',
   'account.confirmDeleteAddress': 'Delete this address?',
+  'account.copyDelivery': 'Copy delivery details',
+  'account.copied': 'Copied!',
+  'account.copyFailed': 'Could not copy delivery details. Please copy manually.',
+  'account.reorder': 'Reorder',
+  'account.reorderUnavailable': 'These items are currently unavailable for reorder.',
 
   // Navbar links & announcement bar
   'nav.men': 'Men',
@@ -663,6 +668,7 @@ export const en = {
   'product.decreaseQuantity': 'Decrease quantity',
   'product.increaseQuantity': 'Increase quantity',
   'product.addedToCart': 'Added to your bag',
+  'product.share': 'Share this item',
   'product.colorSoldOut': 'This colorway is sold out. Try another color.',
   'product.quickShipping': 'Flat $2.00 delivery across Phnom Penh & provinces.',
   'product.quickReturns': 'Easy 7-day size exchanges on unworn gear.',
