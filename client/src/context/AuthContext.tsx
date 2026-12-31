@@ -24,11 +24,6 @@ interface AuthContextValue {
   telegramError: string | null;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signInWithTelegram: (payload: Record<string, unknown>) => Promise<AuthResult>;
-  register: (
-    email: string,
-    password: string,
-    fullName?: string
-  ) => Promise<AuthResult>;
   updateProfile: (payload: {
     full_name?: string;
     phone?: string;
@@ -154,23 +149,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     };
 
-    const register = async (
-      email: string,
-      password: string,
-      fullName?: string
-    ): Promise<AuthResult> => {
-      try {
-        await api.registerCustomer({
-          email: email.trim().toLowerCase(),
-          password,
-          full_name: fullName?.trim() || undefined,
-        });
-      } catch (err: any) {
-        return { error: err?.message || 'Could not create your account.' };
-      }
-      return signIn(email, password);
-    };
-
     const updateProfile = async (payload: {
       full_name?: string;
       phone?: string;
@@ -214,7 +192,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       telegramError,
       signIn,
       signInWithTelegram,
-      register,
       updateProfile,
       signOut,
     };

@@ -29,21 +29,6 @@ orders, and reviews work unchanged.
    nginx/Caddy (proxying `/api` to Express).
    Add the public origin to `CLIENT_URL` in `server/.env` (comma-separated) and
    restart the server so CORS allows API calls from the Mini App.
-   Also proxy `/product/` to Express (on the same public origin) so shared
-   product links serve server-rendered Open Graph tags with the built SPA shell.
-   Example nginx location:
-
-   ```nginx
-   location /api/ { proxy_pass http://127.0.0.1:5000; }
-   location /product/ { proxy_pass http://127.0.0.1:5000; }
-   location / { try_files $uri $uri/ /index.html; }
-   ```
-
-   If the storefront and API use different origins, set `VITE_SHARE_ORIGIN` to
-   the public storefront origin; Express then returns OG tags plus a redirect to
-   that storefront. In local dev, `client/vite.config.ts` proxies crawler
-   requests for `/product/:id` to `VITE_SHARE_PROXY_TARGET` (default
-   `http://127.0.0.1:5000`).
 
 3. **Attach the Mini App to the bot** (either or both):
    - BotFather → `/mybots` → your bot → **Bot Settings** → **Menu Button** →
@@ -88,11 +73,13 @@ preserved; all new Telegram users are `customer`.
 
 ## Web login with Telegram
 
-The normal web `Login` and `Register` pages also show an official Telegram Login
-Widget (via `client/src/components/TelegramLoginButton.tsx`). It uses the same
-`<telegram_user_id>@glit.store` Supabase account as the Mini App, so users
-can sign in from either surface. First-time logins from the Login page create
-the account automatically.
+The normal web `Login` page also shows an official Telegram Login Widget (via
+`client/src/components/TelegramLoginButton.tsx`). It uses the same
+`<telegram_user_id>@glit.store` Supabase account as the Mini App, so customers
+can sign in from either surface. Customer registration and login are Telegram
+only: first-time Telegram logins create the account automatically, and
+`/register` redirects to the Telegram login page. Admin and staff accounts still
+sign in with email and password on the `/admin` portal.
 
 1. In [@BotFather](https://t.me/BotFather), open your bot → **Bot Settings** →
    **Domain** and add every web origin that will host the widget (for example
@@ -104,7 +91,7 @@ the account automatically.
 3. `POST /api/auth/telegram/web` validates the Login Widget payload using the
    widget HMAC algorithm (`secret = SHA256(bot_token)`, `auth_date` freshness)
    and returns the same one-time `token_hash` used by the Mini App flow.
-4. If the widget does not appear on the login/register page, verify that
+4. If the widget does not appear on the login page, verify that
    `/api/auth/telegram/config` returns the bot username and that BotFather has the exact
    domain configured (including `www.` if applicable).
 
@@ -126,14 +113,6 @@ account linked at sign-in.
   approval or order updates.
 - Web-only customers without a linked Telegram ID are skipped.
 
-## Shareable variant deep links
-
-The product page has a **Share this item** button that shares
-`/product/<id>?variant=<variantId>` through Telegram. The Express route
-`GET /product/:id` resolves the requested variant (or `color`/`size`) and renders
-Open Graph metadata using that color's image, then serves the SPA (same-origin
-deployment) or redirects to the storefront (separate-origin deployment).
-
 ## Mini App order history & reorder
 
 `/account` shows order history from `GET /api/orders/mine`. Each order card can:
@@ -148,7 +127,6 @@ deployment) or redirects to the storefront (separate-origin deployment).
 
 - `server/src/services/telegramAuth.ts` — `initData` + Login Widget verification + Supabase user mapping
 - `server/src/services/telegramNotifications.ts` — Telegram order status DMs and Mini App order deep links
-- `server/src/controllers/shareController.ts` — server-rendered Open Graph preview for `/product/:id`
 - `server/src/controllers/orderController.ts` — customer order history with live reorder metadata
 - `server/src/controllers/authController.ts` — `telegramAuthenticate`, `telegramAuthConfig`, `telegramWebAuthenticate`
 - `server/src/routes/authRoutes.ts` — `GET /api/auth/telegram/config`, `POST /api/auth/telegram`, `POST /api/auth/telegram/web`

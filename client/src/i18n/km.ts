@@ -428,7 +428,8 @@ export const km: Record<TranslationKey, string> = {
 
   // Authentication
   'auth.loginTitle': 'សូមស្វាគមន៍ត្រឡប់មកវិញ អ្នករត់!',
-  'auth.loginSubtitle': 'ចូលគណនីដើម្បីតាមដានការបញ្ជាទិញ និងបង់ប្រាក់កាន់តែលឿន។',
+  'auth.loginSubtitle':
+    'ចូល ឬបង្កើតគណនីរបស់អ្នកដោយ Telegram ដើម្បីតាមដានការបញ្ជាទិញ និងបង់ប្រាក់កាន់តែលឿន។',
   'auth.registerTitle': 'ចូលរួមជាមួយ Glit',
   'auth.registerSubtitle': 'បង្កើតគណនីដើម្បីតាមដានការបញ្ជាទិញ និងរក្សាទុកព័ត៌មានរបស់អ្នក។',
   'auth.email': 'អាសយដ្ឋានអ៊ីមែល',
@@ -456,6 +457,12 @@ export const km: Record<TranslationKey, string> = {
   'auth.telegramDivider': 'ឬបន្តជាមួយ Telegram',
   'auth.telegramSigningIn': 'កំពុងចូលជាមួយ Telegram...',
   'auth.telegramError': 'មិនអាចចូលជាមួយ Telegram បានទេ។ សូមព្យាយាមម្តងទៀត។',
+  'auth.telegramUnavailable':
+    'ការចូលដោយ Telegram មិនអាចប្រើបាននៅពេលនេះទេ។ សូមបើកហាងនៅក្នុង Telegram ឬព្យាយាមម្តងទៀតនៅពេលក្រោយ។',
+  'auth.telegramAutoAccount':
+    'គណនី Telegram របស់អ្នកនឹងចូលដោយស្វ័យប្រវត្តិ — អតិថិជនថ្មីនឹងត្រូវបានចុះឈ្មោះនៅពេលចូលលើកដំបូង។',
+  'auth.staffPrompt': 'អ្នកគ្រប់គ្រង ឬបុគ្គលិក?',
+  'auth.staffLogin': 'ចូលដោយអ៊ីមែល',
   'auth.adminTitle': 'ចូលគណនីអ្នកគ្រប់គ្រង',
   'auth.adminSubtitle':
     'ចូលដោយគណនីអ្នកគ្រប់គ្រង ឬបុគ្គលិក ដើម្បីគ្រប់គ្រងការបញ្ជាទិញ ស្តុក និងផលិតផល។',
@@ -675,7 +682,6 @@ export const km: Record<TranslationKey, string> = {
   'product.decreaseQuantity': 'បន្ថយចំនួន',
   'product.increaseQuantity': 'បង្កើនចំនួន',
   'product.addedToCart': 'បានដាក់ក្នុងកាបូបរបស់អ្នក',
-  'product.share': 'ចែករំលែកទំនិញនេះ',
   'product.colorSoldOut': 'ពណ៌នេះអស់ពីស្តុកហើយ។ សូមសាកល្បងពណ៌ផ្សេង។',
   'product.quickShipping': 'ថ្លៃដឹកជញ្ជូនថេរ $2.00 ទូទាំងភ្នំពេញ និងតាមខេត្ត។',
   'product.quickReturns': 'ប្តូរទំហំបានងាយក្នុងរយៈពេល ៧ ថ្ងៃ សម្រាប់ទំនិញមិនទាន់ប្រើ។',

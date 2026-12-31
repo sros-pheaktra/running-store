@@ -17,6 +17,7 @@ interface TelegramLoginButtonProps {
   onAuth: (user: TelegramLoginWidgetUser) => void | Promise<void>;
   loading?: boolean;
   disabled?: boolean;
+  showDivider?: boolean;
 }
 
 const CALLBACK_NAME = '__glitTelegramWebLogin';
@@ -32,6 +33,7 @@ export const TelegramLoginButton: React.FC<TelegramLoginButtonProps> = ({
   onAuth,
   loading = false,
   disabled = false,
+  showDivider = true,
 }) => {
   const { t } = useLanguage();
   const [config, setConfig] = useState<{
@@ -89,20 +91,32 @@ export const TelegramLoginButton: React.FC<TelegramLoginButtonProps> = ({
     };
   }, [botUsername]);
 
-  if (!botUsername) return null;
+  if (!botUsername) {
+    if (!config) return null;
+    return (
+      <p
+        role="status"
+        className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800"
+      >
+        {t('auth.telegramUnavailable')}
+      </p>
+    );
+  }
 
   return (
-    <div className="mt-6">
-      <div className="relative flex items-center gap-3">
-        <span className="h-px flex-1 bg-stone-200" aria-hidden="true" />
-        <span className="text-[11px] font-bold uppercase tracking-wide text-stone-400">
-          {t('auth.telegramDivider')}
-        </span>
-        <span className="h-px flex-1 bg-stone-200" aria-hidden="true" />
-      </div>
+    <div className={showDivider ? 'mt-6' : ''}>
+      {showDivider ? (
+        <div className="relative flex items-center gap-3">
+          <span className="h-px flex-1 bg-stone-200" aria-hidden="true" />
+          <span className="text-[11px] font-bold uppercase tracking-wide text-stone-400">
+            {t('auth.telegramDivider')}
+          </span>
+          <span className="h-px flex-1 bg-stone-200" aria-hidden="true" />
+        </div>
+      ) : null}
       <div
         ref={containerRef}
-        className={`mt-4 flex min-h-[40px] justify-center ${
+        className={`${showDivider ? 'mt-4' : ''} flex min-h-[40px] justify-center ${
           loading || disabled ? 'pointer-events-none opacity-60' : ''
         }`}
       />

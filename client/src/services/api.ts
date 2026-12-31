@@ -154,17 +154,6 @@ export const api = {
 
   getMyOrders: (): Promise<OrderRecord[]> => request<OrderRecord[]>('/orders/mine'),
 
-  registerCustomer: (payload: {
-    email: string;
-    password: string;
-    phone?: string;
-    full_name?: string;
-  }): Promise<{ id: string; email?: string }> =>
-    request<{ id: string; email?: string }>('/auth/register', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-
   updateProfile: (payload: {
     full_name?: string;
     phone?: string;

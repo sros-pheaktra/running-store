@@ -11,7 +11,6 @@ import reviewRoutes from './routes/reviewRoutes';
 import homeRoutes from './routes/homeRoutes';
 import adminRoutes from './routes/adminRoutes';
 import authRoutes from './routes/authRoutes';
-import { productSharePreview } from './controllers/shareController';
 import { startPaymentReconciliation } from './services/paymentReconciliation';
 
 dotenv.config();
@@ -70,11 +69,6 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
-
-// Server-rendered Open Graph tags for shared product/variant links.
-// Telegram's preview crawler does not execute the SPA, so this route serves
-// metadata (and either the built SPA shell or a redirect to the storefront).
-app.get('/product/:id', productSharePreview);
 
 // Return JSON errors for body-parser failures (e.g. oversized uploads or malformed JSON)
 // instead of Express's default HTML error page, so the admin UI can display a useful message.

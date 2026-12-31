@@ -422,7 +422,8 @@ export const en = {
 
   // Authentication
   'auth.loginTitle': 'Welcome Back, Runner',
-  'auth.loginSubtitle': 'Sign in to track your orders and check out faster.',
+  'auth.loginSubtitle':
+    'Sign in or create your account with Telegram to track orders and check out faster.',
   'auth.registerTitle': 'Join Glit',
   'auth.registerSubtitle': 'Create an account to track orders and save your details.',
   'auth.email': 'Email Address',
@@ -450,6 +451,12 @@ export const en = {
   'auth.telegramDivider': 'or continue with Telegram',
   'auth.telegramSigningIn': 'Signing in with Telegram...',
   'auth.telegramError': 'Could not sign in with Telegram. Please try again.',
+  'auth.telegramUnavailable':
+    'Telegram sign-in is not available right now. Please open the store inside Telegram or try again later.',
+  'auth.telegramAutoAccount':
+    'Your Telegram account signs you in automatically — new customers are registered on first login.',
+  'auth.staffPrompt': 'Admin or staff?',
+  'auth.staffLogin': 'Sign in with email',
   'auth.adminTitle': 'Admin Portal Sign In',
   'auth.adminSubtitle':
     'Sign in with your admin or staff account to manage orders, stock, and products.',
@@ -668,7 +675,6 @@ export const en = {
   'product.decreaseQuantity': 'Decrease quantity',
   'product.increaseQuantity': 'Increase quantity',
   'product.addedToCart': 'Added to your bag',
-  'product.share': 'Share this item',
   'product.colorSoldOut': 'This colorway is sold out. Try another color.',
   'product.quickShipping': 'Flat $2.00 delivery across Phnom Penh & provinces.',
   'product.quickReturns': 'Easy 7-day size exchanges on unworn gear.',
