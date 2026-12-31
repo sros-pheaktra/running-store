@@ -6,6 +6,11 @@ import {
   authenticateTelegramWebLogin,
 } from '../services/telegramAuth';
 import { getTelegramBotHealth } from '../services/telegramHealth';
+import {
+  createTelegramBotLogin,
+  getTelegramBotLoginStatus,
+  handleTelegramUpdate,
+} from '../services/telegramLogin';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 
 const PHONE_PATTERN = /^\+?[0-9\s().-]{7,20}$/;
@@ -182,6 +187,54 @@ export async function telegramAuthConfig(_req: Request, res: Response) {
       message: err?.message || 'Could not load Telegram configuration',
     });
   }
+}
+
+/**
+ * Starts a Telegram bot deep-link login so the user can choose any Telegram
+ * account, bypassing the legacy Login Widget's sticky browser session.
+ */
+export async function telegramBotLoginStart(_req: Request, res: Response) {
+  try {
+    const result = await createTelegramBotLogin();
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ success: true, data: result });
+  } catch (err: any) {
+    return res.status(503).json({
+      success: false,
+      message: err?.message || 'Could not start Telegram login',
+    });
+  }
+}
+
+/**
+ * Polled by the login page. Returns a one-time Supabase token_hash after the
+ * user confirms the deep-link login with the Telegram bot.
+ */
+export async function telegramBotLoginStatus(req: Request, res: Response) {
+  const token = String(req.query.token || '').trim();
+  res.setHeader('Cache-Control', 'no-store');
+  if (!token) {
+    return res.status(400).json({ success: false, message: 'Login token is required' });
+  }
+  const result = getTelegramBotLoginStatus(token);
+  return res.json({ success: true, data: result });
+}
+
+/**
+ * Optional Telegram webhook endpoint (POST /api/webhooks/telegram). Useful in
+ * production when a webhook is configured instead of long polling.
+ */
+export async function telegramWebhook(req: Request, res: Response) {
+  const secret = (process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
+  if (secret && req.get('x-telegram-bot-api-secret-token') !== secret) {
+    return res.status(401).json({ ok: false });
+  }
+  try {
+    await handleTelegramUpdate(req.body);
+  } catch (err: any) {
+    console.error('Telegram webhook error:', err?.message || err);
+  }
+  return res.json({ ok: true });
 }
 
 /**

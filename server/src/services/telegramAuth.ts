@@ -193,7 +193,7 @@ async function findUserByEmail(email: string) {
   return null;
 }
 
-async function issueTelegramSession(tgUser: TelegramInitUser) {
+export async function issueTelegramSession(tgUser: TelegramInitUser) {
   const email = `${tgUser.id}@glit.store`;
   const legacyEmail = `tg${tgUser.id}@telegram.local`;
   const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ').trim();

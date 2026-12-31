@@ -95,6 +95,30 @@ sign in with email and password on the `/admin` portal.
    `/api/auth/telegram/config` returns the bot username and that BotFather has the exact
    domain configured (including `www.` if applicable).
 
+### Switching Telegram accounts
+
+The legacy Telegram Login Widget keeps its own session in the browser, so after
+signing out it can automatically reuse the previously authorized Telegram
+account. To switch accounts, the login page offers **Use a different Telegram
+account**:
+
+1. `POST /api/auth/telegram/bot/start` creates a one-time token (10 minute TTL)
+   and returns a `https://t.me/<bot>?start=login_<token>` deep link.
+2. The user opens the link in Telegram with the account they want to use and
+   presses **Start**. The bot receives `/start login_<token>` and creates the
+   same `<telegram_user_id>@glit.store` Supabase account/session.
+3. The login page polls `GET /api/auth/telegram/bot/status?token=...`; once
+   confirmed it receives the one-time `token_hash`, signs in, and deletes the
+   pending login.
+
+By default the server long-polls Telegram `getUpdates` (single API instance).
+If a webhook is configured for the bot instead, polling is skipped; point the
+webhook at `POST /api/webhooks/telegram` and optionally set
+`TELEGRAM_WEBHOOK_SECRET` to verify `X-Telegram-Bot-Api-Secret-Token`.
+
+Admin/staff email sign-in remains available only by navigating directly to
+`/admin`; it is intentionally not linked from the public login page.
+
 ## Order status notifications (bot DM)
 
 When an order is placed (**Pending Payment**), then marked **PAID** (payment
@@ -126,10 +150,12 @@ account linked at sign-in.
 ## Files
 
 - `server/src/services/telegramAuth.ts` — `initData` + Login Widget verification + Supabase user mapping
+- `server/src/services/telegramLogin.ts` — bot deep-link account-switch login, one-time token store, update polling
 - `server/src/services/telegramNotifications.ts` — Telegram order status DMs and Mini App order deep links
 - `server/src/controllers/orderController.ts` — customer order history with live reorder metadata
-- `server/src/controllers/authController.ts` — `telegramAuthenticate`, `telegramAuthConfig`, `telegramWebAuthenticate`
-- `server/src/routes/authRoutes.ts` — `GET /api/auth/telegram/config`, `POST /api/auth/telegram`, `POST /api/auth/telegram/web`
+- `server/src/controllers/authController.ts` — `telegramAuthenticate`, `telegramAuthConfig`, `telegramWebAuthenticate`, bot-login start/status, webhook
+- `server/src/routes/authRoutes.ts` — `GET /api/auth/telegram/config`, `POST /api/auth/telegram`, `POST /api/auth/telegram/web`, bot-login routes
+- `server/src/routes/webhookRoutes.ts` — Bakong webhook + optional `POST /api/webhooks/telegram`
 - `client/src/components/TelegramLoginButton.tsx` — Telegram Login Widget for web auth pages
 - `client/src/lib/telegram.ts` — WebApp SDK helper (ready/expand/haptics/BackButton)
 - `client/src/components/telegram/TelegramShell.tsx` — compact Mini App shell + bottom tabs

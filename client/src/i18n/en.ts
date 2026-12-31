@@ -455,8 +455,18 @@ export const en = {
     'Telegram sign-in is not available right now. Please open the store inside Telegram or try again later.',
   'auth.telegramAutoAccount':
     'Your Telegram account signs you in automatically — new customers are registered on first login.',
-  'auth.staffPrompt': 'Admin or staff?',
-  'auth.staffLogin': 'Sign in with email',
+  'auth.telegramSwitchPrompt': 'Already signed in with another Telegram account?',
+  'auth.telegramSwitchAccount': 'Use a different Telegram account',
+  'auth.telegramStarting': 'Opening Telegram...',
+  'auth.telegramSwitchInstructions':
+    'Open the link below in Telegram with the account you want to use, then press Start. Telegram remembers your previous web login, so this is the reliable way to switch accounts.',
+  'auth.telegramOpenBot': 'Open Telegram',
+  'auth.telegramCopyLink': 'Copy sign-in link',
+  'auth.telegramLinkCopied': 'Link copied',
+  'auth.telegramWaiting': 'Waiting for you to press Start in Telegram...',
+  'auth.telegramLinkExpired': 'This sign-in link expired. Please try again.',
+  'auth.telegramStartError': 'Could not start Telegram sign-in. Please try again.',
+  'auth.telegramCopyError': 'Could not copy the link. Please open Telegram instead.',
   'auth.adminTitle': 'Admin Portal Sign In',
   'auth.adminSubtitle':
     'Sign in with your admin or staff account to manage orders, stock, and products.',

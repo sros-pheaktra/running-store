@@ -24,6 +24,7 @@ interface AuthContextValue {
   telegramError: string | null;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signInWithTelegram: (payload: Record<string, unknown>) => Promise<AuthResult>;
+  completeTelegramLogin: (tokenHash: string) => Promise<AuthResult>;
   updateProfile: (payload: {
     full_name?: string;
     phone?: string;
@@ -129,14 +130,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { user: data.user };
     };
 
-    const signInWithTelegram = async (
-      payload: Record<string, unknown>
-    ): Promise<AuthResult> => {
+    const completeTelegramLogin = async (tokenHash: string): Promise<AuthResult> => {
       try {
-        const { token_hash } = await api.telegramWebAuthenticate(payload);
         const { data, error } = await supabase.auth.verifyOtp({
           type: 'magiclink',
-          token_hash,
+          token_hash: tokenHash,
         });
         if (error || !data.session || !data.user) {
           return { error: friendlyAuthError(error?.message || '') };
@@ -144,6 +142,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setSession(data.session);
         setUser(data.user);
         return { user: data.user };
+      } catch (err: any) {
+        return { error: err?.message || 'Could not sign in with Telegram.' };
+      }
+    };
+
+    const signInWithTelegram = async (
+      payload: Record<string, unknown>
+    ): Promise<AuthResult> => {
+      try {
+        const { token_hash } = await api.telegramWebAuthenticate(payload);
+        return completeTelegramLogin(token_hash);
       } catch (err: any) {
         return { error: err?.message || 'Could not sign in with Telegram.' };
       }
@@ -192,6 +201,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       telegramError,
       signIn,
       signInWithTelegram,
+      completeTelegramLogin,
       updateProfile,
       signOut,
     };

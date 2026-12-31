@@ -178,4 +178,26 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  startTelegramBotLogin: (): Promise<{
+    token: string;
+    deep_link: string;
+    bot_username: string;
+    expires_in: number;
+  }> =>
+    request<{
+      token: string;
+      deep_link: string;
+      bot_username: string;
+      expires_in: number;
+    }>('/auth/telegram/bot/start', {
+      method: 'POST',
+    }),
+
+  getTelegramBotLoginStatus: (
+    token: string
+  ): Promise<{ status: 'pending' | 'confirmed' | 'expired'; token_hash?: string }> =>
+    request<{ status: 'pending' | 'confirmed' | 'expired'; token_hash?: string }>(
+      `/auth/telegram/bot/status?token=${encodeURIComponent(token)}`
+    ),
 };

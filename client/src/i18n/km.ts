@@ -461,8 +461,18 @@ export const km: Record<TranslationKey, string> = {
     'ការចូលដោយ Telegram មិនអាចប្រើបាននៅពេលនេះទេ។ សូមបើកហាងនៅក្នុង Telegram ឬព្យាយាមម្តងទៀតនៅពេលក្រោយ។',
   'auth.telegramAutoAccount':
     'គណនី Telegram របស់អ្នកនឹងចូលដោយស្វ័យប្រវត្តិ — អតិថិជនថ្មីនឹងត្រូវបានចុះឈ្មោះនៅពេលចូលលើកដំបូង។',
-  'auth.staffPrompt': 'អ្នកគ្រប់គ្រង ឬបុគ្គលិក?',
-  'auth.staffLogin': 'ចូលដោយអ៊ីមែល',
+  'auth.telegramSwitchPrompt': 'បានចូលដោយគណនី Telegram ផ្សេងរួចហើយមែនទេ?',
+  'auth.telegramSwitchAccount': 'ប្រើគណនី Telegram ផ្សេង',
+  'auth.telegramStarting': 'កំពុងបើក Telegram...',
+  'auth.telegramSwitchInstructions':
+    'បើកតំណខាងក្រោមក្នុង Telegram ជាមួយគណនីដែលអ្នកចង់ប្រើ បន្ទាប់មកចុច Start។ Telegram បានចងចាំការចូលគេហទំព័រពីមុន ដូច្នេះវិធីនេះជួយប្តូរគណនីបានយ៉ាងងាយ។',
+  'auth.telegramOpenBot': 'បើក Telegram',
+  'auth.telegramCopyLink': 'ចម្លងតំណចូល',
+  'auth.telegramLinkCopied': 'បានចម្លងតំណ',
+  'auth.telegramWaiting': 'កំពុងរង់ចាំអ្នកចុច Start ក្នុង Telegram...',
+  'auth.telegramLinkExpired': 'តំណចូលនេះបានផុតកំណត់ហើយ។ សូមព្យាយាមម្តងទៀត។',
+  'auth.telegramStartError': 'មិនអាចចាប់ផ្តើមការចូលដោយ Telegram បានទេ។ សូមព្យាយាមម្តងទៀត។',
+  'auth.telegramCopyError': 'មិនអាចចម្លងតំណបានទេ។ សូមបើក Telegram ជំនួសវិញ។',
   'auth.adminTitle': 'ចូលគណនីអ្នកគ្រប់គ្រង',
   'auth.adminSubtitle':
     'ចូលដោយគណនីអ្នកគ្រប់គ្រង ឬបុគ្គលិក ដើម្បីគ្រប់គ្រងការបញ្ជាទិញ ស្តុក និងផលិតផល។',

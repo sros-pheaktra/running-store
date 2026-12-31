@@ -12,6 +12,7 @@ import homeRoutes from './routes/homeRoutes';
 import adminRoutes from './routes/adminRoutes';
 import authRoutes from './routes/authRoutes';
 import { startPaymentReconciliation } from './services/paymentReconciliation';
+import { startTelegramBotLoginPolling } from './services/telegramLogin';
 
 dotenv.config();
 
@@ -106,4 +107,5 @@ app.use(
 app.listen(PORT, () => {
   console.log(`🚀 Running Store Express API running on http://localhost:${PORT}`);
   startPaymentReconciliation();
+  void startTelegramBotLoginPolling();
 });
