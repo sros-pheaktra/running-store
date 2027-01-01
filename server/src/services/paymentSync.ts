@@ -73,7 +73,7 @@ export async function syncBakongPayment(
 ): Promise<PaymentSyncResult> {
   const { data: order, error: fetchError } = await supabaseAdmin
     .from('orders')
-    .select('id, tran_id, payment_status, payment_md5, payment_hash, total_amount')
+    .select('id, tran_id, payment_status, order_status, payment_md5, payment_hash, total_amount')
     .eq('tran_id', tranId)
     .single();
 
@@ -90,6 +90,10 @@ export async function syncBakongPayment(
       already_paid: true,
       message: 'Order already marked PAID',
     };
+  }
+
+  if (order.order_status === 'CANCELLED' || order.payment_status === 'FAILED') {
+    throw new PaymentSyncError('Cancelled or expired orders cannot be marked PAID', 409);
   }
 
   if (!order.payment_md5) {

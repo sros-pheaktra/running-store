@@ -648,92 +648,13 @@ export const Home: React.FC = () => {
           </div>
         </div>
       </section>
-
+      
+      
+      {/* 4. Runner Kit */}
       <RunnerKitSection />
 
-      {/* 4. Why run */}
-      <section
-        id="delivery"
-        className="w-full scroll-mt-28 px-4 py-14 sm:px-6 sm:py-16 lg:px-10 lg:py-20 xl:px-16"
-      >
-        <div className="mx-auto w-full max-w-[1600px]">
-          <div className="max-w-2xl">
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-brand-orange">
-              {t("whyRun.eyebrow")}
-            </p>
-            <h2 className="mt-2 text-3xl font-black tracking-tight text-brand-black sm:text-4xl">
-              {t("whyRun.title")}
-            </h2>
-          </div>
-
-          <div className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 md:grid-cols-3">
-            {WHY_RUN_ITEMS.map((item) => (
-              <article
-                key={item.titleKey}
-                className="relative flex min-h-[260px] w-[82vw] max-w-[300px] shrink-0 snap-start flex-col justify-end overflow-hidden rounded-3xl bg-brand-black p-5 text-white sm:min-h-[300px] sm:w-auto sm:max-w-none sm:p-6"
-              >
-                <img
-                  src={item.image}
-                  alt={t(item.titleKey)}
-                  loading="lazy"
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent"
-                />
-
-                <div className="relative z-10">
-                  <h3 className="text-lg font-black tracking-tight text-white sm:text-xl">
-                    {t(item.titleKey)}
-                  </h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-stone-200">
-                    {t(item.bodyKey)}
-                  </p>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 6. Bottom CTA */}
-      <section
-        aria-labelledby="home-cta-heading"
-        className="relative w-full overflow-hidden pb-12 sm:pb-14 xl:pb-20 text-brand-black"
-      >
-        <h2 id="home-cta-heading" className="sr-only">
-          {t("home.cta.title")}
-        </h2>
-        <div className="flex w-max animate-marquee-horizontal">
-          {Array.from({ length: 8 }).map((_, index) => (
-            <div
-              key={index}
-              aria-hidden={index > 0 ? "true" : undefined}
-              className="flex shrink-0 items-center gap-5 pr-5 sm:gap-8 sm:pr-8"
-            >
-              <Link
-                to="/"
-                aria-label="Glit home"
-                tabIndex={index > 0 ? -1 : undefined}
-                className="shrink-0 transition hover:opacity-80"
-              >
-                <img
-                  src="/glit-logo.svg"
-                  alt=""
-                  className="h-12 w-auto object-contain sm:h-20 lg:h-24"
-                />
-              </Link>
-              <span className="whitespace-nowrap text-2xl font-black leading-tight tracking-tight sm:text-5xl lg:text-7xl">
-                {t("home.cta.title")}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* 5. Mid-page promo banner */}
-      <section className="w-full px-4 pb-14 sm:px-6 sm:pb-16 lg:px-10 lg:pb-20 xl:px-16">
+      {/* 7. Mid-page promo banner */}
+      <section className="w-full px-4 sm:px-6 lg:px-10 xl:px-16">
         <div className="mx-auto w-full max-w-[1600px]">
           <div className="relative overflow-hidden rounded-[2rem] bg-brand-black text-white">
             <div
@@ -900,6 +821,86 @@ export const Home: React.FC = () => {
         </div>
       </section>
 
+      {/* 5. Why run */}
+      <section
+        id="delivery"
+        className="w-full scroll-mt-28 px-4 py-14 sm:px-6 sm:py-16 lg:px-10 lg:py-20 xl:px-16"
+      >
+        <div className="mx-auto w-full max-w-[1600px]">
+          <div className="max-w-2xl">
+            <h2 className="mt-2 text-3xl font-black tracking-tight text-brand-black sm:text-4xl">
+              {t("whyRun.title")}
+            </h2>
+          </div>
+
+          <div className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 md:grid-cols-3">
+            {WHY_RUN_ITEMS.map((item) => (
+              <article
+                key={item.titleKey}
+                className="relative flex min-h-[260px] w-[82vw] max-w-[300px] shrink-0 snap-start flex-col justify-end overflow-hidden rounded-3xl bg-brand-black p-5 text-white sm:min-h-[300px] sm:w-auto sm:max-w-none sm:p-6"
+              >
+                <img
+                  src={item.image}
+                  alt={t(item.titleKey)}
+                  loading="lazy"
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent"
+                />
+
+                <div className="relative z-10">
+                  <h3 className="text-lg font-black tracking-tight text-white sm:text-xl">
+                    {t(item.titleKey)}
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-stone-200">
+                    {t(item.bodyKey)}
+                  </p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 6. Bottom CTA */}
+      <section
+        aria-labelledby="home-cta-heading"
+        className="relative w-full overflow-hidden pb-12 sm:pb-14 xl:pb-20 text-brand-black"
+      >
+        <h2 id="home-cta-heading" className="sr-only">
+          {t("home.cta.title")}
+        </h2>
+        <div className="flex w-max animate-marquee-horizontal">
+          {Array.from({ length: 8 }).map((_, index) => (
+            <div
+              key={index}
+              aria-hidden={index > 0 ? "true" : undefined}
+              className="flex shrink-0 items-center gap-5 pr-5 sm:gap-8 sm:pr-8"
+            >
+              <Link
+                to="/"
+                aria-label="Glit home"
+                tabIndex={index > 0 ? -1 : undefined}
+                className="shrink-0 transition hover:opacity-80"
+              >
+                <img
+                  src="/glit-logo.svg"
+                  alt=""
+                  className="h-12 w-auto object-contain sm:h-20 lg:h-24"
+                />
+              </Link>
+              <span className="whitespace-nowrap text-2xl font-black leading-tight tracking-tight sm:text-5xl lg:text-7xl">
+                {t("home.cta.title")}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+         
+      {/*8. Footer */}
       <Footer />
     </div>
   );

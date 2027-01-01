@@ -5,7 +5,6 @@ export type OrderNotificationStage = 'PENDING' | 'PAID' | 'SHIPPED' | 'DELIVERED
 
 const TELEGRAM_API_BASE = 'https://api.telegram.org';
 const REQUEST_TIMEOUT_MS = 8000;
-const KHR_PER_USD = 4000;
 const SUPPORT_TELEGRAM_URL = 'https://t.me/glitstoresupport';
 
 interface TelegramInlineKeyboardButton {
@@ -77,13 +76,7 @@ function formatMoney(amount: number, currency: string): string {
   const value = Number.isFinite(amount) ? amount : 0;
   const code = (currency || 'USD').toUpperCase();
   if (code === 'USD') return `$${value.toFixed(2)}`;
-  if (code === 'KHR') return `${Math.round(value).toLocaleString('en-US')} KHR`;
   return `${value.toFixed(2)} ${code}`;
-}
-
-function formatKhrEquivalent(amountUsd: number): string {
-  const khr = Math.round((Number.isFinite(amountUsd) ? amountUsd : 0) * KHR_PER_USD);
-  return `${khr.toLocaleString('en-US')} KHR`;
 }
 
 function buildOrderMessage(
@@ -95,25 +88,21 @@ function buildOrderMessage(
 
   if (stage === 'PENDING') {
     const currency = context.currency.toUpperCase();
-    const total =
-      currency === 'USD'
-        ? `<b>${formatMoney(context.totalAmount, currency)}</b> (${formatKhrEquivalent(
-            context.totalAmount
-          )})`
-        : `<b>${formatMoney(context.totalAmount, currency)}</b>`;
+    const total = `<b>${formatMoney(context.totalAmount, currency)}</b>`;
     const itemLabel = `${context.itemCount} ${context.itemCount === 1 ? 'item' : 'items'}`;
 
     return {
       text: [
-        '🛍️ <b>Order Placed — Payment Pending</b>',
+        '⏳ <b>Payment Instructions — Action Required</b>',
         '',
+        `Order: <code>${escapeHtml(context.tranId)}</code>`,
         `Total: ${total}`,
         `Items: ${itemLabel}`,
         '',
-        'Complete your Bakong KHQR payment within <b>30 minutes</b> so we can reserve your items and start packing.',
+        'Your items are reserved for <b>15 minutes</b>. Scan the Bakong KHQR and upload your payment proof before the timer expires.',
       ].join('\n'),
       replyMarkup: {
-        inline_keyboard: [[{ text: '💳 Complete Payment', url: orderUrl }]],
+        inline_keyboard: [[{ text: '💳 Pay & Upload Proof', url: orderUrl }]],
       },
     };
   }
@@ -333,7 +322,7 @@ export async function notifyOrderStatus(input: {
 
     if (input.stage === 'PENDING') {
       const pendingUrl = await resolvePendingPaymentUrl(context.tranId, getClientOrigin());
-      replyMarkup.inline_keyboard = [[{ text: '💳 Complete Payment', url: pendingUrl }]];
+      replyMarkup.inline_keyboard = [[{ text: '💳 Pay & Upload Proof', url: pendingUrl }]];
     }
 
     const result = await sendTelegramMessage(telegramId, text, replyMarkup);
@@ -359,4 +348,159 @@ export function queueOrderStatusNotification(input: {
   stage: OrderNotificationStage;
 }): void {
   void notifyOrderStatus(input);
+}
+
+async function resolveAdminChatIds(): Promise<string[]> {
+  const configured = [
+    process.env.TELEGRAM_ADMIN_CHAT_ID || '',
+    process.env.TELEGRAM_OPS_CHAT_ID || '',
+  ]
+    .join(',')
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => /^-?\d+$/.test(id));
+
+  if (configured.length > 0) {
+    return Array.from(new Set(configured));
+  }
+
+  // Fallback: notify admin accounts that have linked their Telegram ID
+  try {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({
+      page: 1,
+      perPage: 200,
+    });
+    if (error || !data?.users) return [];
+    const ids = new Set<string>();
+    for (const user of data.users) {
+      const role = String(user.app_metadata?.role || '').toLowerCase();
+      if (role !== 'admin') continue;
+      const tgId = extractTelegramId(user);
+      if (tgId) ids.add(tgId);
+    }
+    return Array.from(ids);
+  } catch {
+    return [];
+  }
+}
+
+async function sendTelegramPhoto(
+  chatId: string,
+  photoUrl: string,
+  caption: string,
+  replyMarkup?: TelegramInlineKeyboardMarkup
+): Promise<{ ok: boolean; error?: string }> {
+  const token = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  if (!token) return { ok: false, error: 'Telegram bot token is not configured' };
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${TELEGRAM_API_BASE}/bot${token}/sendPhoto`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        photo: photoUrl,
+        caption: caption.slice(0, 1024),
+        parse_mode: 'HTML',
+        ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+      }),
+      signal: controller.signal,
+    });
+    const payload: any = await response.json().catch(() => null);
+    if (!response.ok || !payload?.ok) {
+      return {
+        ok: false,
+        error: payload?.description || `Telegram API responded with ${response.status}`,
+      };
+    }
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Telegram sendPhoto failed' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Sends an ops/admin Telegram alert ONLY after the customer submits payment proof
+ * (proof_submitted / SUBMITTED_FOR_REVIEW), including order ID, amount, and proof image.
+ */
+export async function notifyAdminPaymentProofSubmitted(input: {
+  tranId: string;
+  totalAmount: number;
+  currency?: string;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  paymentReference?: string | null;
+  paymentProofUrl?: string | null;
+  payerName?: string | null;
+  bankName?: string | null;
+}): Promise<{ ok: boolean; sentCount: number }> {
+  try {
+    const chatIds = await resolveAdminChatIds();
+    if (chatIds.length === 0) return { ok: false, sentCount: 0 };
+
+    const clientOrigin = getClientOrigin();
+    const adminOrdersUrl = `${clientOrigin}/admin`;
+    const currency = (input.currency || 'USD').toUpperCase();
+    const lines = [
+      '🧾 <b>Payment Proof Submitted — Verify Against Bakong</b>',
+      '',
+      `Order ID: <code>${escapeHtml(input.tranId)}</code>`,
+      `Amount: <b>${escapeHtml(formatMoney(input.totalAmount, currency))}</b>`,
+    ];
+
+    if (input.customerName || input.customerPhone) {
+      lines.push(
+        `Customer: ${escapeHtml(input.customerName || '—')}${
+          input.customerPhone ? ` (${escapeHtml(input.customerPhone)})` : ''
+        }`
+      );
+    }
+    if (input.paymentReference) {
+      lines.push(`Ref / Hash: <code>${escapeHtml(input.paymentReference)}</code>`);
+    }
+    if (input.bankName || input.payerName) {
+      lines.push(
+        `Sender: ${escapeHtml([input.payerName, input.bankName].filter(Boolean).join(' · '))}`
+      );
+    }
+
+    const proofUrl =
+      input.paymentProofUrl && /^https?:\/\//i.test(input.paymentProofUrl)
+        ? input.paymentProofUrl
+        : null;
+    if (proofUrl) {
+      lines.push(`Proof: ${escapeHtml(proofUrl)}`);
+    }
+
+    const caption = lines.join('\n');
+    const replyMarkup: TelegramInlineKeyboardMarkup = {
+      inline_keyboard: [[{ text: '🔍 Review in Admin', url: adminOrdersUrl }]],
+    };
+
+    let sentCount = 0;
+    for (const chatId of chatIds) {
+      let res = proofUrl
+        ? await sendTelegramPhoto(chatId, proofUrl, caption, replyMarkup)
+        : { ok: false };
+      if (!res.ok) {
+        res = await sendTelegramMessage(chatId, caption, replyMarkup);
+      }
+      if (res.ok) sentCount += 1;
+    }
+
+    return { ok: sentCount > 0, sentCount };
+  } catch (err: any) {
+    console.warn('Admin proof notification error:', err?.message || err);
+    return { ok: false, sentCount: 0 };
+  }
+}
+
+export function queueAdminPaymentProofSubmittedNotification(
+  input: Parameters<typeof notifyAdminPaymentProofSubmitted>[0]
+): void {
+  void notifyAdminPaymentProofSubmitted(input);
 }

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useCartStore } from "../store/cartStore";
 import { useLanguage } from "../context/LanguageContext";
+import { useCartLocalizedNames } from "../hooks/useCartLocalizedNames";
 
 const FLAT_SHIPPING_FEE = 2.0;
 
@@ -25,6 +26,7 @@ export const Cart: React.FC = () => {
     getTotalItems,
   } = useCartStore();
   const { t } = useLanguage();
+  const { getCartItemName } = useCartLocalizedNames(items);
   const [showClearModal, setShowClearModal] = useState(false);
 
   const subtotal = getSubtotal();
@@ -105,6 +107,7 @@ export const Cart: React.FC = () => {
               <tbody className="divide-y divide-stone-200">
                 {items.map((item) => {
                   const atMaxStock = item.quantity >= item.maxStock;
+                  const displayName = getCartItemName(item);
                   return (
                     <tr key={item.variantId} className="align-top">
                       <td className="px-5 py-6 sm:px-6 sm:py-7">
@@ -118,7 +121,7 @@ export const Cart: React.FC = () => {
                                 item.image ||
                                 "https://placehold.co/240x240?text=Gear"
                               }
-                              alt={item.name}
+                              alt={displayName}
                               className="h-full w-full object-cover transition duration-300 hover:scale-105"
                             />
                           </Link>
@@ -127,7 +130,7 @@ export const Cart: React.FC = () => {
                               to={`/product/${item.productId}`}
                               className="line-clamp-2 text-base font-black text-brand-black transition hover:text-brand-orange sm:text-lg"
                             >
-                              {item.name}
+                              {displayName}
                             </Link>
                             <div className="mt-2 flex flex-col gap-0.5 text-xs text-stone-500 sm:text-sm">
                               <span>

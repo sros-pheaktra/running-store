@@ -317,7 +317,7 @@ const RelatedProductsRow: React.FC<RelatedProductsRowProps> = ({
     addItem({
       variantId: variant.id,
       productId: product.id,
-      name: getLocalizedProductName(product, language),
+      name: product.name,
       sku: variant.sku,
       size: variant.size,
       color: variant.color,
@@ -747,7 +747,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     addItem({
       variantId: activeVariant.id,
       productId: product.id,
-      name: localizedName,
+      name: product.name,
       sku: activeVariant.sku,
       size: activeVariant.size,
       color: activeVariant.color,

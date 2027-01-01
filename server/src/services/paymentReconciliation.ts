@@ -6,6 +6,7 @@ import {
 } from './bakongService';
 import { syncBakongPayment } from './paymentSync';
 import { getBakongQuotaStatus, isBakongPaused } from './bakongQuota';
+import { expireAbandonedPendingOrders } from './pendingOrders';
 
 export interface ReconciliationSummary {
   checked: number;
@@ -19,10 +20,12 @@ export interface ReconciliationSummary {
 }
 
 const DEFAULT_INTERVAL_MS = 5 * 60_000; // conservative: Bakong public API allows 100 requests/day
+const ABANDONED_CLEANUP_INTERVAL_MS = 60_000;
 const COOLDOWN_ON_OUTAGE_MS = 6 * 60 * 60 * 1000;
 const BATCH_LIMIT = 50;
 
 let timer: ReturnType<typeof setInterval> | null = null;
+let cleanupTimer: ReturnType<typeof setInterval> | null = null;
 let running = false;
 let nextAllowedAt = 0;
 let lastRunAt: string | null = null;
@@ -240,6 +243,21 @@ export function getPaymentReconciliationStatus(): PaymentReconciliationStatus {
 
 /** Starts a periodic background reconciliation loop for pending Bakong orders. */
 export function startPaymentReconciliation() {
+  if (!cleanupTimer) {
+    void expireAbandonedPendingOrders().catch((err) => {
+      console.warn('[payments] initial abandoned-order cleanup error:', err?.message || err);
+    });
+    cleanupTimer = setInterval(() => {
+      void expireAbandonedPendingOrders().catch((err) => {
+        console.warn('[payments] abandoned-order cleanup error:', err?.message || err);
+      });
+    }, ABANDONED_CLEANUP_INTERVAL_MS);
+    cleanupTimer.unref?.();
+    console.log(
+      `[payments] abandoned-order TTL cleanup enabled (every ${ABANDONED_CLEANUP_INTERVAL_MS}ms)`
+    );
+  }
+
   if (process.env.PAYMENT_RECONCILE_DISABLED === 'true') return;
   if (timer) return;
 

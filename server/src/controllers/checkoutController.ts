@@ -7,12 +7,17 @@ import {
   buildCartSignature,
   buildPendingCheckoutResponse,
   cancelPendingOrder,
+  expireAbandonedPendingOrders,
+  findOrderByIdempotencyKey,
   findPendingOrderByTranId,
   getPendingOrderExpiresMs,
   isMissingPendingOrderSchemaError,
   isPendingOrderReusable,
   listPendingOrdersForUser,
+  normalizeIdempotencyKey,
   PendingOrderRow,
+  reserveOrderStock,
+  StockReservationError,
 } from '../services/pendingOrders';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 import {
@@ -24,7 +29,10 @@ import {
   isMissingPaymentReviewSchemaError,
   paymentReviewSchemaMessage,
 } from '../services/paymentReview';
-import { queueOrderStatusNotification } from '../services/telegramNotifications';
+import {
+  queueAdminPaymentProofSubmittedNotification,
+  queueOrderStatusNotification,
+} from '../services/telegramNotifications';
 import {
   isSyntheticTelegramEmail,
   isValidEmail,
@@ -69,6 +77,65 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
 
     if (!customer_name || !customer_phone || !shipping_address || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ success: false, message: 'Missing required checkout fields or empty cart' });
+    }
+
+    // 0. Release any expired TTL stock holds before checking availability.
+    await expireAbandonedPendingOrders(100);
+
+    // 0b. Idempotency guard per checkout attempt (prevents double-tap duplicates).
+    const idempotencyKey = normalizeIdempotencyKey(
+      req.headers['idempotency-key'] ?? req.body?.idempotency_key ?? req.body?.idempotencyKey
+    );
+    if (idempotencyKey) {
+      try {
+        const existingByKey = await findOrderByIdempotencyKey(idempotencyKey);
+        if (existingByKey) {
+          if (
+            existingByKey.payment_status === 'PENDING' &&
+            existingByKey.order_status === 'PENDING_VERIFICATION'
+          ) {
+            if (getPendingOrderExpiresMs(existingByKey) <= Date.now()) {
+              await cancelPendingOrder(existingByKey.id, 'RESERVATION_EXPIRED');
+              return res.status(409).json({
+                success: false,
+                message: 'Previous checkout reservation expired. Please try again.',
+              });
+            }
+            const reusedResponse = await buildPendingCheckoutResponse(existingByKey, {
+              reused: true,
+            });
+            if (reusedResponse && reusedResponse.remaining_seconds > 0) {
+              return res.json({ success: true, data: reusedResponse });
+            }
+          }
+          if (existingByKey.order_status === 'CANCELLED' || existingByKey.payment_status === 'FAILED') {
+            return res.status(409).json({
+              success: false,
+              message: 'This checkout attempt expired or was cancelled. Please place a new order.',
+            });
+          }
+          const existingResponse = await buildPendingCheckoutResponse(existingByKey, {
+            reused: true,
+          });
+          if (existingResponse) {
+            return res.json({ success: true, data: existingResponse });
+          }
+          return res.json({
+            success: true,
+            data: {
+              order_id: existingByKey.id,
+              orderId: existingByKey.id,
+              tran_id: existingByKey.tran_id,
+              tranId: existingByKey.tran_id,
+              payment_status: existingByKey.payment_status,
+              order_status: existingByKey.order_status,
+              reused: true,
+            },
+          });
+        }
+      } catch (err) {
+        if (!isMissingPendingOrderSchemaError(err)) throw err;
+      }
     }
 
     const rawCustomerEmail = String(
@@ -298,6 +365,7 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
       orderPayload.khqr_md5 = qrResult.md5;
       orderPayload.expires_at = expiresAtIso;
       if (bakongDeeplink) orderPayload.khqr_deeplink = bakongDeeplink;
+      if (idempotencyKey) orderPayload.idempotency_key = idempotencyKey;
     }
 
     let { data: createdOrder, error: orderError } = await supabaseAdmin
@@ -323,7 +391,7 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
     // is applied; reuse is simply disabled until then.
     if (
       orderError &&
-      /cart_signature|khqr_string|khqr_md5|khqr_deeplink|expires_at/i.test(
+      /cart_signature|khqr_string|khqr_md5|khqr_deeplink|expires_at|idempotency_key/i.test(
         orderError.message || ''
       )
     ) {
@@ -332,6 +400,7 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
       delete orderPayload.khqr_md5;
       delete orderPayload.khqr_deeplink;
       delete orderPayload.expires_at;
+      delete orderPayload.idempotency_key;
       pendingSchemaAvailable = false;
       const retry = await supabaseAdmin
         .from('orders')
@@ -340,6 +409,17 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
         .single();
       createdOrder = retry.data;
       orderError = retry.error;
+    }
+
+    // Handle concurrent double-tap race on unique idempotency_key
+    if (orderError && orderError.code === '23505' && idempotencyKey) {
+      const winner = await findOrderByIdempotencyKey(idempotencyKey);
+      if (winner) {
+        const winnerResponse = await buildPendingCheckoutResponse(winner, { reused: true });
+        if (winnerResponse) {
+          return res.json({ success: true, data: winnerResponse });
+        }
+      }
     }
 
     if (orderError || !createdOrder) {
@@ -375,6 +455,18 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
       // Best-effort cleanup so the customer does not keep an empty order shell.
       await supabaseAdmin.from('orders').delete().eq('id', createdOrder.id);
       throw itemsError;
+    }
+
+    // 9. Reserve stock with TTL so concurrent buyers cannot oversell while proof is pending.
+    try {
+      await reserveOrderStock(createdOrder.id);
+    } catch (reserveErr: any) {
+      await supabaseAdmin.from('orders').delete().eq('id', createdOrder.id);
+      const statusCode = reserveErr instanceof StockReservationError ? reserveErr.statusCode : 409;
+      return res.status(statusCode).json({
+        success: false,
+        message: reserveErr?.message || 'Insufficient stock to reserve this order.',
+      });
     }
 
     // Notify Telegram-linked buyers that the order is awaiting payment.
@@ -594,7 +686,7 @@ export async function verifyCheckoutPayment(req: Request, res: Response) {
     // Always return the freshest local manual-review status without calling Bakong.
     const { data: currentOrder, error: currentError } = await supabaseAdmin
       .from('orders')
-      .select('tran_id, payment_status')
+      .select('id, tran_id, payment_status, order_status, expires_at')
       .eq('tran_id', tranId)
       .maybeSingle();
 
@@ -603,6 +695,36 @@ export async function verifyCheckoutPayment(req: Request, res: Response) {
     }
 
     const currentStatus = String(currentOrder.payment_status || 'PENDING');
+    if (
+      currentStatus === 'PENDING' &&
+      currentOrder.order_status === 'PENDING_VERIFICATION' &&
+      currentOrder.expires_at &&
+      Date.parse(String(currentOrder.expires_at)) <= Date.now()
+    ) {
+      await cancelPendingOrder(currentOrder.id, 'RESERVATION_EXPIRED');
+      return res.json({
+        success: true,
+        data: {
+          tran_id: tranId,
+          payment_status: 'FAILED',
+          is_paid: false,
+          already_paid: false,
+          message: 'Payment reservation expired. Reserved stock has been released.',
+        },
+      });
+    }
+    if (currentStatus === 'FAILED' || currentOrder.order_status === 'CANCELLED') {
+      return res.json({
+        success: true,
+        data: {
+          tran_id: tranId,
+          payment_status: 'FAILED',
+          is_paid: false,
+          already_paid: false,
+          message: 'This order was cancelled or expired.',
+        },
+      });
+    }
     if (currentStatus === 'PAID') {
       return res.json({
         success: true,
@@ -712,17 +834,17 @@ export async function submitPaymentProof(req: Request, res: Response) {
     const detailedOrder = await supabaseAdmin
       .from('orders')
       .select(
-        'id, tran_id, payment_status, order_status, payment_reference, payment_proof_url, payment_proof_path'
+        'id, tran_id, total_amount, currency, customer_name, customer_phone, payment_status, order_status, expires_at, payment_reference, payment_proof_url, payment_proof_path'
       )
       .eq('tran_id', tranId)
       .maybeSingle();
 
     let order: any = detailedOrder.data;
     let fetchError: any = detailedOrder.error;
-    if (fetchError && isMissingPaymentReviewSchemaError(fetchError)) {
+    if (fetchError && (isMissingPaymentReviewSchemaError(fetchError) || isMissingPendingOrderSchemaError(fetchError))) {
       const baseOrder = await supabaseAdmin
         .from('orders')
-        .select('id, tran_id, payment_status, order_status')
+        .select('id, tran_id, total_amount, customer_name, customer_phone, payment_status, order_status')
         .eq('tran_id', tranId)
         .maybeSingle();
       order = baseOrder.data;
@@ -743,10 +865,34 @@ export async function submitPaymentProof(req: Request, res: Response) {
         },
       });
     }
-    if (order.order_status === 'CANCELLED') {
+    if (order.order_status === 'CANCELLED' || order.payment_status === 'FAILED') {
       return res.status(409).json({
         success: false,
-        message: 'This order was cancelled and can no longer accept payment proof.',
+        message: 'This order was cancelled or expired and can no longer accept payment proof.',
+      });
+    }
+
+    // Server-side TTL & state transition guard: only active PENDING / NEEDS_PROOF / SUBMITTED_FOR_REVIEW
+    // orders can accept proof; expired PENDING orders release their stock and must be re-placed.
+    if (
+      order.payment_status === 'PENDING' &&
+      order.expires_at &&
+      Date.parse(String(order.expires_at)) <= Date.now()
+    ) {
+      await cancelPendingOrder(order.id, 'RESERVATION_EXPIRED');
+      return res.status(409).json({
+        success: false,
+        message: 'Your payment reservation expired and stock was released. Please place a new order.',
+      });
+    }
+    if (
+      !['PENDING', 'PENDING_VERIFICATION', 'NEEDS_PROOF', 'SUBMITTED_FOR_REVIEW'].includes(
+        String(order.payment_status || '')
+      )
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: `Invalid payment state transition from ${order.payment_status}.`,
       });
     }
 
@@ -828,6 +974,19 @@ export async function submitPaymentProof(req: Request, res: Response) {
     ) {
       void removePaymentProofImage(order.payment_proof_path);
     }
+
+    // Notify admins / Telegram ops ONLY on proof_submitted with order ID, amount, and proof image.
+    queueAdminPaymentProofSubmittedNotification({
+      tranId,
+      totalAmount: Number(order.total_amount || 0),
+      currency: String(order.currency || 'USD'),
+      customerName: order.customer_name,
+      customerPhone: order.customer_phone,
+      paymentReference: nextReference,
+      paymentProofUrl: nextProofUrl,
+      payerName,
+      bankName,
+    });
 
     return res.json({
       success: true,

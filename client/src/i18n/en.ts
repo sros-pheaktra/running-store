@@ -94,7 +94,7 @@ export const en = {
   'category.Running Shorts': 'Running Shorts',
   'category.Accessories & Belts': 'Accessories & Belts',
   'category.Hydration & Packs': 'Hydration & Packs',
-  'department.all': 'All Departments',
+  'department.all': 'All',
   'department.APPAREL': 'Apparel',
   'department.FOOTWEAR': 'Footwear',
   'department.ACCESSORIES': 'Accessories',
@@ -473,7 +473,7 @@ export const en = {
   'auth.telegramSwitchAccount': 'Use a different Telegram account',
   'auth.telegramStarting': 'Opening Telegram...',
   'auth.telegramSwitchInstructions':
-    'Open the link below in Telegram with the account you want to use, then press Start. Telegram remembers your previous web login, so this is the reliable way to switch accounts.',
+  'Open the link in Telegram on the account you want, then tap Start.',
   'auth.telegramOpenBot': 'Open Telegram',
   'auth.telegramCopyLink': 'Copy sign-in link',
   'auth.telegramLinkCopied': 'Link copied',

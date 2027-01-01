@@ -21,7 +21,7 @@ export default defineConfig({
         // Local dev runs the Express server from this workspace over plain HTTP on port 5000.
         // Change this to https://api.glit.store only if you explicitly want to
         // test the local frontend against the deployed production API.
-        target: 'http://localhost:5000',
+        target: 'https://api.glit.stor',
         changeOrigin: true,
       },
     },

@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ShieldCheck, Smartphone } from "lucide-react";
 import { api } from "../services/api";
 import { useCartStore } from "../store/cartStore";
 import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
+import { useCartLocalizedNames } from "../hooks/useCartLocalizedNames";
 import { LocationPicker } from "../components/LocationPicker";
 import { KhqrPaymentModal } from "../components/KhqrPaymentModal";
 import { PendingPaymentBanner } from "../components/PendingPaymentBanner";
@@ -28,12 +29,20 @@ import {
 const FLAT_SHIPPING_FEE = 2.0;
 const KHQR_TTL_MS = 15 * 60 * 1000; // fallback if the server omits expiresAt
 
+function generateIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `ck-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 export const Checkout: React.FC = () => {
   const navigate = useNavigate();
   const { items, getSubtotal, clearCart } = useCartStore();
   const { t } = useLanguage();
   const { user } = useAuth();
   const pendingPayment = usePendingPayment();
+  const { getCartItemName } = useCartLocalizedNames(items);
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -80,6 +89,20 @@ export const Checkout: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [qrSession, setQrSession] = useState<KhqrPaymentSession | null>(null);
+  const idempotencyKeyRef = useRef<string>(generateIdempotencyKey());
+  const lastCartKeyRef = useRef<string>("");
+
+  const cartFingerprint = `${items
+    .map((i) => `${i.variantId}:${i.quantity}`)
+    .sort()
+    .join(",")}|${shippingAddress.trim()}`;
+
+  useEffect(() => {
+    if (lastCartKeyRef.current && lastCartKeyRef.current !== cartFingerprint) {
+      idempotencyKeyRef.current = generateIdempotencyKey();
+    }
+    lastCartKeyRef.current = cartFingerprint;
+  }, [cartFingerprint]);
 
   const subtotal = getSubtotal();
   const shippingFee = FLAT_SHIPPING_FEE;
@@ -125,6 +148,7 @@ export const Checkout: React.FC = () => {
 
   const handleCancelPending = async () => {
     await pendingPayment.cancelPending();
+    idempotencyKeyRef.current = generateIdempotencyKey();
     setQrSession(null);
     navigate("/cart");
   };
@@ -167,6 +191,7 @@ export const Checkout: React.FC = () => {
         map_url: location.mapUrl,
         payment_option: "bakong_khqr",
         pending_tran_id: getStoredGuestPendingTranId(),
+        idempotency_key: idempotencyKeyRef.current,
         items: items.map((i) => ({
           variant_id: i.variantId,
           quantity: i.quantity,
@@ -185,7 +210,11 @@ export const Checkout: React.FC = () => {
       setQrSession(session);
       pendingPayment.setPendingSession(session);
     } catch (err: any) {
-      setError(err?.message || t("checkout.initError"));
+      const msg = err?.message || t("checkout.initError");
+      if (/expired|cancelled/i.test(msg)) {
+        idempotencyKeyRef.current = generateIdempotencyKey();
+      }
+      setError(msg);
     } finally {
       setSubmitting(false);
     }
@@ -339,7 +368,7 @@ export const Checkout: React.FC = () => {
                 className="flex justify-between gap-3 text-xs"
               >
                 <span className="text-stone-700">
-                  {item.quantity}x {item.name} ({item.size})
+                  {item.quantity}x {getCartItemName(item)} ({item.size})
                 </span>
                 <span className="shrink-0 font-bold">
                   ${(item.price * item.quantity).toFixed(2)}

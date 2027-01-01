@@ -1278,10 +1278,10 @@ export async function approveAdminPayment(req: Request, res: Response) {
       });
     }
 
-    if (order.order_status === 'CANCELLED') {
+    if (order.order_status === 'CANCELLED' || order.payment_status === 'FAILED') {
       return res.status(409).json({
         success: false,
-        message: 'Cancelled orders cannot be approved.',
+        message: 'Cancelled or failed orders cannot be approved.',
       });
     }
 
@@ -1981,13 +1981,24 @@ export async function updateOrderFulfillmentStatus(req: AuthenticatedRequest, re
 
     const { data: existingOrder, error: existingError } = await supabaseAdmin
       .from('orders')
-      .select('id, tran_id, user_id, order_status')
+      .select('id, tran_id, user_id, order_status, payment_status')
       .eq('id', id)
       .maybeSingle();
 
     if (existingError) throw new Error(existingError.message);
     if (!existingOrder) {
       return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    const fulfillmentStatuses = new Set(['PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED']);
+    if (
+      fulfillmentStatuses.has(order_status) &&
+      existingOrder.payment_status !== 'PAID'
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: 'Payment must be confirmed (PAID) before moving an order to fulfillment.',
+      });
     }
 
     const sameStatus = existingOrder.order_status === order_status;

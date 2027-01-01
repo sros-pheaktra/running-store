@@ -480,7 +480,7 @@ export const km: Record<TranslationKey, string> = {
   'auth.telegramSwitchAccount': 'ប្រើគណនី Telegram ផ្សេង',
   'auth.telegramStarting': 'កំពុងបើក Telegram...',
   'auth.telegramSwitchInstructions':
-    'បើកតំណខាងក្រោមក្នុង Telegram ជាមួយគណនីដែលអ្នកចង់ប្រើ បន្ទាប់មកចុច Start។ Telegram បានចងចាំការចូលគេហទំព័រពីមុន ដូច្នេះវិធីនេះជួយប្តូរគណនីបានយ៉ាងងាយ។',
+  'បើកតំណលីងនេះក្នុង Telegram ដោយប្រើគណនីដែលអ្នកចង់បាន រួចចុច Start។',
   'auth.telegramOpenBot': 'បើក Telegram',
   'auth.telegramCopyLink': 'ចម្លងតំណចូល',
   'auth.telegramLinkCopied': 'បានចម្លងតំណ',

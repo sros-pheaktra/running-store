@@ -125,6 +125,7 @@ export const api = {
     payment_option?: PaymentOption;
     promo_code?: string | null;
     pending_tran_id?: string | null;
+    idempotency_key?: string | null;
     items: Array<{ variant_id: string; quantity: number }>;
   }): Promise<CheckoutResponseData> =>
     request<CheckoutResponseData>('/checkout/create', {

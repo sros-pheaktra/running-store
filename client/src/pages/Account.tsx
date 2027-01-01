@@ -405,7 +405,7 @@ export const Account: React.FC = () => {
       addItem({
         variantId: info.variant_id,
         productId: info.product_id,
-        name: language === "km" && info.name_km ? info.name_km : info.name,
+        name: info.name,
         sku: info.sku,
         size: info.size,
         color: info.color,

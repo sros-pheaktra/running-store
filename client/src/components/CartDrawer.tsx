@@ -3,11 +3,13 @@ import { Link } from "react-router-dom";
 import { X, Plus, Minus, Trash2, ShoppingBag } from "lucide-react";
 import { useCartStore } from "../store/cartStore";
 import { useLanguage } from "../context/LanguageContext";
+import { useCartLocalizedNames } from "../hooks/useCartLocalizedNames";
 
 export const CartDrawer: React.FC = () => {
   const { items, isOpen, closeCart, updateQuantity, removeItem, getSubtotal } =
     useCartStore();
   const { t } = useLanguage();
+  const { getCartItemName } = useCartLocalizedNames(items);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -74,21 +76,23 @@ export const CartDrawer: React.FC = () => {
               </Link>
             </div>
           ) : (
-            items.map((item) => (
+            items.map((item) => {
+              const displayName = getCartItemName(item);
+              return (
               <div
                 key={item.variantId}
                 className="flex gap-3.5 rounded-xl border border-stone-200 p-3"
               >
                 <img
                   src={item.image || "https://placehold.co/120x120?text=Gear"}
-                  alt={item.name}
+                  alt={displayName}
                   className="h-20 w-20 rounded-lg bg-stone-100 object-cover"
                 />
                 <div className="flex flex-1 flex-col justify-between">
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="text-sm font-bold text-brand-black line-clamp-1">
-                        {item.name}
+                        {displayName}
                       </h3>
                       <button
                         type="button"
@@ -145,7 +149,8 @@ export const CartDrawer: React.FC = () => {
                   </div>
                 </div>
               </div>
-            ))
+              );
+            })
           )}
         </div>
 

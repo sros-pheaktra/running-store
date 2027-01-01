@@ -6,7 +6,25 @@ export const PENDING_ORDER_MIGRATION =
   'supabase/migrations/20270101000200_pending_order_khqr.sql';
 
 const PENDING_ORDER_SCHEMA_PATTERN =
-  /cart_signature|khqr_string|khqr_md5|khqr_deeplink|expires_at|cancelled_at|cancellation_reason|cancel_pending_order/i;
+  /cart_signature|khqr_string|khqr_md5|khqr_deeplink|expires_at|cancelled_at|cancellation_reason|cancel_pending_order|idempotency_key|receipt_locked_at|reserve_order_stock|expire_abandoned_pending_orders/i;
+
+export class StockReservationError extends Error {
+  statusCode: number;
+
+  constructor(message: string, statusCode = 409) {
+    super(message);
+    this.name = 'StockReservationError';
+    this.statusCode = statusCode;
+  }
+}
+
+export function normalizeIdempotencyKey(value: unknown): string | null {
+  const clean = String(value || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9._:-]/g, '');
+  if (!clean || clean.length < 8) return null;
+  return clean.slice(0, 128);
+}
 
 export interface PendingCartItem {
   variant_id: string;
@@ -176,6 +194,122 @@ export async function findPendingOrderByTranId(
 
   if (error) throw error;
   return (data as PendingOrderRow | null) || null;
+}
+
+export async function findOrderByIdempotencyKey(
+  idempotencyKey: string
+): Promise<PendingOrderRow | null> {
+  const { data, error } = await supabaseAdmin
+    .from('orders')
+    .select(PENDING_ORDER_SELECT)
+    .eq('idempotency_key', idempotencyKey)
+    .maybeSingle();
+
+  if (error) throw error;
+  return (data as PendingOrderRow | null) || null;
+}
+
+/**
+ * Atomically reserves inventory for a newly created PENDING order using a TTL.
+ * Stock is released automatically by expireAbandonedPendingOrders() or
+ * cancelPendingOrder() if the buyer does not submit proof/pay before expires_at.
+ */
+export async function reserveOrderStock(orderId: string): Promise<void> {
+  const { error: rpcError } = await supabaseAdmin.rpc('reserve_order_stock', {
+    p_order_id: orderId,
+  });
+
+  if (!rpcError) return;
+
+  if (!isMissingPendingOrderSchemaError(rpcError)) {
+    const msg = rpcError.message || 'Could not reserve stock for this order';
+    throw new StockReservationError(
+      msg,
+      /insufficient stock|not found|cancelled|failed/i.test(msg) ? 409 : 500
+    );
+  }
+
+  // Fallback when reserve_order_stock RPC has not been applied yet:
+  // use deduct_variant_stock + set stock_deducted_at.
+  const { error: deductError } = await supabaseAdmin.rpc('deduct_variant_stock', {
+    p_order_id: orderId,
+  });
+  if (deductError) {
+    throw new StockReservationError(
+      deductError.message || 'Insufficient stock to reserve order',
+      /insufficient stock|not found/i.test(deductError.message || '') ? 409 : 500
+    );
+  }
+
+  await supabaseAdmin
+    .from('orders')
+    .update({ stock_deducted_at: new Date().toISOString() })
+    .eq('id', orderId)
+    .is('stock_deducted_at', null);
+}
+
+/**
+ * Expires abandoned PENDING (awaiting proof) orders past their TTL and
+ * restores any reserved stock back to available inventory.
+ */
+export async function expireAbandonedPendingOrders(
+  limit = 100
+): Promise<{ expiredCount: number; expiredTranIds: string[] }> {
+  const { data: rpcData, error: rpcError } = await supabaseAdmin.rpc(
+    'expire_abandoned_pending_orders',
+    { p_limit: limit }
+  );
+
+  if (!rpcError) {
+    const row = (Array.isArray(rpcData) ? rpcData[0] : rpcData) as
+      | { expired_count?: number; expired_tran_ids?: string[] }
+      | null;
+    return {
+      expiredCount: Number(row?.expired_count || 0),
+      expiredTranIds: Array.isArray(row?.expired_tran_ids) ? row.expired_tran_ids : [],
+    };
+  }
+
+  if (!isMissingPendingOrderSchemaError(rpcError)) {
+    console.warn('[pending-orders] Failed to expire abandoned orders:', rpcError.message);
+    return { expiredCount: 0, expiredTranIds: [] };
+  }
+
+  // Fallback if expire_abandoned_pending_orders RPC is not applied yet.
+  const nowIso = new Date().toISOString();
+  const { data: expiredOrders, error: queryError } = await supabaseAdmin
+    .from('orders')
+    .select('id, tran_id')
+    .eq('payment_status', 'PENDING')
+    .eq('order_status', 'PENDING_VERIFICATION')
+    .not('expires_at', 'is', null)
+    .lte('expires_at', nowIso)
+    .order('expires_at', { ascending: true })
+    .limit(limit);
+
+  if (queryError) {
+    if (!isMissingPendingOrderSchemaError(queryError)) {
+      console.warn('[pending-orders] Expired order query error:', queryError.message);
+    }
+    return { expiredCount: 0, expiredTranIds: [] };
+  }
+
+  const expiredTranIds: string[] = [];
+  for (const row of expiredOrders || []) {
+    try {
+      const result = await cancelPendingOrder(row.id, 'RESERVATION_EXPIRED');
+      if (result.cancelled && result.tranId) {
+        expiredTranIds.push(result.tranId);
+      }
+    } catch (err: any) {
+      console.warn('[pending-orders] Could not expire order:', row.tran_id, err?.message);
+    }
+  }
+
+  return {
+    expiredCount: expiredTranIds.length,
+    expiredTranIds,
+  };
 }
 
 export async function buildPendingCheckoutResponse(
