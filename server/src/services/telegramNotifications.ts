@@ -5,6 +5,35 @@ export type OrderNotificationStage = 'PENDING' | 'PAID' | 'SHIPPED' | 'DELIVERED
 
 const TELEGRAM_API_BASE = 'https://api.telegram.org';
 const REQUEST_TIMEOUT_MS = 8000;
+const KHR_PER_USD = 4000;
+const SUPPORT_TELEGRAM_URL = 'https://t.me/glitstoresupport';
+
+interface TelegramInlineKeyboardButton {
+  text: string;
+  url: string;
+}
+
+interface TelegramInlineKeyboardMarkup {
+  inline_keyboard: TelegramInlineKeyboardButton[][];
+}
+
+interface OrderNotificationContext {
+  id: string | null;
+  tranId: string;
+  userId: string | null;
+  totalAmount: number;
+  currency: string;
+  itemCount: number;
+  courierName: string;
+  trackingNumber: string;
+}
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
 
 function getClientOrigin(): string {
   const configured = (process.env.CLIENT_URL || 'https://glit.store')
@@ -44,23 +73,204 @@ function extractTelegramId(user: any): string | null {
   return match ? match[1] : null;
 }
 
-function buildOrderMessage(stage: OrderNotificationStage, tranId: string): string {
+function formatMoney(amount: number, currency: string): string {
+  const value = Number.isFinite(amount) ? amount : 0;
+  const code = (currency || 'USD').toUpperCase();
+  if (code === 'USD') return `$${value.toFixed(2)}`;
+  if (code === 'KHR') return `${Math.round(value).toLocaleString('en-US')} KHR`;
+  return `${value.toFixed(2)} ${code}`;
+}
+
+function formatKhrEquivalent(amountUsd: number): string {
+  const khr = Math.round((Number.isFinite(amountUsd) ? amountUsd : 0) * KHR_PER_USD);
+  return `${khr.toLocaleString('en-US')} KHR`;
+}
+
+function buildOrderMessage(
+  stage: OrderNotificationStage,
+  context: OrderNotificationContext
+): { text: string; replyMarkup: TelegramInlineKeyboardMarkup } {
+  const clientOrigin = getClientOrigin();
+  const orderUrl = `${clientOrigin}/account?order=${encodeURIComponent(context.tranId)}`;
+
   if (stage === 'PENDING') {
-    return `Order #${tranId} has been placed. Complete your Bakong KHQR payment so we can prepare your Glit gear.`;
+    const currency = context.currency.toUpperCase();
+    const total =
+      currency === 'USD'
+        ? `<b>${formatMoney(context.totalAmount, currency)}</b> (${formatKhrEquivalent(
+            context.totalAmount
+          )})`
+        : `<b>${formatMoney(context.totalAmount, currency)}</b>`;
+    const itemLabel = `${context.itemCount} ${context.itemCount === 1 ? 'item' : 'items'}`;
+
+    return {
+      text: [
+        '🛍️ <b>Order Placed — Payment Pending</b>',
+        '',
+        `Total: ${total}`,
+        `Items: ${itemLabel}`,
+        '',
+        'Complete your Bakong KHQR payment within <b>30 minutes</b> so we can reserve your items and start packing.',
+      ].join('\n'),
+      replyMarkup: {
+        inline_keyboard: [[{ text: '💳 Complete Payment', url: orderUrl }]],
+      },
+    };
   }
+
   if (stage === 'PAID') {
-    return `Payment verified for order #${tranId}. Your Glit gear is now being prepared for delivery.`;
+    return {
+      text: [
+        '✅ <b>Payment Verified</b>',
+        '',
+        `Amount Paid: <b>${formatMoney(context.totalAmount, context.currency)}</b>`,
+        '',
+        "We've confirmed your payment and our team is preparing your Glit gear for dispatch. We'll ping you as soon as it's on the way.",
+      ].join('\n'),
+      replyMarkup: {
+        inline_keyboard: [[{ text: '📦 View Order', url: orderUrl }]],
+      },
+    };
   }
+
   if (stage === 'SHIPPED') {
-    return `Order #${tranId} is on the way. Your Glit gear has been handed to our delivery partner.`;
+    const courier = escapeHtml(context.courierName || 'Glit Delivery');
+    const tracking = escapeHtml(context.trackingNumber || 'Not available');
+
+    return {
+      text: [
+        '🚚 <b>Your Glit Gear is On the Way</b>',
+        '',
+        `Courier: <b>${courier}</b>`,
+        `Tracking: <code>${tracking}</code>`,
+        '',
+        "Your package has been handed to our delivery partner. Please keep your phone nearby for the rider's call.",
+      ].join('\n'),
+      replyMarkup: {
+        inline_keyboard: [
+          [
+            { text: '🔎 Track Order', url: orderUrl },
+            { text: '💬 Need Help?', url: SUPPORT_TELEGRAM_URL },
+          ],
+        ],
+      },
+    };
   }
-  return `Order #${tranId} has been delivered. Enjoy your run!`;
+
+  return {
+    text: [
+      '📦 <b>Order Delivered</b>',
+      '',
+      'Your Glit order has been delivered. Enjoy your run!',
+    ].join('\n'),
+    replyMarkup: {
+      inline_keyboard: [[{ text: '📦 View Order', url: orderUrl }]],
+    },
+  };
+}
+
+async function resolvePendingPaymentUrl(
+  tranId: string,
+  clientOrigin: string
+): Promise<string> {
+  const botUsername = await getBotUsername();
+  if (botUsername) {
+    return `https://t.me/${botUsername}?startapp=order_${encodeURIComponent(tranId)}`;
+  }
+  return `${clientOrigin}/account?order=${encodeURIComponent(tranId)}`;
+}
+
+async function loadOrderContext(input: {
+  orderId?: string | null;
+  tranId?: string | null;
+  userId?: string | null;
+}): Promise<OrderNotificationContext | null> {
+  const requestedTranId = (input.tranId || '').trim();
+  const requestedOrderId = (input.orderId || '').trim();
+
+  const baseSelects = [
+    'id, tran_id, user_id, total_amount, currency',
+    'id, tran_id, user_id, total_amount',
+  ];
+
+  let order: any = null;
+  let lastError: any = null;
+
+  for (const select of baseSelects) {
+    let query = supabaseAdmin.from('orders').select(select);
+    if (requestedOrderId) {
+      query = query.eq('id', requestedOrderId);
+    } else if (requestedTranId) {
+      query = query.eq('tran_id', requestedTranId);
+    } else {
+      return null;
+    }
+    const { data, error } = await query.maybeSingle();
+    if (!error) {
+      order = data;
+      lastError = null;
+      break;
+    }
+    lastError = error;
+  }
+
+  if (lastError && !order) {
+    throw new Error(lastError.message || 'Failed to load order for notification');
+  }
+  if (!order) return null;
+
+  const tranId = requestedTranId || String(order.tran_id || '').trim();
+  const userId = input.userId || (order.user_id ? String(order.user_id) : null);
+  if (!tranId || !userId) return null;
+
+  let itemCount = 0;
+  if (order.id) {
+    const { data: items, error: itemsError } = await supabaseAdmin
+      .from('order_items')
+      .select('quantity')
+      .eq('order_id', order.id);
+    if (itemsError) {
+      console.warn(
+        `Could not load order items for notification ${tranId}: ${itemsError.message}`
+      );
+    } else {
+      itemCount = (items || []).reduce(
+        (sum: number, item: any) => sum + Number(item?.quantity || 0),
+        0
+      );
+    }
+  }
+
+  let courierName = '';
+  let trackingNumber = '';
+  if (order.id) {
+    const { data: shipping, error: shippingError } = await supabaseAdmin
+      .from('orders')
+      .select('courier_name, tracking_number')
+      .eq('id', order.id)
+      .maybeSingle();
+    if (!shippingError && shipping) {
+      courierName = String((shipping as any).courier_name || '').trim();
+      trackingNumber = String((shipping as any).tracking_number || '').trim();
+    }
+  }
+
+  return {
+    id: order.id ? String(order.id) : null,
+    tranId,
+    userId,
+    totalAmount: Number(order.total_amount || 0),
+    currency: String(order.currency || 'USD').toUpperCase(),
+    itemCount,
+    courierName,
+    trackingNumber,
+  };
 }
 
 async function sendTelegramMessage(
   chatId: string,
   text: string,
-  replyMarkup?: Record<string, unknown>
+  replyMarkup?: TelegramInlineKeyboardMarkup
 ): Promise<{ ok: boolean; error?: string }> {
   const token = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
   if (!token) return { ok: false, error: 'Telegram bot token is not configured' };
@@ -74,7 +284,8 @@ async function sendTelegramMessage(
       body: JSON.stringify({
         chat_id: chatId,
         text,
-        disable_web_page_preview: false,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
         ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
       }),
       signal: controller.signal,
@@ -101,28 +312,13 @@ export async function notifyOrderStatus(input: {
   stage: OrderNotificationStage;
 }): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
   try {
-    let tranId = (input.tranId || '').trim();
-    let userId = input.userId || null;
-
-    if (input.orderId && (!tranId || !userId)) {
-      const { data: order, error } = await supabaseAdmin
-        .from('orders')
-        .select('tran_id, user_id')
-        .eq('id', input.orderId)
-        .maybeSingle();
-      if (error || !order) {
-        return { ok: false, skipped: true, error: 'Order not found for notification' };
-      }
-      tranId = tranId || order.tran_id;
-      userId = userId || order.user_id;
-    }
-
-    if (!tranId || !userId) {
+    const context = await loadOrderContext(input);
+    if (!context || !context.userId) {
       return { ok: false, skipped: true, error: 'Order is not linked to a customer account' };
     }
 
     const { data: authUser, error: userError } =
-      await supabaseAdmin.auth.admin.getUserById(userId);
+      await supabaseAdmin.auth.admin.getUserById(context.userId);
     if (userError || !authUser?.user) {
       return { ok: false, skipped: true, error: 'Customer account not found' };
     }
@@ -133,22 +329,18 @@ export async function notifyOrderStatus(input: {
       return { ok: false, skipped: true };
     }
 
-    const clientOrigin = getClientOrigin();
-    const clientOrderUrl = `${clientOrigin}/account?order=${encodeURIComponent(tranId)}`;
-    const botUsername = await getBotUsername();
-    const miniAppOrderUrl = botUsername
-      ? `https://t.me/${botUsername}?startapp=order_${encodeURIComponent(tranId)}`
-      : null;
-    const buttonUrl = miniAppOrderUrl || clientOrderUrl;
+    const { text, replyMarkup } = buildOrderMessage(input.stage, context);
 
-    const text = buildOrderMessage(input.stage, tranId);
-    const result = await sendTelegramMessage(telegramId, text, {
-      inline_keyboard: [[{ text: 'Track your order', url: buttonUrl }]],
-    });
+    if (input.stage === 'PENDING') {
+      const pendingUrl = await resolvePendingPaymentUrl(context.tranId, getClientOrigin());
+      replyMarkup.inline_keyboard = [[{ text: '💳 Complete Payment', url: pendingUrl }]];
+    }
+
+    const result = await sendTelegramMessage(telegramId, text, replyMarkup);
 
     if (!result.ok) {
       console.warn(
-        `Telegram order notification (${input.stage}) failed for ${tranId}: ${result.error}`
+        `Telegram order notification (${input.stage}) failed for ${context.tranId}: ${result.error}`
       );
     }
     return result;

@@ -7,7 +7,6 @@ import {
   Mail,
   MapPin,
   Music2,
-  Phone,
   Send,
   ShoppingBag,
   UserRound,
@@ -17,8 +16,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { Footer } from '../components/Footer';
 
 const CONTACT_EMAIL = 'glitstore.info@gmail.com';
-const CONTACT_PHONE_DISPLAY = '+855 88 437 1042';
-const CONTACT_PHONE_HREF = 'tel:+855884371042';
+const CONTACT_TELEGRAM_HREF = 'https://t.me/glitstoresupport';
 
 interface FormState {
   name: string;
@@ -93,12 +91,12 @@ export const Contact: React.FC = () => {
       external: true,
     },
     {
-      icon: Phone,
-      title: t('contact.info.phoneTitle'),
-      value: CONTACT_PHONE_DISPLAY,
-      note: t('contact.info.phoneNote'),
-      href: CONTACT_PHONE_HREF,
-      external: false,
+      icon: Send,
+      title: t('contact.info.telegramTitle'),
+      value: t('contact.info.telegramValue'),
+      note: t('contact.info.telegramNote'),
+      href: CONTACT_TELEGRAM_HREF,
+      external: true,
     },
     {
       icon: Mail,

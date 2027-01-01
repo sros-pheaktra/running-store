@@ -391,6 +391,11 @@ export const Navbar: React.FC = () => {
   const { user, loading } = useAuth();
   const location = useLocation();
   const isCartPage = location.pathname === "/cart";
+  const currentPath = `${location.pathname}${location.search}${location.hash}`;
+  const loginHref =
+    location.pathname === "/login" || location.pathname === "/register"
+      ? "/login"
+      : `/login?redirect=${encodeURIComponent(currentPath)}`;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [helpMenuOpen, setHelpMenuOpen] = useState(false);
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
@@ -638,7 +643,7 @@ export const Navbar: React.FC = () => {
                 </Link>
               ) : (
                 <Link
-                  to="/login"
+                  to={loginHref}
                   title={t("nav.login")}
                   aria-label={t("nav.login")}
                   className="hidden items-center justify-center p-1 text-stone-700 transition hover:text-brand-black sm:inline-flex"
@@ -709,6 +714,26 @@ export const Navbar: React.FC = () => {
                     aria-label={t("nav.help")}
                     className="min-w-[180px] overflow-hidden rounded-xl border border-stone-200 bg-white py-1.5 shadow-lg shadow-black/10"
                   >
+                    <Link
+                      to="/how-to-order"
+                      role="menuitem"
+                      onClick={() => setHelpMenuOpen(false)}
+                      aria-current={
+                        location.pathname === "/how-to-order" ? "page" : undefined
+                      }
+                      className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-semibold transition ${
+                        location.pathname === "/how-to-order"
+                          ? "bg-stone-100 text-brand-black"
+                          : "text-stone-700 hover:bg-stone-50 hover:text-brand-black"
+                      }`}
+                    >
+                      <ShoppingBag
+                        className="h-4 w-4 shrink-0"
+                        strokeWidth={1.9}
+                        aria-hidden="true"
+                      />
+                      {t("footer.howToOrder")}
+                    </Link>
                     <Link
                       to="/about"
                       role="menuitem"
@@ -965,7 +990,7 @@ export const Navbar: React.FC = () => {
                       </Link>
                     ) : (
                       <Link
-                        to="/login"
+                        to={loginHref}
                         onClick={() => setMobileMenuOpen(false)}
                         aria-current={
                           location.pathname === "/login" ? "page" : undefined
@@ -1010,6 +1035,28 @@ export const Navbar: React.FC = () => {
                         {totalItems > 99 ? "99+" : totalItems}
                       </span>
                     )}
+                  </Link>
+
+                  <Link
+                    to="/how-to-order"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-current={
+                      location.pathname === "/how-to-order" ? "page" : undefined
+                    }
+                    className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-sm font-extrabold transition ${
+                      location.pathname === "/how-to-order"
+                        ? "bg-brand-black text-brand-volt"
+                        : "text-stone-700 hover:bg-stone-100 hover:text-brand-black"
+                    }`}
+                  >
+                    <ShoppingBag
+                      className="h-4 w-4 shrink-0"
+                      strokeWidth={1.9}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 truncate">
+                      {t("footer.howToOrder")}
+                    </span>
                   </Link>
 
                   <Link

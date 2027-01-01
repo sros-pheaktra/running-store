@@ -17,6 +17,7 @@ interface PendingLogin {
   confirmedAt?: number;
   tokenHash?: string;
   telegramId?: number;
+  returnTo?: string | null;
 }
 
 const pendingLogins = new Map<string, PendingLogin>();
@@ -37,7 +38,11 @@ function prunePendingLogins(now = Date.now()) {
   }
 }
 
-async function sendTelegramMessage(chatId: number, text: string) {
+async function sendTelegramMessage(
+  chatId: number,
+  text: string,
+  replyMarkup?: { inline_keyboard: Array<Array<{ text: string; url: string }>> }
+) {
   const token = getBotToken();
   if (!token) return;
   try {
@@ -47,12 +52,45 @@ async function sendTelegramMessage(chatId: number, text: string) {
       body: JSON.stringify({
         chat_id: chatId,
         text,
+        parse_mode: 'HTML',
         disable_web_page_preview: true,
+        ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
       }),
     });
   } catch {
     // Best-effort confirmation; log in was already processed server-side.
   }
+}
+
+function getClientOrigin(): string {
+  const configured = (process.env.CLIENT_URL || 'https://glit.store')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  return configured[0] || 'https://glit.store';
+}
+
+function normalizeReturnTo(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 500) return null;
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return null;
+  if (/[\u0000-\u001f\u007f\\]/.test(trimmed)) return null;
+
+  try {
+    const base = 'https://glit.invalid';
+    const parsed = new URL(trimmed, base);
+    if (parsed.origin !== base) return null;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
+}
+
+function resolveReturnUrl(returnTo?: string | null): string {
+  const origin = getClientOrigin();
+  const safePath = normalizeReturnTo(returnTo);
+  return safePath ? `${origin}${safePath}` : origin;
 }
 
 async function resolveBotUsername(): Promise<string | null> {
@@ -69,7 +107,7 @@ async function resolveBotUsername(): Promise<string | null> {
  * Telegram, which lets them pick/switch to whichever Telegram account they
  * want instead of being stuck with the legacy Login Widget's browser session.
  */
-export async function createTelegramBotLogin() {
+export async function createTelegramBotLogin(returnTo?: string | null) {
   const token = getBotToken();
   if (!token) {
     throw new Error('Telegram login is not configured (missing TELEGRAM_BOT_TOKEN)');
@@ -92,6 +130,7 @@ export async function createTelegramBotLogin() {
     status: 'pending',
     createdAt: Date.now(),
     expiresAt: Date.now() + LOGIN_TTL_MS,
+    returnTo: normalizeReturnTo(returnTo),
   });
 
   return {
@@ -181,7 +220,21 @@ export async function handleTelegramUpdate(update: any) {
     entry.telegramId = tgUser.id;
     await sendTelegramMessage(
       chatId,
-      '✅ Signed in to Glit. Return to the website to continue.'
+      [
+        '✅ <b>Signed in to Glit Store</b>',
+        '',
+        'Your Telegram login is confirmed. Tap below to return to the website where you left off.',
+      ].join('\n'),
+      {
+        inline_keyboard: [
+          [
+            {
+              text: '↩️ Open Glit Store',
+              url: resolveReturnUrl(entry.returnTo),
+            },
+          ],
+        ],
+      }
     );
   } catch (err: any) {
     entry.status = 'pending';

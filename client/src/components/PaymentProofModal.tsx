@@ -217,20 +217,16 @@ export const PaymentProofModal: React.FC<PaymentProofModalProps> = ({
                 ? t('proof.alreadyPaidBody')
                 : t('proof.successBody')}
             </p>
-            <div className="mt-4 rounded-xl bg-stone-50 px-4 py-3 text-left text-xs">
-              <div className="flex justify-between gap-3">
-                <span className="text-stone-500">{t('order.txnId')}</span>
-                <span className="font-mono font-bold text-stone-800">{tranId}</span>
-              </div>
-              {(submitted.payment_reference || reference.trim()) && (
-                <div className="mt-1.5 flex justify-between gap-3">
+            {(submitted.payment_reference || reference.trim()) && (
+              <div className="mt-4 rounded-xl bg-stone-50 px-4 py-3 text-left text-xs">
+                <div className="flex justify-between gap-3">
                   <span className="shrink-0 text-stone-500">{t('proof.referenceLabel')}</span>
                   <span className="break-all text-right font-mono font-bold text-stone-800">
                     {submitted.payment_reference || reference.trim()}
                   </span>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
             <button
               type="button"
               onClick={onClose}

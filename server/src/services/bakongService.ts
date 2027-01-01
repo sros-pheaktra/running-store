@@ -34,6 +34,16 @@ function setCachedCheck(key: string, result: BakongCheckResult) {
   checkCache.set(key, { expiresAt: Date.now() + CHECK_CACHE_TTL_MS, result });
 }
 
+/** Renders a stored KHQR payload string as a PNG data URL for the payment modal. */
+export async function renderBakongQrImage(qrString: string): Promise<string> {
+  return QRCode.toDataURL(qrString, {
+    type: 'image/png',
+    margin: 1,
+    width: 320,
+    errorCorrectionLevel: 'M',
+  });
+}
+
 /**
  * Generates a dynamic Bakong KHQR (USD) for a specific order amount.
  * The returned md5 is stored with the order and used for server-side verification.
@@ -70,12 +80,7 @@ export async function generateBakongKhqr(input: {
 
   const qrString = result.data.qr;
   const md5 = result.data.md5;
-  const qrImage = await QRCode.toDataURL(qrString, {
-    type: 'image/png',
-    margin: 1,
-    width: 320,
-    errorCorrectionLevel: 'M',
-  });
+  const qrImage = await renderBakongQrImage(qrString);
 
   return { qrString, qrImage, md5, expiresAt: expirationTimestamp };
 }

@@ -28,6 +28,7 @@ interface AuthContextValue {
   updateProfile: (payload: {
     full_name?: string;
     phone?: string;
+    receipt_email?: string;
     addresses?: UserAddress[];
   }) => Promise<{ error?: string }>;
   signOut: () => Promise<void>;
@@ -161,6 +162,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const updateProfile = async (payload: {
       full_name?: string;
       phone?: string;
+      receipt_email?: string;
       addresses?: UserAddress[];
     }): Promise<{ error?: string }> => {
       try {

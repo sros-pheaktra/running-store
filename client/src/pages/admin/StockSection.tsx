@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Loader2, Plus, Save } from 'lucide-react';
+import { Loader2, Plus, Save, Search, X } from 'lucide-react';
 import { adminFetch } from './adminApi';
 import { AdminProduct, AdminVariant } from './types';
 import { SectionState } from './AdminBadges';
@@ -8,7 +8,7 @@ import { useToast } from './Toast';
 
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'S/M', 'L/XL', 'OS'];
 
-type StockFilter = 'all' | 'low' | 'out';
+type StockFilter = 'all' | 'in' | 'low' | 'out';
 
 function variantStatus(stock: number): { label: string; className: string } {
   if (stock === 0) return { label: 'Out of stock', className: 'bg-red-100 text-red-700' };
@@ -307,6 +307,7 @@ export const StockSection: React.FC<{
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<StockFilter>(initialFilter);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const loadProducts = useCallback(async (showLoader = true) => {
     if (showLoader) {
@@ -347,18 +348,33 @@ export const StockSection: React.FC<{
   }, [products]);
 
   const filteredProducts = useMemo(() => {
-    if (filter === 'all') return products;
-    return products
-      .map((product) => ({
-        ...product,
-        variants: (product.variants || []).filter((v) =>
-          filter === 'low'
-            ? v.stock_quantity > 0 && v.stock_quantity <= 3
-            : v.stock_quantity === 0
-        ),
-      }))
-      .filter((product) => product.variants.length > 0);
-  }, [products, filter]);
+    const query = searchQuery.trim().toLowerCase();
+    const matchesQuery = (...values: Array<string | number | null | undefined>) =>
+      values.some((value) => String(value ?? '').toLowerCase().includes(query));
+
+    const matchesFilter = (stock: number) => {
+      if (filter === 'in') return stock > 3;
+      if (filter === 'low') return stock > 0 && stock <= 3;
+      if (filter === 'out') return stock === 0;
+      return true;
+    };
+
+    return products.flatMap((product) => {
+      if (filter === 'all' && !query) return [product];
+
+      const productMatches =
+        Boolean(query) &&
+        matchesQuery(product.name, product.category, product.department, product.audience);
+      const matchingVariants = (product.variants || []).filter((variant) => {
+        if (!matchesFilter(variant.stock_quantity)) return false;
+        if (!query || productMatches) return true;
+        return matchesQuery(variant.sku, variant.size, variant.color);
+      });
+
+      if (matchingVariants.length === 0) return [];
+      return [{ ...product, variants: matchingVariants }];
+    });
+  }, [products, filter, searchQuery]);
 
   const handleProductChange = (updated: AdminProduct) => {
     setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
@@ -411,27 +427,61 @@ export const StockSection: React.FC<{
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
-        {(
-          [
-            { value: 'all', label: 'All' },
-            { value: 'low', label: 'Low Stock (1–3)' },
-            { value: 'out', label: 'Out of Stock' },
-          ] as const
-        ).map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            onClick={() => setFilter(option.value)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-              filter === option.value
-                ? 'bg-brand-black text-brand-volt'
-                : 'border border-stone-200 bg-white text-stone-600 hover:border-stone-400'
-            }`}
-          >
-            {option.label}
-          </button>
-        ))}
+      <div className="space-y-3">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
+            aria-hidden="true"
+          />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Search products, SKUs, sizes, colors..."
+            aria-label="Search stock"
+            enterKeyHint="search"
+            className="h-11 w-full rounded-xl border border-stone-200 bg-white pl-9 pr-10 text-sm font-medium text-brand-black shadow-sm transition placeholder:text-stone-400 focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-volt/50"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-stone-400 transition hover:bg-stone-100 hover:text-brand-black"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { value: 'all', label: 'All' },
+                { value: 'in', label: 'In Stock' },
+                { value: 'low', label: 'Low Stock (1–3)' },
+                { value: 'out', label: 'Out of Stock' },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setFilter(option.value)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  filter === option.value
+                    ? 'bg-brand-black text-brand-volt'
+                    : 'border border-stone-200 bg-white text-stone-600 hover:border-stone-400'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <span className="text-xs font-semibold text-stone-500">
+            {filteredProducts.length} product{filteredProducts.length === 1 ? '' : 's'}
+          </span>
+        </div>
       </div>
 
       <SectionState
@@ -439,7 +489,13 @@ export const StockSection: React.FC<{
         error={error}
         onRetry={() => void loadProducts()}
         empty={!loading && !error && filteredProducts.length === 0}
-        emptyTitle={filter === 'all' ? 'No products yet' : 'No variants match this filter'}
+        emptyTitle={
+          searchQuery.trim()
+            ? 'No products match your search'
+            : filter === 'all'
+              ? 'No products yet'
+              : 'No variants match this filter'
+        }
       >
         <div className="space-y-4">
           {filteredProducts.map((product) => (

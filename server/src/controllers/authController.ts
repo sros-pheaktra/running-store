@@ -12,6 +12,13 @@ import {
   handleTelegramUpdate,
 } from '../services/telegramLogin';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
+import {
+  getReceiptEmailFromMetadata,
+  getTelegramUsernameFromUser,
+  isSyntheticTelegramEmail,
+  isValidEmail,
+  normalizeReceiptEmail,
+} from '../services/userIdentity';
 
 const PHONE_PATTERN = /^\+?[0-9\s().-]{7,20}$/;
 const MAX_ADDRESSES = 10;
@@ -62,6 +69,8 @@ function serializeProfile(user: any) {
   return {
     full_name: String(metadata.full_name || metadata.name || '').trim(),
     phone: String(metadata.phone || '').trim(),
+    receipt_email: getReceiptEmailFromMetadata(metadata) || '',
+    telegram_username: getTelegramUsernameFromUser(user),
     addresses,
   };
 }
@@ -90,6 +99,24 @@ export async function updateProfile(req: AuthenticatedRequest, res: Response) {
         });
       }
       updates.phone = phone;
+    }
+
+    if (body.receipt_email !== undefined || body.receiptEmail !== undefined) {
+      const rawEmail = String(body.receipt_email ?? body.receiptEmail ?? '').trim();
+      if (!rawEmail) {
+        updates.receipt_email = '';
+      } else if (
+        !isValidEmail(rawEmail) ||
+        isSyntheticTelegramEmail(rawEmail) ||
+        !normalizeReceiptEmail(rawEmail)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please enter a valid real email address for receipts, or leave it blank.',
+        });
+      } else {
+        updates.receipt_email = normalizeReceiptEmail(rawEmail);
+      }
     }
 
     if (body.addresses !== undefined) {
@@ -193,9 +220,13 @@ export async function telegramAuthConfig(_req: Request, res: Response) {
  * Starts a Telegram bot deep-link login so the user can choose any Telegram
  * account, bypassing the legacy Login Widget's sticky browser session.
  */
-export async function telegramBotLoginStart(_req: Request, res: Response) {
+export async function telegramBotLoginStart(req: Request, res: Response) {
   try {
-    const result = await createTelegramBotLogin();
+    const returnTo =
+      req.body?.returnTo ?? req.body?.redirect ?? req.query?.returnTo ?? null;
+    const result = await createTelegramBotLogin(
+      typeof returnTo === 'string' ? returnTo : null
+    );
     res.setHeader('Cache-Control', 'no-store');
     return res.json({ success: true, data: result });
   } catch (err: any) {

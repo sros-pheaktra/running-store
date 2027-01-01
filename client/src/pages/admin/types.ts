@@ -69,6 +69,8 @@ export interface AdminOrder {
   shipping_lat?: number | null;
   shipping_lng?: number | null;
   map_url?: string | null;
+  courier_name?: string | null;
+  tracking_number?: string | null;
   shipping_fee: number;
   total_amount: number;
   currency?: string | null;
@@ -92,7 +94,10 @@ export interface AdminOrder {
   payment_confirmed_by?: string | null;
   stock_deducted_at?: string | null;
   created_at: string;
+  customer_email?: string | null;
   telegram_username?: string | null;
+  telegram_identity?: string | null;
+  is_telegram_user?: boolean;
   order_items?: AdminOrderItem[];
 }
 
@@ -213,6 +218,10 @@ export interface PaymentsData {
 export interface AdminUser {
   id: string;
   email: string;
+  receipt_email?: string;
+  telegram_username?: string | null;
+  telegram_identity?: string | null;
+  is_telegram_user?: boolean;
   full_name: string;
   phone: string;
   role: 'admin' | 'staff' | 'customer';

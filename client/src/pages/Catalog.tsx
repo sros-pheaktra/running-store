@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Check,
   ChevronDown,
-  Flame,
   QrCode,
   RefreshCw,
   Ruler,
@@ -20,11 +19,11 @@ import { useCartStore } from "../store/cartStore";
 import {
   getAudienceLabel,
   getCategoryLabel,
-  getLocalizedProductName,
   getTotalStock,
 } from "../lib/catalog";
 import { hasTranslation, TranslationKey } from "../i18n";
 import { SizeGuideModal } from "../components/SizeGuideModal";
+import { ProductCard } from "../components/ProductCard";
 import {
   ALL_PRODUCT_NATURES,
   getProductNaturesForDepartment,
@@ -92,19 +91,6 @@ const SORT_OPTIONS = [
 ] as const;
 
 type SortValue = (typeof SORT_OPTIONS)[number]["value"];
-
-const placeholderImage = (name: string) =>
-  `https://placehold.co/800x800/0F1115/A3E635?text=${encodeURIComponent(name || "Glit")}`;
-
-const handleImageError = (
-  event: React.SyntheticEvent<HTMLImageElement>,
-  fallback: string,
-) => {
-  const target = event.currentTarget;
-  if (target.dataset.fallbackApplied === "true") return;
-  target.dataset.fallbackApplied = "true";
-  target.src = fallback;
-};
 
 function getDepartmentLabel(
   value: string,
@@ -395,137 +381,6 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
         </button>
       </div>
     </div>
-  );
-};
-
-interface CatalogProductCardProps {
-  product: Product;
-  onAddToBag: (product: Product) => void;
-}
-
-const CatalogProductCard: React.FC<CatalogProductCardProps> = ({
-  product,
-  onAddToBag,
-}) => {
-  const { language, t } = useLanguage();
-  const navigate = useNavigate();
-
-  const variants = product.variants || [];
-  const totalStock = getTotalStock(product);
-  const firstAvailable = variants.find((variant) => variant.stock_quantity > 0);
-  const displayName = getLocalizedProductName(product, language);
-  const fallbackImage = placeholderImage(product.name);
-  const image =
-    variants.find((variant) => variant.stock_quantity > 0 && variant.image_url)
-      ?.image_url ||
-    variants.find((variant) => variant.image_url)?.image_url ||
-    fallbackImage;
-  const colors = Array.from(
-    new Map(
-      variants.map((variant) => [variant.color, variant.color_hex]),
-    ).entries(),
-  );
-  const categoryLabel = getCategoryLabel(product.category, t);
-  const colorLabel = colors.map(([colorName]) => colorName).join(", ") || "—";
-
-  return (
-    <article
-      onClick={(event) => {
-        const target = event.target as HTMLElement;
-        if (target.closest("button, a")) return;
-        navigate(`/product/${product.id}`);
-      }}
-      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-stone-200 bg-white transition duration-300 hover:-translate-y-0.5 hover:border-brand-black/20 hover:shadow-lg"
-    >
-      <div className="relative aspect-square overflow-hidden bg-stone-100">
-        <Link
-          to={`/product/${product.id}`}
-          aria-label={`${t("home.viewDetails")}: ${displayName}`}
-          className="block h-full w-full"
-        >
-          <img
-            src={image}
-            alt={displayName}
-            loading="lazy"
-            onError={(event) => handleImageError(event, fallbackImage)}
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-          />
-        </Link>
-
-        <div className="pointer-events-none absolute left-1.5 top-1.5 flex max-w-[calc(100%-0.75rem)] flex-col items-start gap-1 sm:left-2 sm:top-2">
-          {totalStock <= 0 ? (
-            <span className="rounded-full bg-brand-black px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-wide text-white shadow-sm sm:text-[9px]">
-              {t("stock.out")}
-            </span>
-          ) : totalStock <= 3 ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[8px] font-extrabold leading-snug text-brand-black shadow-sm sm:text-[9px]">
-              <Flame className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-              {t("stock.low", { count: totalStock })}
-            </span>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="flex flex-1 flex-col p-2.5 sm:p-3">
-        <div className="flex items-center justify-between gap-2 text-[8px] font-extrabold uppercase tracking-wider text-stone-400 sm:text-[9px]">
-          <span
-            className="min-w-0 flex-1 truncate text-left"
-            title={categoryLabel}
-          >
-            {categoryLabel}
-          </span>
-          {colors.length > 0 && (
-            <div className="flex shrink-0 items-center -space-x-1">
-              {colors.slice(0, 4).map(([colorName, hex]) => (
-                <span
-                  key={colorName}
-                  title={colorName}
-                  style={{ backgroundColor: hex || "#D6D3D1" }}
-                  className="h-3 w-3 rounded-full border border-stone-300 ring-1 ring-white sm:h-3.5 sm:w-3.5"
-                />
-              ))}
-              {colors.length > 4 && (
-                <span className="flex h-3 min-w-[12px] items-center justify-center rounded-full bg-stone-200 px-0.5 text-[7px] font-extrabold text-stone-600 ring-1 ring-white sm:h-3.5 sm:min-w-[14px]">
-                  +{colors.length - 4}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-
-        <Link to={`/product/${product.id}`} className="mt-1">
-          <h3 className="line-clamp-2 text-xs font-black leading-snug tracking-tight text-brand-black transition group-hover:text-brand-orange sm:text-[13px]">
-            {displayName}
-          </h3>
-        </Link>
-
-        <div className="mt-auto pt-2">
-          <span className="whitespace-nowrap text-[13px] font-black text-brand-black sm:text-sm">
-            ${Number(product.base_price).toFixed(2)}
-          </span>
-
-          <div className="mt-2.5 flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                onAddToBag(product);
-              }}
-              disabled={!firstAvailable}
-              className="inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg bg-brand-black px-1.5 text-[10px] font-extrabold text-white transition hover:bg-brand-slate disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-400 sm:h-9 sm:gap-1.5 sm:px-2.5 sm:text-[11px]"
-            >
-              <ShoppingBag
-                className="h-3 w-3 shrink-0 text-brand-volt sm:h-3.5 sm:w-3.5"
-                aria-hidden="true"
-              />
-              <span className="truncate">
-                {firstAvailable ? t("home.addToBag") : t("stock.out")}
-              </span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </article>
   );
 };
 
@@ -1369,7 +1224,7 @@ export const Catalog: React.FC = () => {
             ) : (
               <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-4">
                 {visibleProducts.map((product) => (
-                  <CatalogProductCard
+                  <ProductCard
                     key={product.id}
                     product={product}
                     onAddToBag={handleAddToBag}

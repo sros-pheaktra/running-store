@@ -159,9 +159,32 @@ export interface CheckoutResponseData {
   qr_string?: string;
   qr_payload?: string;
   md5?: string;
+  khqr_md5?: string;
   bakong_deeplink?: string;
   expiresAt?: string | number;
   expires_at?: string | number;
+  remaining_seconds?: number;
+  remainingSeconds?: number;
+  reused?: boolean;
+}
+
+export interface KhqrPaymentSession {
+  orderId?: string;
+  tranId: string;
+  amount: number;
+  currency: string;
+  qrImage: string;
+  qrString?: string;
+  md5?: string;
+  bakongDeeplink?: string;
+  expiresAt: number;
+}
+
+export interface PendingPaymentCancelResult {
+  tran_id: string;
+  payment_status: PaymentStatus;
+  order_status: OrderStatus;
+  cancelled: boolean;
 }
 
 export interface PaymentVerificationResult {

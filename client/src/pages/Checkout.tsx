@@ -1,31 +1,29 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Clock, ShieldCheck, Smartphone, Upload, X } from "lucide-react";
+import { ShieldCheck, Smartphone } from "lucide-react";
 import { api } from "../services/api";
 import { useCartStore } from "../store/cartStore";
 import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
 import { LocationPicker } from "../components/LocationPicker";
-import { PaymentProofModal } from "../components/PaymentProofModal";
-import { PaymentProofResult, SelectedLocation } from "../types";
-
-interface KhqrPaymentSession {
-  orderId?: string;
-  tranId: string;
-  amount: number;
-  currency: string;
-  qrImage: string;
-  qrString?: string;
-  md5?: string;
-  bakongDeeplink?: string;
-  expiresAt: number;
-}
-
-function normalizeQrImageSrc(rawQrImage: string): string {
-  if (!rawQrImage) return "";
-  if (/^(data:image\/|https?:\/\/)/i.test(rawQrImage)) return rawQrImage;
-  return `data:image/png;base64,${rawQrImage}`;
-}
+import { KhqrPaymentModal } from "../components/KhqrPaymentModal";
+import { PendingPaymentBanner } from "../components/PendingPaymentBanner";
+import { usePendingPayment } from "../hooks/usePendingPayment";
+import {
+  checkoutResponseToKhqrSession,
+  getStoredGuestPendingTranId,
+} from "../lib/pendingPayment";
+import {
+  KhqrPaymentSession,
+  PaymentProofResult,
+  PaymentVerificationResult,
+  SelectedLocation,
+} from "../types";
+import {
+  getUserReceiptEmail,
+  getUserSafeAuthEmail,
+  normalizeRealEmail,
+} from "../lib/identity";
 
 const FLAT_SHIPPING_FEE = 2.0;
 const KHQR_TTL_MS = 15 * 60 * 1000; // fallback if the server omits expiresAt
@@ -35,9 +33,11 @@ export const Checkout: React.FC = () => {
   const { items, getSubtotal, clearCart } = useCartStore();
   const { t } = useLanguage();
   const { user } = useAuth();
+  const pendingPayment = usePendingPayment();
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
   const [shippingAddress, setShippingAddress] = useState("");
   const [location, setLocation] = useState<SelectedLocation>({
     address: "",
@@ -51,6 +51,8 @@ export const Checkout: React.FC = () => {
     const metadata = user.user_metadata || {};
     const profileName = String(metadata.full_name || "").trim();
     const profilePhone = String(metadata.phone || "").trim();
+    const profileEmail =
+      getUserReceiptEmail(user) || getUserSafeAuthEmail(user);
     const rawAddresses = Array.isArray(metadata.addresses)
       ? metadata.addresses
       : [];
@@ -60,6 +62,7 @@ export const Checkout: React.FC = () => {
 
     if (profileName) setCustomerName((prev) => prev || profileName);
     if (profilePhone) setCustomerPhone((prev) => prev || profilePhone);
+    if (profileEmail) setCustomerEmail((prev) => prev || profileEmail);
 
     if (defaultAddress) {
       const recipient = String(defaultAddress.recipient_name || "").trim();
@@ -77,31 +80,10 @@ export const Checkout: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [qrSession, setQrSession] = useState<KhqrPaymentSession | null>(null);
-  const [remainingSeconds, setRemainingSeconds] = useState(0);
-  const [proofOpen, setProofOpen] = useState(false);
 
   const subtotal = getSubtotal();
   const shippingFee = FLAT_SHIPPING_FEE;
   const total = subtotal + shippingFee;
-
-  useEffect(() => {
-    if (!qrSession) {
-      setRemainingSeconds(0);
-      setProofOpen(false);
-      return;
-    }
-
-    const updateRemaining = () => {
-      const seconds = Math.max(
-        0,
-        Math.ceil((qrSession.expiresAt - Date.now()) / 1000),
-      );
-      setRemainingSeconds(seconds);
-    };
-    updateRemaining();
-    const timer = window.setInterval(updateRemaining, 1000);
-    return () => window.clearInterval(timer);
-  }, [qrSession]);
 
   // Logged-in customers track orders inside their profile; guests keep the
   // lightweight public order-status page.
@@ -110,30 +92,41 @@ export const Checkout: React.FC = () => {
       ? `/account?order=${encodeURIComponent(tranId)}`
       : `/order-confirmation/${encodeURIComponent(tranId)}`;
 
-  const handleProofSubmitted = (result: PaymentProofResult) => {
-    if (!qrSession) return;
-    const targetTranId = result.tran_id || qrSession.tranId;
+  const handlePaymentConfirmed = (
+    tranId: string,
+    _result: PaymentVerificationResult,
+  ) => {
     clearCart();
-    setProofOpen(false);
+    pendingPayment.clearPendingLocal();
+    setQrSession(null);
+    navigate(orderStatusPath(tranId), { replace: true });
+  };
+
+  const handleProofSubmitted = (
+    result: PaymentProofResult,
+    session: KhqrPaymentSession,
+  ) => {
+    const targetTranId = result.tran_id || session.tranId;
+    clearCart();
+    pendingPayment.clearPendingLocal();
     setQrSession(null);
     navigate(orderStatusPath(targetTranId), { replace: true });
   };
 
-  const handleOpenProof = () => {
-    setProofOpen(true);
-  };
-
   const handleCloseQr = () => {
-    setProofOpen(false);
     setQrSession(null);
   };
 
-  const handleViewOrder = () => {
-    if (!qrSession) return;
-    const targetTranId = qrSession.tranId;
-    setProofOpen(false);
+  const handleResumePending = () => {
+    if (pendingPayment.pending) {
+      setQrSession(pendingPayment.pending);
+    }
+  };
+
+  const handleCancelPending = async () => {
+    await pendingPayment.cancelPending();
     setQrSession(null);
-    navigate(orderStatusPath(targetTranId));
+    navigate("/cart");
   };
 
   const handleLocationChange = (next: SelectedLocation) => {
@@ -154,6 +147,11 @@ export const Checkout: React.FC = () => {
       setError(t("checkout.locationRequired"));
       return;
     }
+    const trimmedEmail = customerEmail.trim();
+    if (trimmedEmail && !normalizeRealEmail(trimmedEmail)) {
+      setError(t("checkout.invalidEmail"));
+      return;
+    }
 
     setSubmitting(true);
     setError(null);
@@ -162,49 +160,30 @@ export const Checkout: React.FC = () => {
       const result = await api.createCheckout({
         customer_name: customerName.trim(),
         customer_phone: customerPhone.trim(),
+        customer_email: normalizeRealEmail(trimmedEmail),
         shipping_address: shippingAddress.trim(),
         shipping_lat: location.lat,
         shipping_lng: location.lng,
         map_url: location.mapUrl,
         payment_option: "bakong_khqr",
+        pending_tran_id: getStoredGuestPendingTranId(),
         items: items.map((i) => ({
           variant_id: i.variantId,
           quantity: i.quantity,
         })),
       });
 
-      const qrImage = result.qrImage ?? result.qr_image ?? "";
-      const qrString =
-        result.qrString ?? result.qr_string ?? result.qr_payload ?? "";
-
-      if (!qrImage) {
+      const session = checkoutResponseToKhqrSession(result, {
+        amount: total,
+        expiresAtMs: Date.now() + KHQR_TTL_MS,
+      });
+      if (!session) {
         console.error("Unexpected checkout response:", result);
         throw new Error(t("checkout.qrMissing"));
       }
 
-      const extractedTranId = qrString.match(/(?:GLIT|RUN)\d+/)?.[0] ?? "";
-      const tranId = result.tran_id || result.tranId || extractedTranId;
-
-      const rawExpiresAt = result.expiresAt ?? result.expires_at;
-      let expiresAt =
-        typeof rawExpiresAt === "number"
-          ? rawExpiresAt
-          : Date.parse(String(rawExpiresAt || ""));
-      if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
-        expiresAt = Date.now() + KHQR_TTL_MS;
-      }
-
-      setQrSession({
-        orderId: result.order_id || result.orderId,
-        tranId,
-        amount: Number(result.total_amount ?? total),
-        currency: result.currency || "USD",
-        qrImage,
-        qrString,
-        md5: result.md5,
-        bakongDeeplink: result.bakong_deeplink,
-        expiresAt,
-      });
+      setQrSession(session);
+      pendingPayment.setPendingSession(session);
     } catch (err: any) {
       setError(err?.message || t("checkout.initError"));
     } finally {
@@ -212,13 +191,18 @@ export const Checkout: React.FC = () => {
     }
   };
 
-  const qrExpired = Boolean(qrSession) && remainingSeconds <= 0;
-
   return (
     <div className="w-full px-4 py-10 sm:px-6 lg:px-8">
       <h1 className="text-3xl font-black tracking-tight text-brand-black">
         {t("checkout.title")}
       </h1>
+
+      <PendingPaymentBanner
+        session={pendingPayment.pending}
+        remainingSeconds={pendingPayment.remainingSeconds}
+        onResume={handleResumePending}
+        onCancel={handleCancelPending}
+      />
 
       <form
         onSubmit={handleSubmit}
@@ -267,6 +251,28 @@ export const Checkout: React.FC = () => {
                   className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
                 />
               </div>
+            </div>
+
+            <div className="mt-5">
+              <label
+                className="block text-xs font-bold text-stone-700"
+                htmlFor="customer-email"
+              >
+                {t("checkout.emailOptional")}
+              </label>
+              <input
+                id="customer-email"
+                type="email"
+                autoComplete="email"
+                inputMode="email"
+                value={customerEmail}
+                onChange={(e) => setCustomerEmail(e.target.value)}
+                placeholder={t("checkout.emailPlaceholder")}
+                className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+              />
+              <p className="mt-1.5 text-[11px] text-stone-500">
+                {t("checkout.emailHint")}
+              </p>
             </div>
 
             <div className="mt-5">
@@ -383,116 +389,12 @@ export const Checkout: React.FC = () => {
       </form>
 
       {/* Bakong KHQR Payment Modal — manual proof review flow */}
-      {qrSession && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="khqr-modal-title"
-        >
-          <div className="relative max-h-[92vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-6 text-center shadow-2xl">
-            <button
-              type="button"
-              onClick={handleCloseQr}
-              aria-label={t("khqr.closeEdit")}
-              className="absolute right-3.5 top-3.5 rounded-lg p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-brand-black"
-            >
-              <X className="h-4 w-4" />
-            </button>
-
-            <div className="inline-flex items-center justify-center rounded-full bg-[#E1232E] px-3.5 py-1.5 shadow-sm ring-1 ring-white/15">
-              <img
-                src="/KHQR_Logo.svg"
-                alt="KHQR"
-                className="h-3.5 w-auto object-contain brightness-0 invert"
-              />
-            </div>
-
-            <h3
-              id="khqr-modal-title"
-              className="mt-3 text-xl font-black text-brand-black"
-            >
-              {t("khqr.modalTitle")}
-            </h3>
-
-            <div className="my-2 mt-3 text-2xl font-black text-brand-black lg:text-4xl">
-              ${qrSession.amount.toFixed(2)}
-            </div>
-            <div className="text-[11px] font-medium text-stone-400">
-              {t("khqr.txnId")}: {qrSession.tranId}
-            </div>
-
-            <div className="my-5 flex justify-center">
-              <img
-                src={normalizeQrImageSrc(qrSession.qrImage)}
-                alt={t("khqr.qrAlt")}
-                className={`h-60 w-60 rounded-xl border border-stone-200 bg-white object-contain p-2 transition ${
-                  qrExpired ? "opacity-35" : ""
-                }`}
-              />
-            </div>
-
-            {!qrExpired && qrSession.bakongDeeplink && (
-              <a
-                href={qrSession.bakongDeeplink}
-                className="mb-3 block w-full rounded-xl bg-[#005D7E] py-3 text-xs font-bold text-white transition hover:opacity-95"
-              >
-                {t("khqr.deepLink")}
-              </a>
-            )}
-
-            {qrExpired ? (
-              <div
-                className="mb-3 rounded-xl bg-amber-50 px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-amber-900"
-                role="status"
-              >
-                {t("khqr.expiredStillOpen")}
-              </div>
-            ) : (
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1 text-[11px] font-bold text-stone-700">
-                <Clock className="h-3.5 w-3.5 text-brand-orange" />
-                <span>
-                  {t("khqr.expiresIn")}:{" "}
-                  {String(Math.floor(remainingSeconds / 60)).padStart(2, "0")}:
-                  {String(remainingSeconds % 60).padStart(2, "0")}
-                </span>
-              </div>
-            )}
-
-            <p className="mt-4 text-[11px] leading-relaxed text-stone-500">
-              {t("khqr.manualHint")}
-            </p>
-
-            <button
-              type="button"
-              onClick={handleOpenProof}
-              className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-black py-3 text-sm font-extrabold text-brand-volt transition hover:bg-brand-slate"
-            >
-              <Upload className="h-4 w-4" />
-              {t("khqr.ivePaid")}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleCloseQr}
-              className="mt-1 w-full rounded-xl border border-stone-200 py-2.5 text-xs font-bold text-stone-600 hover:bg-stone-50"
-            >
-              {qrExpired ? t("khqr.newQr") : t("khqr.closeEdit")}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {qrSession && (
-        <PaymentProofModal
-          open={proofOpen}
-          tranId={qrSession.tranId}
-          amount={qrSession.amount}
-          currency={qrSession.currency}
-          onClose={() => setProofOpen(false)}
-          onSubmitted={handleProofSubmitted}
-        />
-      )}
+      <KhqrPaymentModal
+        session={qrSession}
+        onClose={handleCloseQr}
+        onPaymentConfirmed={handlePaymentConfirmed}
+        onProofSubmitted={handleProofSubmitted}
+      />
     </div>
   );
 };

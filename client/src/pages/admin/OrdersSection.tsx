@@ -14,8 +14,27 @@ import {
   formatUsd,
 } from './AdminBadges';
 import { useAdminRealtime } from './useAdminRealtime';
+import {
+  TELEGRAM_USER_FALLBACK,
+  formatTelegramUsername,
+  normalizeRealEmail,
+} from '../../lib/identity';
 
 type StatusFilter = 'ALL' | (typeof ORDER_STATUSES)[number];
+
+function getOrderTelegramIdentity(order: AdminOrder): string | null {
+  const username =
+    formatTelegramUsername(order.telegram_username) ||
+    (order.telegram_identity && order.telegram_identity !== TELEGRAM_USER_FALLBACK
+      ? formatTelegramUsername(order.telegram_identity)
+      : null);
+  return (
+    username ||
+    (order.is_telegram_user || order.telegram_identity === TELEGRAM_USER_FALLBACK
+      ? TELEGRAM_USER_FALLBACK
+      : null)
+  );
+}
 type PaymentFilter = 'ALL' | PaymentStatus;
 type ProofFilter = 'ALL' | 'PROOF_SUBMITTED' | 'NO_PROOF';
 type DateRangeFilter = 'ALL' | 'TODAY' | '7D' | '30D' | 'CUSTOM';
@@ -186,6 +205,9 @@ export const OrdersSection: React.FC<{
         order.tran_id,
         order.customer_name,
         order.customer_phone,
+        order.customer_email,
+        order.telegram_username,
+        order.telegram_identity,
         order.shipping_address,
         order.payment_reference,
         order.payment_payer_name,
@@ -237,7 +259,7 @@ export const OrdersSection: React.FC<{
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search order, phone, ref..."
+              placeholder="Search order, customer, phone, ref..."
               className="w-full rounded-xl border border-stone-300 bg-white py-2 pl-8 pr-7 text-xs font-semibold text-stone-800 placeholder:text-stone-400 focus:border-brand-black focus:outline-none"
             />
             {searchQuery && (
@@ -409,7 +431,7 @@ export const OrdersSection: React.FC<{
           <table className="min-w-full divide-y divide-stone-200 text-left text-xs">
             <thead className="bg-stone-50 text-[10px] font-extrabold uppercase tracking-wider text-stone-500">
               <tr>
-                <th scope="col" className="px-4 py-3">Order</th>
+                <th scope="col" className="px-4 py-3">Transaction ID</th>
                 <th scope="col" className="px-4 py-3">Customer</th>
                 <th scope="col" className="px-4 py-3">Delivery</th>
                 <th scope="col" className="px-4 py-3">Items</th>
@@ -426,6 +448,8 @@ export const OrdersSection: React.FC<{
                 const proofSubmitted = isProofSubmittedForFilter(order);
                 const currency = (order.currency || 'USD').toUpperCase();
                 const detailPath = `/admin/orders/${order.id}`;
+                const telegramIdentity = getOrderTelegramIdentity(order);
+                const receiptEmail = normalizeRealEmail(order.customer_email);
 
                 return (
                   <tr
@@ -448,9 +472,19 @@ export const OrdersSection: React.FC<{
 
                     <td className="px-4 py-3.5 align-top">
                       <div className="font-bold text-stone-900">{order.customer_name}</div>
+                      {telegramIdentity && (
+                        <div className="text-[11px] font-semibold text-sky-700">
+                          {telegramIdentity}
+                        </div>
+                      )}
                       <div className="tabular-nums text-[11px] text-stone-500">
                         {order.customer_phone}
                       </div>
+                      {receiptEmail && (
+                        <div className="max-w-[220px] truncate text-[11px] text-stone-500">
+                          {receiptEmail}
+                        </div>
+                      )}
                     </td>
 
                     <td className="max-w-[260px] px-4 py-3.5 align-top text-stone-600">

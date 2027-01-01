@@ -18,6 +18,54 @@ import { AdminUser } from './types';
 import { SectionState, formatDateTime } from './AdminBadges';
 import { useAdminRealtime } from './useAdminRealtime';
 import { useToast } from './Toast';
+import {
+  TELEGRAM_USER_FALLBACK,
+  formatTelegramUsername,
+  normalizeRealEmail,
+} from '../../lib/identity';
+
+function getAdminUserTelegramIdentity(account: AdminUser): string {
+  const username =
+    formatTelegramUsername(account.telegram_username) ||
+    (account.telegram_identity &&
+    account.telegram_identity !== TELEGRAM_USER_FALLBACK
+      ? formatTelegramUsername(account.telegram_identity)
+      : null);
+  return (
+    username ||
+    (account.is_telegram_user ||
+    account.telegram_identity === TELEGRAM_USER_FALLBACK
+      ? TELEGRAM_USER_FALLBACK
+      : '')
+  );
+}
+
+function getAdminUserRealEmail(account: AdminUser): string {
+  return (
+    normalizeRealEmail(account.receipt_email) ||
+    normalizeRealEmail(account.email) ||
+    ''
+  );
+}
+
+function getAdminUserLabel(account: AdminUser): string {
+  return (
+    account.full_name ||
+    getAdminUserTelegramIdentity(account) ||
+    getAdminUserRealEmail(account) ||
+    'Account'
+  );
+}
+
+function getAdminUserSecondary(account: AdminUser): string {
+  return Array.from(
+    new Set(
+      [getAdminUserTelegramIdentity(account), getAdminUserRealEmail(account)].filter(
+        Boolean
+      )
+    )
+  ).join(' · ');
+}
 
 type RoleValue = AdminUser['role'];
 type RoleFilter = 'ALL' | RoleValue;
@@ -44,7 +92,7 @@ function sortUsers(list: AdminUser[]): AdminUser[] {
   return [...list].sort((a, b) => {
     const diff = ROLE_ORDER[a.role] - ROLE_ORDER[b.role];
     if (diff !== 0) return diff;
-    return a.email.localeCompare(b.email);
+    return getAdminUserLabel(a).localeCompare(getAdminUserLabel(b));
   });
 }
 
@@ -140,11 +188,13 @@ export const StaffSection: React.FC = () => {
     return users.filter((u) => {
       if (roleFilter !== 'ALL' && u.role !== roleFilter) return false;
       if (!q) return true;
-      return (
-        u.email.toLowerCase().includes(q) ||
-        u.full_name.toLowerCase().includes(q) ||
-        u.phone.toLowerCase().includes(q)
-      );
+      return [
+        getAdminUserLabel(u),
+        getAdminUserSecondary(u),
+        getAdminUserRealEmail(u),
+        u.full_name,
+        u.phone,
+      ].some((value) => String(value || '').toLowerCase().includes(q));
     });
   }, [users, search, roleFilter]);
 
@@ -210,7 +260,7 @@ export const StaffSection: React.FC = () => {
         }),
       });
       setUsers((prev) => sortUsers([created, ...prev.filter((u) => u.id !== created.id)]));
-      showToast(`Created account ${created.email}.`);
+      showToast(`Created account ${getAdminUserLabel(created)}.`);
       setIsCreateOpen(false);
       resetCreateForm();
     } catch (err: any) {
@@ -236,7 +286,7 @@ export const StaffSection: React.FC = () => {
         delete next[user.id];
         return next;
       });
-      showToast(`Updated ${updated.email || 'user'} role to ${nextRole.toUpperCase()}.`);
+      showToast(`Updated ${getAdminUserLabel(updated)} role to ${nextRole.toUpperCase()}.`);
     } catch (err: any) {
       showToast(err?.message || 'Failed to update user role.', 'error');
     } finally {
@@ -249,7 +299,7 @@ export const StaffSection: React.FC = () => {
     if (
       !nextActive &&
       !window.confirm(
-        `Deactivate ${account.email}? They will no longer be able to sign in until reactivated.`
+        `Deactivate ${getAdminUserLabel(account)}? They will no longer be able to sign in until reactivated.`
       )
     ) {
       return;
@@ -266,8 +316,8 @@ export const StaffSection: React.FC = () => {
       );
       showToast(
         nextActive
-          ? `Activated ${updated.email || 'account'}.`
-          : `Deactivated ${updated.email || 'account'}.`
+          ? `Activated ${getAdminUserLabel(updated)}.`
+          : `Deactivated ${getAdminUserLabel(updated)}.`
       );
     } catch (err: any) {
       showToast(err?.message || 'Failed to update account status.', 'error');
@@ -278,7 +328,7 @@ export const StaffSection: React.FC = () => {
 
   const handleDeleteUser = async (account: AdminUser) => {
     const confirmed = window.confirm(
-      `Delete ${account.email}? This permanently removes the account and cannot be undone.`
+      `Delete ${getAdminUserLabel(account)}? This permanently removes the account and cannot be undone.`
     );
     if (!confirmed) return;
 
@@ -293,7 +343,7 @@ export const StaffSection: React.FC = () => {
         delete next[account.id];
         return next;
       });
-      showToast(`Deleted ${account.email}.`);
+      showToast(`Deleted ${getAdminUserLabel(account)}.`);
     } catch (err: any) {
       showToast(err?.message || 'Failed to delete account.', 'error');
     } finally {
@@ -461,7 +511,7 @@ export const StaffSection: React.FC = () => {
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="max-w-[220px] truncate font-black text-brand-black">
-                              {account.full_name || account.email}
+                              {getAdminUserLabel(account)}
                             </span>
                             {isSelf && (
                               <span className="rounded-full bg-brand-volt px-2 py-0.5 text-[10px] font-extrabold text-brand-black">
@@ -469,9 +519,9 @@ export const StaffSection: React.FC = () => {
                               </span>
                             )}
                           </div>
-                          {account.full_name && (
+                          {getAdminUserSecondary(account) && (
                             <div className="max-w-[240px] truncate text-[11px] text-stone-500">
-                              {account.email}
+                              {getAdminUserSecondary(account)}
                             </div>
                           )}
                         </div>
@@ -518,7 +568,7 @@ export const StaffSection: React.FC = () => {
                         <div className="flex flex-col items-end gap-2">
                           <div className="flex items-center gap-1.5">
                             <select
-                              aria-label={`Role for ${account.email}`}
+                              aria-label={`Role for ${getAdminUserLabel(account)}`}
                               value={selectedRole}
                               disabled={saving || deleting}
                               onChange={(e) =>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -10,7 +10,6 @@ import {
   Clock,
   CreditCard,
   Droplets,
-  Flame,
   Footprints,
   Mail,
   MapPin,
@@ -39,8 +38,9 @@ import { formatEventSchedule } from "../lib/eventSchedule";
 import { HomeContent, Product } from "../types";
 import { useCartStore } from "../store/cartStore";
 import { useLanguage } from "../context/LanguageContext";
-import { getCategoryLabel, HOME_COLLECTIONS } from "../lib/catalog";
+import { HOME_COLLECTIONS } from "../lib/catalog";
 import { Footer } from "../components/Footer";
+import { ProductCard } from "../components/ProductCard";
 import { RunnerKitSection } from "../components/RunnerKit";
 
 const CATEGORY_TILES = [
@@ -141,7 +141,6 @@ const FEATURED_LIMIT = 6;
 export const Home: React.FC = () => {
   const { t, language } = useLanguage();
   const addItem = useCartStore((s) => s.addItem);
-  const navigate = useNavigate();
 
   const [currentSlide, setCurrentSlide] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
@@ -543,127 +542,14 @@ export const Home: React.FC = () => {
             </div>
           ) : (
             <div className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto py-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 lg:grid-cols-3 xl:grid-cols-6">
-              {products.slice(0, FEATURED_LIMIT).map((product) => {
-                const variants = product.variants || [];
-                const firstAvailable = variants.find(
-                  (v) => v.stock_quantity > 0,
-                );
-                const lowStockVariant = variants.find(
-                  (v) => v.stock_quantity > 0 && v.stock_quantity <= 3,
-                );
-                const image =
-                  (firstAvailable || variants[0])?.image_url ||
-                  variants.find((v) => v.image_url)?.image_url ||
-                  `https://placehold.co/800x1000/0F1115/A3E635?text=${encodeURIComponent(
-                    product.name,
-                  )}`;
-                const colors = Array.from(
-                  new Map(
-                    variants.map((v) => [v.color, v.color_hex]),
-                  ).entries(),
-                );
-                const categoryLabel = getCategoryLabel(product.category, t);
-
-                return (
-                  <article
-                    key={product.id}
-                    onClick={(event) => {
-                      if ((event.target as HTMLElement).closest("button, a"))
-                        return;
-                      navigate(`/product/${product.id}`);
-                    }}
-                    className="group flex w-[76vw] max-w-[280px] shrink-0 snap-start cursor-pointer flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white transition duration-300 hover:-translate-y-0.5 hover:border-brand-black/20 hover:shadow-lg sm:w-auto sm:max-w-none"
-                  >
-                    <div className="relative aspect-square overflow-hidden bg-stone-100">
-                      <Link
-                        to={`/product/${product.id}`}
-                        aria-label={`${t("home.viewDetails")}: ${product.name}`}
-                        className="block h-full w-full"
-                      >
-                        <img
-                          src={image}
-                          alt={product.name}
-                          loading="lazy"
-                          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                        />
-                      </Link>
-
-                      <div className="pointer-events-none absolute left-3 top-3 flex max-w-[75%] flex-col items-start gap-1.5">
-                        {!firstAvailable ? (
-                          <span className="rounded-full bg-brand-black px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white shadow-sm">
-                            {t("stock.out")}
-                          </span>
-                        ) : lowStockVariant ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-[10px] font-extrabold leading-snug text-brand-black shadow-sm">
-                            <Flame
-                              className="h-3 w-3 shrink-0"
-                              aria-hidden="true"
-                            />
-                            {t("home.lowStock", {
-                              count: lowStockVariant.stock_quantity,
-                            })}
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-1 flex-col p-4">
-                      <div className="flex items-center justify-between gap-2 text-[8px] font-extrabold uppercase tracking-wider text-stone-400 sm:text-[9px]">
-                        <span
-                          className="min-w-0 flex-1 truncate text-left"
-                          title={categoryLabel}
-                        >
-                          {categoryLabel}
-                        </span>
-                        {colors.length > 0 && (
-                          <div className="flex shrink-0 items-center -space-x-1">
-                            {colors.slice(0, 4).map(([colorName, hex]) => (
-                              <span
-                                key={colorName}
-                                title={colorName}
-                                style={{ backgroundColor: hex || "#D6D3D1" }}
-                                className="h-3 w-3 rounded-full border border-stone-300 ring-1 ring-white sm:h-3.5 sm:w-3.5"
-                              />
-                            ))}
-                            {colors.length > 4 && (
-                              <span className="flex h-3 min-w-[12px] items-center justify-center rounded-full bg-stone-200 px-0.5 text-[7px] font-extrabold text-stone-600 ring-1 ring-white sm:h-3.5 sm:min-w-[14px]">
-                                +{colors.length - 4}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      <Link to={`/product/${product.id}`} className="mt-1.5">
-                        <h3 className="line-clamp-2 text-[15px] font-black leading-snug tracking-tight text-brand-black transition group-hover:text-brand-orange">
-                          {product.name}
-                        </h3>
-                      </Link>
-
-                      <div className="mt-2 flex items-center justify-between gap-3">
-                        <span className="text-base font-black text-brand-black">
-                          ${Number(product.base_price).toFixed(2)}
-                        </span>
-                      </div>
-
-                      <div className="mt-auto flex items-center gap-2 pt-3.5">
-                        <button
-                          type="button"
-                          onClick={() => handleQuickAdd(product)}
-                          disabled={!firstAvailable}
-                          className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand-black px-3 text-xs font-extrabold text-white transition hover:bg-brand-slate disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-400"
-                        >
-                          <ShoppingBag
-                            className="h-3.5 w-3.5 shrink-0 text-brand-volt"
-                            aria-hidden="true"
-                          />
-                          {firstAvailable ? t("home.addToBag") : t("stock.out")}
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
+              {products.slice(0, FEATURED_LIMIT).map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  onAddToBag={handleQuickAdd}
+                  className="w-[76vw] max-w-[280px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+                />
+              ))}
             </div>
           )}
         </div>

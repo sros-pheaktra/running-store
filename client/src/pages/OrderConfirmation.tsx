@@ -226,11 +226,11 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
             : t("order.waitingProofTitle");
 
   const body = paid
-    ? t("order.paymentConfirmedBody", { tranId: order.tran_id })
+    ? t("order.paymentConfirmedBody")
     : cancelled
       ? t("order.status.CANCELLED.message")
       : underReview
-        ? t("order.submittedBody", { tranId: order.tran_id })
+        ? t("order.submittedBody")
         : needsProof
           ? t("order.needsProofBody")
           : failed
@@ -315,12 +315,6 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
                 </div>
               )}
 
-              <p className="mt-2 text-xs font-medium text-stone-500">
-                {t("order.txnId")}:{" "}
-                <span className="font-bold text-stone-700">
-                  {order.tran_id}
-                </span>
-              </p>
 
               {!paid && !cancelled && (
                 <div className="mt-4 flex flex-wrap items-center gap-2">

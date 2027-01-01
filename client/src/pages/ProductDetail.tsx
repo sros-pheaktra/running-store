@@ -45,6 +45,7 @@ import {
   type GalleryImage,
 } from "../lib/productDetail";
 import { Footer } from "../components/Footer";
+import { ProductCard } from "../components/ProductCard";
 interface ProductGalleryProps {
   images: GalleryImage[];
   activeIndex: number;
@@ -361,116 +362,14 @@ const RelatedProductsRow: React.FC<RelatedProductsRowProps> = ({
         </div>
       ) : (
         <div className="mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto py-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3 xl:grid-cols-6">
-          {products.map((related) => {
-            const name = getLocalizedProductName(related, language);
-            const categoryLabel = getCategoryLabel(related.category, t);
-            const colors = Array.from(
-              new Map(
-                (related.variants || []).map((variant) => [
-                  variant.color,
-                  variant.color_hex,
-                ]),
-              ).entries(),
-            ).filter(([colorName]) => Boolean(colorName));
-            const colorLabel = colors
-              .map(([colorName]) => colorName)
-              .join(", ");
-            const pricing = getPricing(related, null);
-            const hasStock = getTotalStock(related) > 0;
-
-            return (
-              <article
-                key={related.id}
-                className="group flex h-full w-[76vw] max-w-[280px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white transition duration-300 hover:-translate-y-0.5 hover:border-brand-black/20 hover:shadow-lg sm:w-auto sm:max-w-none"
-              >
-                <Link
-                  to={`/product/${related.id}`}
-                  aria-label={`${t("home.viewDetails")}: ${name}`}
-                  className="relative block aspect-square overflow-hidden bg-stone-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-black"
-                >
-                  <img
-                    src={getProductCardImage(related)}
-                    alt={name}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                  />
-                  <div className="pointer-events-none absolute left-3 top-3 flex flex-col items-start gap-1.5">
-                    {!hasStock ? (
-                      <span className="rounded-full bg-brand-black px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white shadow-sm">
-                        {t("stock.out")}
-                      </span>
-                    ) : null}
-                    {hasStock && pricing.discountPct > 0 ? (
-                      <span className="rounded-full bg-brand-orange px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white shadow-sm">
-                        -{pricing.discountPct}%
-                      </span>
-                    ) : null}
-                  </div>
-                </Link>
-                <div className="flex flex-1 flex-col p-3.5 sm:p-4">
-                  <div
-                    className="flex min-w-0 items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider text-stone-400"
-                    title={[categoryLabel, colorLabel]
-                      .filter(Boolean)
-                      .join(" ")}
-                  >
-                    <span className="min-w-0 flex-1 truncate text-left">
-                      {categoryLabel}
-                    </span>
-                    {colors.length > 0 ? (
-                      <div className="flex shrink-0 items-center -space-x-1">
-                        {colors.slice(0, 4).map(([colorName, hex]) => (
-                          <span
-                            key={colorName}
-                            title={colorName}
-                            style={{ backgroundColor: hex || "#D6D3D1" }}
-                            className="h-3 w-3 rounded-full border border-stone-300 ring-1 ring-white sm:h-3.5 sm:w-3.5"
-                          />
-                        ))}
-                        {colors.length > 4 ? (
-                          <span className="flex h-3 min-w-[12px] items-center justify-center rounded-full bg-stone-200 px-0.5 text-[7px] font-extrabold text-stone-600 ring-1 ring-white sm:h-3.5 sm:min-w-[14px]">
-                            +{colors.length - 4}
-                          </span>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                  <Link
-                    to={`/product/${related.id}`}
-                    className="mt-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-black"
-                  >
-                    <h3 className="line-clamp-2 text-sm font-black leading-snug tracking-tight text-brand-black transition group-hover:text-brand-orange">
-                      {name}
-                    </h3>
-                  </Link>
-                  <div className="mt-auto pt-3">
-                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-                      <span className="whitespace-nowrap text-sm font-black text-brand-black">
-                        ${pricing.current.toFixed(2)}
-                      </span>
-                      {pricing.compareAt !== null ? (
-                        <span className="whitespace-nowrap text-[11px] font-bold text-stone-400 line-through">
-                          ${pricing.compareAt.toFixed(2)}
-                        </span>
-                      ) : null}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleAddToBag(related)}
-                      disabled={!hasStock}
-                      className="mt-2.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-brand-black px-3 text-xs font-extrabold text-white transition hover:bg-brand-slate disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-400"
-                    >
-                      <ShoppingBag
-                        className="h-3.5 w-3.5 shrink-0 text-brand-volt"
-                        aria-hidden="true"
-                      />
-                      {hasStock ? t("home.addToBag") : t("stock.out")}
-                    </button>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+          {products.map((related) => (
+            <ProductCard
+              key={related.id}
+              product={related}
+              onAddToBag={handleAddToBag}
+              className="w-[76vw] max-w-[280px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+            />
+          ))}
         </div>
       )}
     </section>

@@ -145,6 +145,7 @@ export const km: Record<TranslationKey, string> = {
 
   // Shared badges
   'stock.low': 'នៅសល់តែ {count} ប៉ុណ្ណោះក្នុងស្តុក',
+  'stock.lowAlert': 'ស្តុកជិតអស់',
   'stock.out': 'អស់ពីស្តុក',
 
   // Product detail
@@ -201,6 +202,15 @@ export const km: Record<TranslationKey, string> = {
   'cart.estimatedTotal': 'សរុបប៉ាន់ស្មាន',
   'cart.maxStockReached': 'ស្តុកអតិបរមា ({count})',
 
+  // Pending payment banner
+  'pending.banner':
+    'អ្នកមានការទូទាត់ដែលកំពុងរង់ចាំសម្រាប់ #{tranId} (ផុតកំណត់ក្នុង {time})',
+  'pending.resume': 'បន្តការទូទាត់',
+  'pending.cancelEdit': 'បោះបង់ និងកែកាបូប',
+  'pending.cancelling': 'កំពុងបោះបង់...',
+  'pending.cancelError':
+    'មិនអាចបោះបង់ការទូទាត់ដែលកំពុងរង់ចាំបានទេ។ សូមព្យាយាមម្តងទៀត។',
+
   // Size guide
   'sizeGuide.title': 'តារាងទំហំ និងទម្រង់',
   'sizeGuide.generalProduct': 'សម្ភារៈរត់ Glit',
@@ -246,6 +256,11 @@ export const km: Record<TranslationKey, string> = {
   'checkout.namePlaceholder': 'សុខា មាស',
   'checkout.phone': 'លេខទូរស័ព្ទ',
   'checkout.phonePlaceholder': 'លេខទូរស័ព្ទ (ឧទាហរណ៍៖ 012 345 678)',
+  'checkout.emailOptional': 'អ៊ីមែល',
+  'checkout.emailPlaceholder': 'you@example.com',
+  'checkout.emailHint':
+    'ស្រេចចិត្ត។ បញ្ចូលអ៊ីមែលពិត ប្រសិនបើអ្នកចង់ទទួលបង្កាន់ដៃតាមអ៊ីមែល។',
+  'checkout.invalidEmail': 'សូមបញ្ចូលអ៊ីមែលឲ្យបានត្រឹមត្រូវ ឬទុកឱ្យទទេ។',
   'checkout.mapSearchPlaceholder': 'ស្វែងរកផ្លូវ ទីកន្លែង ឬតំបន់នៅកម្ពុជា',
   'checkout.mapSearchBtn': 'ស្វែងរក',
   'checkout.mapLoading': 'កំពុងផ្ទុក Google Maps...',
@@ -358,7 +373,7 @@ export const km: Record<TranslationKey, string> = {
   'order.paymentConfirmedTitle':
     'ការបង់ប្រាក់ជោគជ័យ — រួចរាល់សម្រាប់ការរត់របស់អ្នក!',
   'order.paymentConfirmedBody':
-    'យើងបានទទួលការបញ្ជាទិញ #{tranId} របស់អ្នក ហើយកំពុងរៀបចំសម្ភារៈជូនអ្នក។',
+    'យើងបានទទួលការបញ្ជាទិញរបស់អ្នក ហើយកំពុងរៀបចំសម្ភារៈជូនអ្នក។',
   'order.pendingTitle': 'បញ្ចប់ការបង់ប្រាក់ និងដាក់ភស្តុតាង',
   'order.pendingBody':
     'បង់ដោយ Bakong KHQR បន្ទាប់មកដាក់លេខយោង ឬរូបថតភស្តុតាងសម្រាប់ការពិនិត្យដោយដៃ។',
@@ -367,7 +382,7 @@ export const km: Record<TranslationKey, string> = {
     'ស្កេន KHQR នៅ Checkout ហើយបង់ដោយ Bakong។ បន្ទាប់មកចុច “ខ្ញុំបានបង់ប្រាក់” ដើម្បីដាក់លេខយោង ឬរូបថតសម្រាប់ការពិនិត្យដោយដៃ។',
   'order.submittedTitle': 'ភស្តុតាងការទូទាត់កំពុងស្ថិតក្រោមការពិនិត្យ',
   'order.submittedBody':
-    'យើងបានទទួលភស្តុតាងសម្រាប់ការបញ្ជាទិញ #{tranId}។ ក្រុមការងារយើងនឹងពិនិត្យ និងធ្វើបច្ចុប្បន្នភាពការបញ្ជាទិញឆាប់ៗ។',
+    'យើងបានទទួលភស្តុតាង។ ក្រុមការងារយើងនឹងពិនិត្យ និងធ្វើបច្ចុប្បន្នភាពការបញ្ជាទិញឆាប់ៗ។',
   'order.needsProofTitle': 'ត្រូវការភស្តុតាងបន្ថែម',
   'order.needsProofBody':
     'សូមពិនិត្យកំណត់សម្គាល់អ្នកពិនិត្យ ហើយដាក់លេខយោង ឬរូបថតថ្មី។',
@@ -514,6 +529,13 @@ export const km: Record<TranslationKey, string> = {
   'account.noAddressesBody':
     'រក្សាទុកអាសយដ្ឋានដឹកជញ្ជូននៅភ្នំពេញ ឬតាមខេត្ត និងចំណុចសម្គាល់ដើម្បីបង់ប្រាក់កាន់តែលឿន។',
   'account.email': 'អ៊ីមែល',
+  'account.telegram': 'Telegram',
+  'account.telegramUser': 'អ្នកប្រើ Telegram',
+  'account.receiptEmail': 'អ៊ីមែល',
+  'account.receiptEmailPlaceholder': 'you@example.com',
+  'account.receiptEmailHint':
+    'ស្រេចចិត្ត។ ប្រើសម្រាប់បង្កាន់ដៃបញ្ជាទិញរបស់អ្នកប៉ុណ្ណោះ។ ទុកឱ្យទទេ ដើម្បីលុប។',
+  'account.invalidEmail': 'សូមបញ្ចូលអ៊ីមែលឲ្យបានត្រឹមត្រូវ ឬទុកឱ្យទទេ។',
   'account.phone': 'លេខទូរស័ព្ទ',
   'account.phoneMissing': 'មិនទាន់បានបន្ថែម',
   'account.phonePlaceholder': '012 345 678',
@@ -681,6 +703,7 @@ export const km: Record<TranslationKey, string> = {
   'footer.support' : 'សម្ភារៈជំនួយ',
   'footer.aboutus': 'អំពីយើង',
   'footer.contactus': 'ទាក់ទងយើង',
+  'footer.howToOrder': 'របៀបបញ្ជាទិញ',
 
   // Product detail page
   'product.brand': 'Glit',
@@ -906,9 +929,9 @@ export const km: Record<TranslationKey, string> = {
   'contact.info.locationTitle': 'មកលេងយើង',
   'contact.info.locationValue': 'ភ្នំពេញ កម្ពុជា',
   'contact.info.locationNote': 'ការបញ្ជាទិញអនឡាញដឹកជញ្ជូនទូទាំងប្រទេស។',
-  'contact.info.phoneTitle': 'ទូរស័ព្ទ ឬ Telegram',
-  'contact.info.phoneValue': '+855 88 437 1042',
-  'contact.info.phoneNote': 'ច័ន្ទ–អាទិត្យ ៨:០០–២២:០០។',
+  'contact.info.telegramTitle': 'ទាក់ទង Telegram',
+  'contact.info.telegramValue': '@glitstoresupport',
+  'contact.info.telegramNote': 'ច័ន្ទ–អាទិត្យ ៨:០០–២២:០០។',
   'contact.info.emailTitle': 'ផ្ញើអ៊ីមែលមកយើង',
   'contact.info.emailValue': 'glitstore.info@gmail.com',
   'contact.info.emailNote': 'យើងឆ្លើយតបក្នុងរយៈពេលមួយថ្ងៃធ្វើការ។',
@@ -947,4 +970,61 @@ export const km: Record<TranslationKey, string> = {
   'contact.quickAboutTitle': 'ទើបស្គាល់ Glit?',
   'contact.quickAboutBody': 'អានរឿងរបស់យើង និងអ្វីដែលយើងឈរយកជាគោល។',
   'contact.quickAboutCta': 'អំពីយើង',
+
+  // How to order page
+  'howToOrder.eyebrow': 'របៀបបញ្ជាទិញ',
+  'howToOrder.title': 'ការបញ្ជាទិញឧបករណ៍រត់របស់អ្នកគឺងាយស្រួលណាស់។',
+  'howToOrder.subtitle':
+    'អនុវត្តតាមជំហានទាំងនេះ ចាប់ពីការជ្រើសរើសឧបករណ៍របស់អ្នក រហូតដល់ការបញ្ជាក់ការទូទាត់ជាមួយ Bakong KHQR។',
+  'howToOrder.shopCta': 'ចាប់ផ្តើមទិញទំនិញ',
+  'howToOrder.contactCta': 'ទាក់ទងផ្នែកជំនួយ',
+  'howToOrder.stepsEyebrow': 'មួយជំហានម្តងៗ',
+  'howToOrder.stepsTitle': 'ពីកន្ត្រកទៅការបញ្ជាទិញដែលបានបញ្ជាក់',
+  'howToOrder.step1.title': 'ជ្រើសរើសឧបករណ៍របស់អ្នក',
+  'howToOrder.step1.body':
+    'រកមើលក្នុងបញ្ជីផលិតផល ឬប្រើការស្វែងរក បើកផលិតផល បន្ទាប់មកជ្រើសរើសទំហំ និងពណ៌ដែលអ្នកចង់បាន។',
+  'howToOrder.step2.title': 'ដាក់ក្នុងកន្ត្រក',
+  'howToOrder.step2.body':
+    'បន្ថែមទំនិញទៅកន្ត្រករបស់អ្នក។ អ្នកអាចកែប្រែចំនួន ឬបន្តទិញទំនិញមុនពេលបង់ប្រាក់។',
+  'howToOrder.step3.title': 'បញ្ចូលព័ត៌មានដឹកជញ្ជូន',
+  'howToOrder.step3.body':
+    'នៅពេលទូទាត់ បញ្ចូលឈ្មោះ លេខទូរស័ព្ទ អាសយដ្ឋានដឹកជញ្ជូន និងទីតាំងផែនទី (ស្រេចចិត្ត)។ អតិថិជនដែលបានចូលគណនីអាចប្រើព័ត៌មានដែលបានរក្សាទុក។',
+  'howToOrder.step4.title': 'ទូទាត់ជាមួយ Bakong KHQR',
+  'howToOrder.step4.body':
+    'បង្កើត KHQR ស្កេនវាជាមួយកម្មវិធីធនាគារណាមួយដែលគាំទ្រ Bakong ហើយបង់ប្រាក់ឱ្យពេញលេញតាមចំនួនសរុប។ QR នីមួយៗមានសុពលភាព 15 នាទី។',
+  'howToOrder.step5.title': 'បញ្ជូនភស្តុតាងទូទាត់',
+  'howToOrder.step5.body':
+    'បន្ទាប់ពីបង់ប្រាក់ ចុច “ខ្ញុំបានបង់ប្រាក់” ហើយបញ្ជូនលេខយោងប្រតិបត្តិការ ឬរូបថតអេក្រង់ការទូទាត់ ដើម្បីពិនិត្យ។',
+  'howToOrder.step6.title': 'តាមដាន និងទទួលទំនិញ',
+  'howToOrder.step6.body':
+    'យើងពិនិត្យការទូទាត់របស់អ្នក និងរៀបចំការដឹកជញ្ជូន។ អតិថិជនដែលបានចូលគណនីអាចតាមដានការបញ្ជាទិញនៅក្នុង គណនីរបស់ខ្ញុំ → ប្រវត្តិការបញ្ជាទិញ។ ភ្ញៀវអាចប្រើទំព័របញ្ជាក់ការបញ្ជាទិញ។',
+  'howToOrder.info.eyebrow': 'ចំណុចគួរដឹង',
+  'howToOrder.info.title': 'ការទូទាត់ ការដឹកជញ្ជូន និងការតាមដាន សង្ខេប។',
+  'howToOrder.info.shippingTitle': 'ថ្លៃដឹកជញ្ជូនស្មើគ្នា $2',
+  'howToOrder.info.shippingBody':
+    'ថ្លៃដឹកជញ្ជូនស្មើគ្នាទូទាំងរាជធានីភ្នំពេញ និងគ្រប់ខេត្តក្នុងប្រទេសកម្ពុជា។',
+  'howToOrder.info.paymentTitle': 'ការទូទាត់ Bakong KHQR',
+  'howToOrder.info.paymentBody':
+    'ទូទាត់ដោយសុវត្ថិភាពជាមួយកម្មវិធីធនាគារកម្ពុជាសំខាន់ៗដែលគាំទ្រ KHQR។',
+  'howToOrder.info.trackingTitle': 'ការតាមដានការបញ្ជាទិញ',
+  'howToOrder.info.trackingBody':
+    'ចូលដោយ Telegram ដើម្បីរក្សាប្រវត្តិការបញ្ជាទិញក្នុងគណនីរបស់ខ្ញុំ ឬប្រើតំណបញ្ជាក់ការបញ្ជាទិញក្នុងនាមជាភ្ញៀវ។',
+  'howToOrder.faq.eyebrow': 'សំណួរញឹកញាប់',
+  'howToOrder.faq.title': 'សំណួរទូទៅ',
+  'howToOrder.faq.q1': 'តើខ្ញុំត្រូវការគណនីដើម្បីបញ្ជាទិញទេ?',
+  'howToOrder.faq.a1':
+    'មិនចាំបាច់ទេ។ អ្នកអាចបញ្ជាទិញក្នុងនាមជាភ្ញៀវ។ ការចូលដោយ Telegram រក្សាព័ត៌មានរបស់អ្នក និងរក្សាការបញ្ជាទិញក្នុងគណនីរបស់ខ្ញុំ។',
+  'howToOrder.faq.q2': 'តើមានអ្វីកើតឡើងប្រសិនបើ KHQR របស់ខ្ញុំផុតកំណត់?',
+  'howToOrder.faq.a2':
+    'កូដ KHQR មានសុពលភាព 15 នាទី។ បិទ QR ដែលផុតកំណត់ ហើយចាប់ផ្តើមការទូទាត់ម្តងទៀត ដើម្បីបង្កើត QR ថ្មី។',
+  'howToOrder.faq.q3': 'តើការពិនិត្យការទូទាត់ចំណាយពេលប៉ុន្មាន?',
+  'howToOrder.faq.a3':
+    'ក្រុមការងាររបស់យើងពិនិត្យភស្តុតាងទូទាត់ឱ្យបានលឿនតាមដែលអាចធ្វើបានក្នុងម៉ោងធ្វើការ។ អ្នកអាចពិនិត្យស្ថានភាពនៅទំព័រការបញ្ជាទិញរបស់អ្នក។',
+  'howToOrder.faq.q4': 'តើខ្ញុំអាចផ្លាស់ប្តូរអាសយដ្ឋានដឹកជញ្ជូនបន្ទាប់ពីបញ្ជាទិញបានទេ?',
+  'howToOrder.faq.a4':
+    'សូមទាក់ទងយើងឱ្យបានឆាប់បំផុតជាមួយលេខការបញ្ជាទិញរបស់អ្នក។ ប្រសិនបើការបញ្ជាទិញមិនទាន់បានដឹកជញ្ជូន យើងនឹងជួយកែប្រែវា។',
+  'howToOrder.cta.eyebrow': 'រួចរាល់នៅពេលអ្នករួចរាល់',
+  'howToOrder.cta.title': 'ស្វែងរកឧបករណ៍រត់បន្ទាប់របស់អ្នក។',
+  'howToOrder.cta.body':
+    'រកមើលបញ្ជីផលិតផល ឬផ្ញើសារមកយើង ប្រសិនបើអ្នកត្រូវការជំនួយអំពីទំហំ ការទូទាត់ ឬការដឹកជញ្ជូន។',
 };

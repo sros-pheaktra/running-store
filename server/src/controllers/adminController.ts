@@ -16,6 +16,14 @@ import {
   paymentReviewSchemaMessage,
 } from '../services/paymentReview';
 import { AuthenticatedRequest, normalizeRole } from '../middleware/authMiddleware';
+import {
+  getReceiptEmailFromMetadata,
+  getSafeAuthEmail,
+  getTelegramIdentityFromUser,
+  getTelegramUsernameFromUser,
+  isTelegramUser,
+  normalizeReceiptEmail,
+} from '../services/userIdentity';
 
 const ALLOWED_SIZES = [
   'XS',
@@ -1008,7 +1016,7 @@ export async function getAdminOverview(_req: Request, res: Response) {
     let newCustomers7d = 0;
     let newCustomers30d = 0;
     let telegramUsers = 0;
-    const userDirectory = new Map<string, string | null>();
+    const userDirectory = new Map<string, AdminOrderUserInfo>();
     try {
       const perPage = 1000;
       let page = 1;
@@ -1028,13 +1036,7 @@ export async function getAdminOverview(_req: Request, res: Response) {
           if (!isActive) continue;
           activeUsers += 1;
 
-          const metadata = user.user_metadata || {};
-          const telegramId =
-            metadata.telegram_id ||
-            (String(user.email || '').endsWith('@telegram.local')
-              ? user.email
-              : null);
-          if (telegramId) telegramUsers += 1;
+          if (isTelegramUser(user)) telegramUsers += 1;
 
           const createdMs = user.created_at
             ? new Date(user.created_at).getTime()
@@ -1044,13 +1046,7 @@ export async function getAdminOverview(_req: Request, res: Response) {
             if (createdMs >= cutoff7d) newCustomers7d += 1;
           }
 
-          const rawUsername = metadata.telegram_username
-            ? String(metadata.telegram_username).trim()
-            : '';
-          userDirectory.set(
-            user.id,
-            rawUsername ? `@${rawUsername.replace(/^@/, '')}` : null
-          );
+          userDirectory.set(user.id, buildUserIdentityInfo(user));
         }
         hasMore = users.length === perPage;
         page += 1;
@@ -1072,12 +1068,19 @@ export async function getAdminOverview(_req: Request, res: Response) {
       };
     });
 
-    const enrichOrder = (order: any) => ({
-      ...order,
-      telegram_username: order.user_id
-        ? userDirectory.get(order.user_id) || null
-        : null,
-    });
+    const enrichOrder = (order: any) => {
+      const info = order.user_id ? userDirectory.get(order.user_id) : undefined;
+      return {
+        ...order,
+        telegram_username: info?.telegram_username ?? null,
+        telegram_identity: info?.telegram_identity ?? null,
+        is_telegram_user: info?.is_telegram_user ?? false,
+        customer_email:
+          normalizeReceiptEmail(order.customer_email) ||
+          info?.receipt_email ||
+          null,
+      };
+    };
 
     const reconciliation = getPaymentReconciliationStatus();
     const telegram = await getTelegramBotHealth();
@@ -1673,15 +1676,106 @@ export async function deleteProductVariant(req: Request, res: Response) {
   }
 }
 
+interface AdminOrderUserInfo {
+  telegram_username: string | null;
+  telegram_identity: string | null;
+  is_telegram_user: boolean;
+  receipt_email: string | null;
+}
+
+function buildUserIdentityInfo(user: any): AdminOrderUserInfo {
+  const metadata = user?.user_metadata || {};
+  return {
+    telegram_username: getTelegramUsernameFromUser(user),
+    telegram_identity: getTelegramIdentityFromUser(user),
+    is_telegram_user: isTelegramUser(user),
+    receipt_email:
+      getReceiptEmailFromMetadata(metadata) || getSafeAuthEmail(user) || null,
+  };
+}
+
+async function loadAdminOrderUserInfoMap(orders: any[]) {
+  const userIds = Array.from(
+    new Set(
+      orders
+        .map((order) => String(order?.user_id || '').trim())
+        .filter(Boolean)
+    )
+  );
+  const userMap = new Map<string, AdminOrderUserInfo>();
+  await Promise.all(
+    userIds.map(async (userId) => {
+      try {
+        const { data, error } = await supabaseAdmin.auth.admin.getUserById(userId);
+        if (!error && data?.user) {
+          userMap.set(userId, buildUserIdentityInfo(data.user));
+        }
+      } catch (err) {
+        console.warn(`Could not load admin order user ${userId}:`, err);
+      }
+    })
+  );
+  return userMap;
+}
+
+function enrichAdminOrder(
+  order: any,
+  userMap: Map<string, AdminOrderUserInfo>
+) {
+  const info = order?.user_id ? userMap.get(String(order.user_id)) : undefined;
+  return {
+    ...order,
+    customer_email:
+      normalizeReceiptEmail(order?.customer_email) || info?.receipt_email || null,
+    telegram_username: info?.telegram_username ?? null,
+    telegram_identity: info?.telegram_identity ?? null,
+    is_telegram_user: info?.is_telegram_user ?? false,
+  };
+}
+
+function stripOrderColumns(select: string, columns: string[]): string {
+  let result = select;
+  for (const column of columns) {
+    result = result.replace(new RegExp(`\\n\\s*${column},`), '');
+  }
+  return result;
+}
+
+function getAdminOrderSelectCandidates(): string[] {
+  const candidates: string[] = [];
+  for (const select of [ADMIN_ORDER_SELECT, ADMIN_ORDER_SELECT_BASE]) {
+    candidates.push(
+      select,
+      stripOrderColumns(select, ['customer_email']),
+      stripOrderColumns(select, ['courier_name', 'tracking_number']),
+      stripOrderColumns(select, ['customer_email', 'courier_name', 'tracking_number'])
+    );
+  }
+  return Array.from(new Set(candidates));
+}
+
+function isMissingSelectableOrderSchemaError(error: unknown): boolean {
+  if (isMissingPaymentReviewSchemaError(error)) return true;
+  const message = String((error as { message?: string } | null)?.message || '');
+  return (
+    /customer_email|courier_name|tracking_number/i.test(message) &&
+    /column .* does not exist|could not find .*column|schema cache/i.test(message)
+  );
+}
+
 const ADMIN_ORDER_SELECT_BASE = `
   id,
   tran_id,
+  user_id,
   customer_name,
   customer_phone,
+  customer_email,
   shipping_address,
   shipping_lat,
   shipping_lng,
   map_url,
+  courier_name,
+  tracking_number,
   shipping_fee,
   total_amount,
   payment_status,
@@ -1709,12 +1803,16 @@ const ADMIN_ORDER_SELECT_BASE = `
 const ADMIN_ORDER_SELECT = `
   id,
   tran_id,
+  user_id,
   customer_name,
   customer_phone,
+  customer_email,
   shipping_address,
   shipping_lat,
   shipping_lng,
   map_url,
+  courier_name,
+  tracking_number,
   shipping_fee,
   total_amount,
   currency,
@@ -1772,16 +1870,26 @@ export async function listAdminOrders(req: Request, res: Response) {
   try {
     const status = req.query.status ? String(req.query.status) : undefined;
 
-    let { data, error } = await queryAdminOrders(ADMIN_ORDER_SELECT, status);
-    if (error && isMissingPaymentReviewSchemaError(error)) {
-      console.warn('[admin/orders] Review columns missing; falling back to base select.');
-      const retry = await queryAdminOrders(ADMIN_ORDER_SELECT_BASE, status);
-      data = retry.data;
-      error = retry.error;
+    let data: any[] | null = null;
+    let error: any = null;
+    for (const select of getAdminOrderSelectCandidates()) {
+      const result = await queryAdminOrders(select, status);
+      data = result.data;
+      error = result.error;
+      if (!error) break;
+      if (!isMissingSelectableOrderSchemaError(error)) break;
+      console.warn(
+        '[admin/orders] Optional order columns missing; retrying with fewer fields.'
+      );
     }
     if (error) throw new Error(error.message);
 
-    return res.json({ success: true, data: data || [] });
+    const rows = data || [];
+    const userMap = await loadAdminOrderUserInfoMap(rows);
+    return res.json({
+      success: true,
+      data: rows.map((order) => enrichAdminOrder(order, userMap)),
+    });
   } catch (err: any) {
     console.error('List admin orders error:', err);
     return res.status(500).json({ success: false, message: err.message });
@@ -1795,24 +1903,21 @@ export async function getAdminOrderById(req: Request, res: Response) {
       return res.status(400).json({ success: false, message: 'Order id is required' });
     }
 
-    const first = await supabaseAdmin
-      .from('orders')
-      .select(ADMIN_ORDER_SELECT)
-      .eq('id', id)
-      .maybeSingle();
-
-    let data: any = first.data;
-    let error: any = first.error;
-
-    if (error && isMissingPaymentReviewSchemaError(error)) {
-      console.warn('[admin/orders/:id] Review columns missing; falling back to base select.');
-      const retry = await supabaseAdmin
+    let data: any = null;
+    let error: any = null;
+    for (const select of getAdminOrderSelectCandidates()) {
+      const result = await supabaseAdmin
         .from('orders')
-        .select(ADMIN_ORDER_SELECT_BASE)
+        .select(select)
         .eq('id', id)
         .maybeSingle();
-      data = retry.data;
-      error = retry.error;
+      data = result.data;
+      error = result.error;
+      if (!error) break;
+      if (!isMissingSelectableOrderSchemaError(error)) break;
+      console.warn(
+        '[admin/orders/:id] Optional order columns missing; retrying with fewer fields.'
+      );
     }
 
     if (error) throw new Error(error.message);
@@ -1820,7 +1925,8 @@ export async function getAdminOrderById(req: Request, res: Response) {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
-    return res.json({ success: true, data });
+    const userMap = await loadAdminOrderUserInfoMap([data]);
+    return res.json({ success: true, data: enrichAdminOrder(data, userMap) });
   } catch (err: any) {
     console.error('Get admin order error:', err);
     return res.status(500).json({ success: false, message: err.message });
@@ -1831,6 +1937,24 @@ export async function updateOrderFulfillmentStatus(req: AuthenticatedRequest, re
   try {
     const { id } = req.params;
     const { order_status } = req.body;
+    const body = req.body || {};
+    const hasCourierField = Object.prototype.hasOwnProperty.call(body, 'courier_name');
+    const hasTrackingField = Object.prototype.hasOwnProperty.call(
+      body,
+      'tracking_number'
+    );
+    const cleanOptionalText = (value: unknown, maxLength: number): string | null => {
+      if (typeof value !== 'string') return null;
+      const trimmed = value.trim().slice(0, maxLength);
+      return trimmed || null;
+    };
+    const shippingUpdate: Record<string, unknown> = {};
+    if (hasCourierField) {
+      shippingUpdate.courier_name = cleanOptionalText(body.courier_name, 120);
+    }
+    if (hasTrackingField) {
+      shippingUpdate.tracking_number = cleanOptionalText(body.tracking_number, 120);
+    }
 
     const allowedStatuses = [
       'PENDING_VERIFICATION',
@@ -1866,8 +1990,21 @@ export async function updateOrderFulfillmentStatus(req: AuthenticatedRequest, re
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
+    const sameStatus = existingOrder.order_status === order_status;
+    const updatePayload: Record<string, unknown> = {
+      ...shippingUpdate,
+      ...(sameStatus ? {} : { order_status }),
+    };
+    const isMissingShippingColumnError = (error: unknown): boolean => {
+      const message = String((error as { message?: string } | null)?.message || '');
+      return (
+        /courier_name|tracking_number/i.test(message) &&
+        /column .* does not exist|could not find .*column|schema cache/i.test(message)
+      );
+    };
+
     let data: any = null;
-    if (existingOrder.order_status === order_status) {
+    if (Object.keys(updatePayload).length === 0) {
       const { data: current, error: currentError } = await supabaseAdmin
         .from('orders')
         .select('*')
@@ -1878,24 +2015,48 @@ export async function updateOrderFulfillmentStatus(req: AuthenticatedRequest, re
       }
       data = current;
     } else {
-      const { data: updated, error } = await supabaseAdmin
+      let result: { data: any; error: any } = await supabaseAdmin
         .from('orders')
-        .update({ order_status })
+        .update(updatePayload)
         .eq('id', id)
         .eq('order_status', existingOrder.order_status)
         .select('*')
         .maybeSingle();
 
-      if (error) throw new Error(error.message);
-      if (!updated) {
+      if (
+        result.error &&
+        isMissingShippingColumnError(result.error) &&
+        Object.keys(shippingUpdate).length > 0
+      ) {
+        if (sameStatus) {
+          throw new Error(
+            'Shipping tracking columns are missing. Apply supabase/migrations/20270101000100_order_shipping_details.sql first.'
+          );
+        }
+        // Keep fulfillment status updates working before the optional
+        // courier/tracking migration is applied.
+        result = await supabaseAdmin
+          .from('orders')
+          .update({ order_status })
+          .eq('id', id)
+          .eq('order_status', existingOrder.order_status)
+          .select('*')
+          .maybeSingle();
+      }
+
+      if (result.error) throw new Error(result.error.message);
+      if (!result.data) {
         return res.status(409).json({
           success: false,
           message: 'Order status changed. Please refresh and try again.',
         });
       }
-      data = updated;
+      data = result.data;
 
-      if (order_status === 'SHIPPED' || order_status === 'DELIVERED') {
+      if (
+        !sameStatus &&
+        (order_status === 'SHIPPED' || order_status === 'DELIVERED')
+      ) {
         queueOrderStatusNotification({
           orderId: data.id,
           tranId: data.tran_id,
@@ -1918,9 +2079,16 @@ function mapAdminUser(user: any) {
     user?.banned_until && new Date(user.banned_until).getTime() > Date.now()
       ? user.banned_until
       : null;
+  const receiptEmail =
+    getReceiptEmailFromMetadata(metadata) || getSafeAuthEmail(user) || '';
   return {
     id: user.id,
-    email: user.email || '',
+    // Never expose synthetic Telegram auth addresses to admin screens.
+    email: receiptEmail,
+    receipt_email: receiptEmail,
+    telegram_username: getTelegramUsernameFromUser(user),
+    telegram_identity: getTelegramIdentityFromUser(user),
+    is_telegram_user: isTelegramUser(user),
     full_name: String(metadata.full_name || metadata.name || '').trim(),
     phone: String(metadata.phone || '').trim(),
     role: normalizeRole(user.app_metadata?.role),
@@ -1953,7 +2121,9 @@ export async function listAdminUsers(_req: Request, res: Response) {
         const rank: Record<string, number> = { admin: 0, staff: 1, customer: 2 };
         const diff = (rank[a.role] ?? 3) - (rank[b.role] ?? 3);
         if (diff !== 0) return diff;
-        return String(a.email).localeCompare(String(b.email));
+        return String(a.email || a.telegram_username || a.full_name).localeCompare(
+          String(b.email || b.telegram_username || b.full_name)
+        );
       });
 
     return res.json({ success: true, data: mapped });

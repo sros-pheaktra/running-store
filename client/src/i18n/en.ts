@@ -144,6 +144,7 @@ export const en = {
 
   // Shared badges
   'stock.low': 'Only {count} left in stock',
+  'stock.lowAlert': 'Low stock',
   'stock.out': 'Sold Out',
 
   // Product detail
@@ -199,6 +200,14 @@ export const en = {
   'cart.estimatedTotal': 'Estimated Total',
   'cart.maxStockReached': 'Max stock ({count})',
 
+  // Pending payment banner
+  'pending.banner':
+    'You have a pending payment for #{tranId} (expires in {time})',
+  'pending.resume': 'Resume Payment',
+  'pending.cancelEdit': 'Cancel & Edit Cart',
+  'pending.cancelling': 'Cancelling...',
+  'pending.cancelError': 'Could not cancel the pending payment. Please try again.',
+
   // Size guide
   'sizeGuide.title': 'Sizing & Fit Guide',
   'sizeGuide.generalProduct': 'Glit Running Gear',
@@ -243,6 +252,11 @@ export const en = {
   'checkout.namePlaceholder': 'Sokha Meas',
   'checkout.phone': 'Phone Number',
   'checkout.phonePlaceholder': 'Phone Number (e.g., 012 345 678)',
+  'checkout.emailOptional': 'Email',
+  'checkout.emailPlaceholder': 'you@example.com',
+  'checkout.emailHint':
+    'Optional. Enter a real email if you want your order receipt by email.',
+  'checkout.invalidEmail': 'Please enter a valid email address, or leave it blank.',
   'checkout.mapSearchPlaceholder': 'Search street, landmark, or area in Cambodia',
   'checkout.mapSearchBtn': 'Search',
   'checkout.mapLoading': 'Loading Google Maps...',
@@ -352,7 +366,7 @@ export const en = {
   'order.loadError': 'Could not load this order. Please try again.',
   'order.paymentConfirmedTitle': "Payment Confirmed — You're Ready to Run!",
   'order.paymentConfirmedBody':
-    'We have received your order #{tranId} and started preparing your gear.',
+    'We have received your order and started preparing your gear.',
   'order.pendingTitle': 'Complete Payment & Submit Proof',
   'order.pendingBody':
     'Pay with Bakong KHQR, then submit your transaction reference or screenshot for manual review.',
@@ -361,7 +375,7 @@ export const en = {
     'Scan the KHQR at checkout and pay with Bakong. Then tap “I have paid” to submit your reference ID or screenshot for manual review.',
   'order.submittedTitle': 'Payment Proof Under Review',
   'order.submittedBody':
-    'We received your payment proof for order #{tranId}. Our team will review it and update your order shortly.',
+    'We received your payment proof. Our team will review it and update your order shortly.',
   'order.needsProofTitle': 'More Payment Proof Needed',
   'order.needsProofBody':
     'Please check the reviewer note and submit an updated reference ID or screenshot.',
@@ -508,6 +522,13 @@ export const en = {
   'account.noAddressesBody':
     'Save your Phnom Penh or province delivery address and landmarks for faster checkout.',
   'account.email': 'Email',
+  'account.telegram': 'Telegram',
+  'account.telegramUser': 'Telegram User',
+  'account.receiptEmail': 'Email',
+  'account.receiptEmailPlaceholder': 'you@example.com',
+  'account.receiptEmailHint':
+    'Optional. Used only for your order receipts. Leave blank to remove.',
+  'account.invalidEmail': 'Please enter a valid email address, or leave it blank.',
   'account.phone': 'Phone',
   'account.phoneMissing': 'Not added',
   'account.phonePlaceholder': '012 345 678',
@@ -674,6 +695,7 @@ export const en = {
   'footer.support' : 'Support',
   'footer.aboutus': 'About us',
   'footer.contactus': 'Contact us',
+  'footer.howToOrder': 'How to Order',
 
   // Product detail page
   'product.brand': 'Glit',
@@ -899,9 +921,9 @@ export const en = {
   'contact.info.locationTitle': 'Visit us',
   'contact.info.locationValue': 'Phnom Penh, Cambodia',
   'contact.info.locationNote': 'Online orders delivered nationwide.',
-  'contact.info.phoneTitle': 'Call or Telegram',
-  'contact.info.phoneValue': '+855 88 437 1042',
-  'contact.info.phoneNote': 'Mon–Sun, 8:00–22:00.',
+  'contact.info.telegramTitle': 'Contact Telegram',
+  'contact.info.telegramValue': '@glitstoresupport',
+  'contact.info.telegramNote': 'Mon–Sun, 8:00–22:00.',
   'contact.info.emailTitle': 'Email us',
   'contact.info.emailValue': 'glitstore.info@gmail.com',
   'contact.info.emailNote': 'We usually reply within one business day.',
@@ -941,4 +963,61 @@ export const en = {
   'contact.quickAboutTitle': 'New to Glit?',
   'contact.quickAboutBody': 'Read our story and what we stand for.',
   'contact.quickAboutCta': 'About us',
+
+  // How to order page
+  'howToOrder.eyebrow': 'How to order',
+  'howToOrder.title': 'Ordering your running gear is simple.',
+  'howToOrder.subtitle':
+    'Follow these steps from choosing your gear to confirming payment with Bakong KHQR.',
+  'howToOrder.shopCta': 'Start shopping',
+  'howToOrder.contactCta': 'Contact support',
+  'howToOrder.stepsEyebrow': 'Step by step',
+  'howToOrder.stepsTitle': 'From cart to confirmed order',
+  'howToOrder.step1.title': 'Choose your gear',
+  'howToOrder.step1.body':
+    'Browse the catalog or use search, open a product, then pick the size and color you want.',
+  'howToOrder.step2.title': 'Add to cart',
+  'howToOrder.step2.body':
+    'Add the item to your cart. You can adjust quantities or keep shopping before checkout.',
+  'howToOrder.step3.title': 'Enter delivery details',
+  'howToOrder.step3.body':
+    'At checkout, enter your name, phone number, shipping address, and an optional map location. Signed-in customers can use saved profile details.',
+  'howToOrder.step4.title': 'Pay with Bakong KHQR',
+  'howToOrder.step4.body':
+    'Generate the KHQR, scan it with any Bakong-enabled banking app, and pay the exact total. Each QR is valid for 15 minutes.',
+  'howToOrder.step5.title': 'Upload payment proof',
+  'howToOrder.step5.body':
+    'After paying, tap “I’ve paid” and submit your transaction reference or a payment screenshot for review.',
+  'howToOrder.step6.title': 'Track and receive your order',
+  'howToOrder.step6.body':
+    'We review your payment and prepare delivery. Signed-in customers can track orders under My Account → Order History; guests can use their order confirmation page.',
+  'howToOrder.info.eyebrow': 'Good to know',
+  'howToOrder.info.title': 'Payment, delivery, and tracking at a glance.',
+  'howToOrder.info.shippingTitle': 'Flat $2 delivery',
+  'howToOrder.info.shippingBody':
+    'Flat-rate shipping across Phnom Penh and all Cambodian provinces.',
+  'howToOrder.info.paymentTitle': 'Bakong KHQR payments',
+  'howToOrder.info.paymentBody':
+    'Pay securely with any major Cambodian banking app that supports KHQR.',
+  'howToOrder.info.trackingTitle': 'Order tracking',
+  'howToOrder.info.trackingBody':
+    'Sign in with Telegram to keep your order history in My Account, or use the confirmation link as a guest.',
+  'howToOrder.faq.eyebrow': 'Need to know',
+  'howToOrder.faq.title': 'Common questions',
+  'howToOrder.faq.q1': 'Do I need an account to order?',
+  'howToOrder.faq.a1':
+    'No. You can check out as a guest. Signing in with Telegram saves your details and keeps your orders in My Account.',
+  'howToOrder.faq.q2': 'What if my KHQR expires?',
+  'howToOrder.faq.a2':
+    'KHQR codes are valid for 15 minutes. Close the expired QR and start checkout again to generate a fresh one.',
+  'howToOrder.faq.q3': 'How long does payment review take?',
+  'howToOrder.faq.a3':
+    'Our team reviews submitted payment proof as soon as possible during business hours. You can check the status on your order page.',
+  'howToOrder.faq.q4': 'Can I change my delivery address after ordering?',
+  'howToOrder.faq.a4':
+    'Contact us as soon as possible with your order number. If your order has not been shipped yet, we will help update it.',
+  'howToOrder.cta.eyebrow': 'Ready when you are',
+  'howToOrder.cta.title': 'Find your next piece of running gear.',
+  'howToOrder.cta.body':
+    'Browse the catalog or message us if you need help with sizing, payment, or delivery.',
 } as const;

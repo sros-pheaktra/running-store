@@ -125,7 +125,7 @@ export const Login: React.FC = () => {
     setSwitchCopied(false);
     setSwitchStarting(true);
     try {
-      const session = await api.startTelegramBotLogin();
+      const session = await api.startTelegramBotLogin(redirectParam);
       setSwitchSession(session);
       window.open(session.deep_link, '_blank', 'noopener,noreferrer');
     } catch (err: any) {

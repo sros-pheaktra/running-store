@@ -35,6 +35,24 @@ import {
 } from './AdminBadges';
 import { useAdminRealtime } from './useAdminRealtime';
 import { useToast } from './Toast';
+import {
+  TELEGRAM_USER_FALLBACK,
+  formatTelegramUsername,
+} from '../../lib/identity';
+
+function getOrderTelegramDisplay(order: AdminOrder): string | null {
+  const username =
+    formatTelegramUsername(order.telegram_username) ||
+    (order.telegram_identity && order.telegram_identity !== TELEGRAM_USER_FALLBACK
+      ? formatTelegramUsername(order.telegram_identity)
+      : null);
+  return (
+    username ||
+    (order.is_telegram_user || order.telegram_identity === TELEGRAM_USER_FALLBACK
+      ? TELEGRAM_USER_FALLBACK
+      : null)
+  );
+}
 
 type PeriodKey = 'today' | '7d' | '30d' | 'all';
 type StockFilter = 'all' | 'low' | 'out';
@@ -590,8 +608,8 @@ export const OverviewSection: React.FC<{
                                 </Link>
                                 <div className="truncate text-[11px] font-semibold text-stone-500">
                                   {order.customer_name}
-                                  {order.telegram_username
-                                    ? ` · ${order.telegram_username}`
+                                  {getOrderTelegramDisplay(order)
+                                    ? ` · ${getOrderTelegramDisplay(order)}`
                                     : ''}
                                 </div>
                               </div>
@@ -1065,7 +1083,7 @@ export const OverviewSection: React.FC<{
                                 {order.customer_name}
                               </div>
                               <div className="text-[11px] text-stone-500">
-                                {order.telegram_username ||
+                                {getOrderTelegramDisplay(order) ||
                                   order.customer_phone}
                               </div>
                             </td>

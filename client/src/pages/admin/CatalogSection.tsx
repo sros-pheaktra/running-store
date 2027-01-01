@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Loader2, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { adminFetch } from './adminApi';
 import { AdminProduct } from './types';
 import { SectionState, formatUsd } from './AdminBadges';
@@ -37,6 +37,7 @@ export const CatalogSection: React.FC<{
   const [showCreateForm, setShowCreateForm] = useState(autoCreate);
   const [editingProduct, setEditingProduct] = useState<AdminProduct | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const { showToast } = useToast();
 
   const loadProducts = useCallback(async (showLoader = true) => {
@@ -89,6 +90,26 @@ export const CatalogSection: React.FC<{
       setDeletingId(null);
     }
   };
+
+  const filteredProducts = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return products;
+    return products.filter((product) =>
+      [
+        product.name,
+        product.name_km,
+        product.category,
+        product.department,
+        product.audience,
+        product.description,
+        ...(product.variants || []).flatMap((variant) => [
+          variant.sku,
+          variant.size,
+          variant.color,
+        ]),
+      ].some((value) => String(value ?? '').toLowerCase().includes(query))
+    );
+  }, [products, searchQuery]);
 
   if (showCreateForm) {
     return (
@@ -143,16 +164,50 @@ export const CatalogSection: React.FC<{
         <div className="flex items-baseline gap-2">
           <h2 className="text-base font-black text-brand-black">Products</h2>
           <span className="text-xs font-semibold text-stone-500">
-            {products.length} product{products.length === 1 ? '' : 's'}
+            {searchQuery.trim()
+              ? `${filteredProducts.length} of ${products.length} products`
+              : `${products.length} product${products.length === 1 ? '' : 's'}`}
           </span>
         </div>
+
+        {!loading && !listError && products.length > 0 && (
+          <div className="relative max-w-md">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search products, categories, SKUs..."
+              aria-label="Search products"
+              enterKeyHint="search"
+              className="h-10 w-full rounded-xl border border-stone-200 bg-white pl-9 pr-10 text-sm font-medium text-brand-black shadow-sm transition placeholder:text-stone-400 focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-volt/50"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-stone-400 transition hover:bg-stone-100 hover:text-brand-black"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
 
         <SectionState
           loading={loading}
           error={listError}
           onRetry={() => void loadProducts()}
-          empty={!loading && !listError && products.length === 0}
-          emptyTitle="No products yet"
+          empty={!loading && !listError && filteredProducts.length === 0}
+          emptyTitle={
+            products.length === 0
+              ? 'No products yet'
+              : 'No products match your search'
+          }
         >
           <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
             <table className="min-w-full text-left text-xs">
@@ -171,7 +226,7 @@ export const CatalogSection: React.FC<{
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
-                {products.map((product) => {
+                {filteredProducts.map((product) => {
                   const variants = product.variants || [];
                   const image =
                     product.image_url ||

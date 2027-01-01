@@ -6,6 +6,7 @@ import {
   PaymentProofInput,
   PaymentProofResult,
   PaymentVerificationResult,
+  PendingPaymentCancelResult,
   Product,
   ProductReview,
   ProductReviewInput,
@@ -116,16 +117,32 @@ export const api = {
   createCheckout: (payload: {
     customer_name: string;
     customer_phone: string;
+    customer_email?: string | null;
     shipping_address: string;
     shipping_lat?: number | null;
     shipping_lng?: number | null;
     map_url?: string | null;
     payment_option?: PaymentOption;
+    promo_code?: string | null;
+    pending_tran_id?: string | null;
     items: Array<{ variant_id: string; quantity: number }>;
   }): Promise<CheckoutResponseData> =>
     request<CheckoutResponseData>('/checkout/create', {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+
+  getPendingPayment: (tranId?: string | null): Promise<CheckoutResponseData | null> => {
+    const qs = tranId ? `?tran_id=${encodeURIComponent(tranId)}` : '';
+    return request<CheckoutResponseData | null>(`/checkout/pending${qs}`);
+  },
+
+  cancelPendingPayment: (
+    tranId?: string | null
+  ): Promise<PendingPaymentCancelResult> =>
+    request<PendingPaymentCancelResult>('/checkout/cancel-pending', {
+      method: 'POST',
+      body: JSON.stringify(tranId ? { tran_id: tranId } : {}),
     }),
 
   getOrderByTranId: (tranId: string): Promise<OrderRecord> =>
@@ -157,9 +174,22 @@ export const api = {
   updateProfile: (payload: {
     full_name?: string;
     phone?: string;
+    receipt_email?: string;
     addresses?: UserAddress[];
-  }): Promise<{ full_name: string; phone: string; addresses: UserAddress[] }> =>
-    request<{ full_name: string; phone: string; addresses: UserAddress[] }>('/auth/profile', {
+  }): Promise<{
+    full_name: string;
+    phone: string;
+    receipt_email?: string;
+    telegram_username?: string | null;
+    addresses: UserAddress[];
+  }> =>
+    request<{
+      full_name: string;
+      phone: string;
+      receipt_email?: string;
+      telegram_username?: string | null;
+      addresses: UserAddress[];
+    }>('/auth/profile', {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
@@ -179,7 +209,7 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  startTelegramBotLogin: (): Promise<{
+  startTelegramBotLogin: (returnTo?: string | null): Promise<{
     token: string;
     deep_link: string;
     bot_username: string;
@@ -192,6 +222,7 @@ export const api = {
       expires_in: number;
     }>('/auth/telegram/bot/start', {
       method: 'POST',
+      body: JSON.stringify(returnTo ? { returnTo } : {}),
     }),
 
   getTelegramBotLoginStatus: (

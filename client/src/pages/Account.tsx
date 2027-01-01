@@ -22,6 +22,14 @@ import { useCartStore } from '../store/cartStore';
 import { OrderRecord, UserAddress } from '../types';
 import { ORDER_STATUS_COPY } from '../i18n/orderStatus';
 import { OrderConfirmation } from './OrderConfirmation';
+import {
+  TELEGRAM_USER_FALLBACK,
+  getUserDisplayName,
+  getUserReceiptEmail,
+  getUserSafeAuthEmail,
+  getUserTelegramIdentity,
+  normalizeRealEmail,
+} from '../lib/identity';
 
 type AccountTab = 'profile' | 'orders' | 'addresses';
 
@@ -93,7 +101,7 @@ export const Account: React.FC = () => {
     [],
   );
 
-  const [activeTab, setActiveTab] = useState<AccountTab>('orders');
+  const [activeTab, setActiveTab] = useState<AccountTab>('profile');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -102,6 +110,7 @@ export const Account: React.FC = () => {
   const [profileEditing, setProfileEditing] = useState(false);
   const [profileName, setProfileName] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
+  const [profileEmail, setProfileEmail] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
@@ -121,11 +130,14 @@ export const Account: React.FC = () => {
     if (!user) return;
     setProfileName(String(user.user_metadata?.full_name || '').trim());
     setProfilePhone(String(user.user_metadata?.phone || '').trim());
+    setProfileEmail(getUserReceiptEmail(user));
     setAddresses(readMetadataAddresses(user.user_metadata?.addresses));
   }, [
     userId,
     user?.user_metadata?.full_name,
     user?.user_metadata?.phone,
+    user?.user_metadata?.receipt_email,
+    user?.user_metadata?.receiptEmail,
     user?.user_metadata?.addresses,
   ]);
 
@@ -193,10 +205,16 @@ export const Account: React.FC = () => {
     event.preventDefault();
     setProfileError(null);
     setProfileSuccess(null);
+    const trimmedEmail = profileEmail.trim();
+    if (trimmedEmail && !normalizeRealEmail(trimmedEmail)) {
+      setProfileError(t('account.invalidEmail'));
+      return;
+    }
     setProfileSaving(true);
     const result = await updateProfile({
       full_name: profileName.trim(),
       phone: profilePhone.trim(),
+      receipt_email: trimmedEmail,
     });
     setProfileSaving(false);
     if (result.error) {
@@ -333,7 +351,6 @@ export const Account: React.FC = () => {
 
   const handleCopyDelivery = async (order: OrderRecord) => {
     const value = [
-      `${t('account.orderNumber')} #${order.tran_id}`,
       order.customer_name,
       order.customer_phone,
       order.shipping_address,
@@ -413,13 +430,15 @@ export const Account: React.FC = () => {
     return <Navigate to="/login?redirect=%2Faccount" replace />;
   }
 
-  const displayName =
-    (typeof user.user_metadata?.full_name === 'string'
-      ? user.user_metadata.full_name.trim()
-      : '') ||
-    user.email ||
-    '';
+  const displayName = getUserDisplayName(user);
   const displayPhone = String(user.user_metadata?.phone || '').trim();
+  const telegramIdentity = getUserTelegramIdentity(user);
+  const telegramIdentityLabel =
+    telegramIdentity === TELEGRAM_USER_FALLBACK
+      ? t('account.telegramUser')
+      : telegramIdentity;
+  const savedReceiptEmail = getUserReceiptEmail(user);
+  const safeAuthEmail = getUserSafeAuthEmail(user);
 
   const formatDate = (value: string) => {
     const date = new Date(value);
@@ -446,15 +465,15 @@ export const Account: React.FC = () => {
     badge?: number;
   }[] = [
     {
+      id: 'profile',
+      label: t('account.title'),
+      icon: <UserCircle2 className="h-4 w-4 shrink-0" />,
+    },
+    {
       id: 'orders',
       label: t('account.orderHistory'),
       icon: <Package className="h-4 w-4 shrink-0" />,
       badge: !loadingOrders && orders.length > 0 ? orders.length : undefined,
-    },
-    {
-      id: 'profile',
-      label: t('account.title'),
-      icon: <UserCircle2 className="h-4 w-4 shrink-0" />,
     },
     {
       id: 'addresses',
@@ -623,13 +642,9 @@ export const Account: React.FC = () => {
                             <div className="flex flex-wrap items-start justify-between gap-3">
                               <div>
                                 <div className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
-                                  {t('account.orderNumber')}
+                                  {t('account.orderDate')}
                                 </div>
-                                <div className="font-black text-brand-black">
-                                  {order.tran_id}
-                                </div>
-                                <div className="mt-1 text-xs text-stone-500">
-                                  {t('account.orderDate')}:{' '}
+                                <div className="mt-0.5 font-black text-brand-black">
                                   {formatDate(order.created_at)}
                                 </div>
                               </div>
@@ -780,6 +795,7 @@ export const Account: React.FC = () => {
                       setProfilePhone(
                         String(user.user_metadata?.phone || '').trim(),
                       );
+                      setProfileEmail(getUserReceiptEmail(user));
                       setProfileError(null);
                       setProfileSuccess(null);
                       setProfileEditing(true);
@@ -849,15 +865,35 @@ export const Account: React.FC = () => {
                       className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
                     />
                   </div>
-                  <div>
-                    <label className="block text-xs font-bold text-stone-700">
-                      {t('account.email')}
-                    </label>
-                    <div className="mt-1 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm text-stone-500">
-                      {user.email}
+                  {telegramIdentityLabel && (
+                    <div>
+                      <label className="block text-xs font-bold text-stone-700">
+                        {t('account.telegram')}
+                      </label>
+                      <div className="mt-1 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm text-stone-500">
+                        {telegramIdentityLabel}
+                      </div>
                     </div>
+                  )}
+                  <div>
+                    <label
+                      htmlFor="profile-receipt-email"
+                      className="block text-xs font-bold text-stone-700"
+                    >
+                      {t('account.receiptEmail')}
+                    </label>
+                    <input
+                      id="profile-receipt-email"
+                      type="email"
+                      autoComplete="email"
+                      inputMode="email"
+                      value={profileEmail}
+                      onChange={(event) => setProfileEmail(event.target.value)}
+                      placeholder={t('account.receiptEmailPlaceholder')}
+                      className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+                    />
                     <p className="mt-1 text-[11px] text-stone-400">
-                      {t('account.emailReadOnly')}
+                      {t('account.receiptEmailHint')}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -882,6 +918,7 @@ export const Account: React.FC = () => {
                         setProfilePhone(
                           String(user.user_metadata?.phone || '').trim(),
                         );
+                        setProfileEmail(getUserReceiptEmail(user));
                       }}
                       disabled={profileSaving}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-4 py-2.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50 disabled:opacity-60"
@@ -901,11 +938,34 @@ export const Account: React.FC = () => {
                       {displayName || t('account.phoneMissing')}
                     </dd>
                   </div>
+                  {telegramIdentityLabel ? (
+                    <div className="flex flex-wrap justify-between gap-2 py-3.5">
+                      <dt className="font-semibold text-stone-500">
+                        {t('account.telegram')}
+                      </dt>
+                      <dd className="font-bold text-brand-black">
+                        {telegramIdentityLabel}
+                      </dd>
+                    </div>
+                  ) : (
+                    safeAuthEmail && (
+                      <div className="flex flex-wrap justify-between gap-2 py-3.5">
+                        <dt className="font-semibold text-stone-500">
+                          {t('account.email')}
+                        </dt>
+                        <dd className="font-bold text-brand-black">
+                          {safeAuthEmail}
+                        </dd>
+                      </div>
+                    )
+                  )}
                   <div className="flex flex-wrap justify-between gap-2 py-3.5">
                     <dt className="font-semibold text-stone-500">
-                      {t('account.email')}
+                      {t('account.receiptEmail')}
                     </dt>
-                    <dd className="font-bold text-brand-black">{user.email}</dd>
+                    <dd className="font-bold text-brand-black">
+                      {savedReceiptEmail || t('account.phoneMissing')}
+                    </dd>
                   </div>
                   <div className="flex flex-wrap justify-between gap-2 py-3.5">
                     <dt className="inline-flex items-center gap-1.5 font-semibold text-stone-500">

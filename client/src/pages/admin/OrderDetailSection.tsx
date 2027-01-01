@@ -8,6 +8,7 @@ import {
   MapPin,
   Package,
   RotateCcw,
+  Truck,
   X,
   XCircle,
 } from "lucide-react";
@@ -23,6 +24,25 @@ import {
   formatUsd,
 } from "./AdminBadges";
 import { useToast } from "./Toast";
+import {
+  TELEGRAM_USER_FALLBACK,
+  formatTelegramUsername,
+  normalizeRealEmail,
+} from "../../lib/identity";
+
+function getOrderTelegramIdentity(order: AdminOrder): string | null {
+  const username =
+    formatTelegramUsername(order.telegram_username) ||
+    (order.telegram_identity && order.telegram_identity !== TELEGRAM_USER_FALLBACK
+      ? formatTelegramUsername(order.telegram_identity)
+      : null);
+  return (
+    username ||
+    (order.is_telegram_user || order.telegram_identity === TELEGRAM_USER_FALLBACK
+      ? TELEGRAM_USER_FALLBACK
+      : null)
+  );
+}
 
 function resolveOrderMapUrl(order: AdminOrder): string | null {
   const raw =
@@ -85,6 +105,9 @@ export const OrderDetailSection: React.FC<{
     reason?: string;
   } | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [courierName, setCourierName] = useState("");
+  const [trackingNumber, setTrackingNumber] = useState("");
+  const [savingShipping, setSavingShipping] = useState(false);
 
   const load = useCallback(
     async (showLoader = true) => {
@@ -97,6 +120,8 @@ export const OrderDetailSection: React.FC<{
           `/admin/orders/${encodeURIComponent(orderId)}`,
         );
         setOrder(data);
+        setCourierName(data.courier_name || "");
+        setTrackingNumber(data.tracking_number || "");
         if (showLoader) setError(null);
       } catch (err: any) {
         if (showLoader) {
@@ -120,9 +145,13 @@ export const OrderDetailSection: React.FC<{
     try {
       await adminFetch(`/admin/orders/${order.id}/status`, {
         method: "PATCH",
-        body: JSON.stringify({ order_status: nextStatus }),
+        body: JSON.stringify({
+          order_status: nextStatus,
+          courier_name: courierName.trim(),
+          tracking_number: trackingNumber.trim(),
+        }),
       });
-      setOrder({ ...order, order_status: nextStatus });
+      await load(false);
       const label =
         ORDER_STATUS_COPY[nextStatus as keyof typeof ORDER_STATUS_COPY]
           ?.adminLabel;
@@ -134,6 +163,37 @@ export const OrderDetailSection: React.FC<{
       });
     } finally {
       setUpdating(false);
+    }
+  };
+
+  const handleSaveShipping = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!order || savingShipping) return;
+    setSavingShipping(true);
+    setMessage(null);
+    try {
+      const updated = await adminFetch<AdminOrder>(
+        `/admin/orders/${order.id}/status`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            order_status: order.order_status,
+            courier_name: courierName.trim(),
+            tracking_number: trackingNumber.trim(),
+          }),
+        },
+      );
+      setOrder((prev) => (prev ? { ...prev, ...updated } : prev));
+      setCourierName(updated.courier_name || "");
+      setTrackingNumber(updated.tracking_number || "");
+      showToast("Shipping details saved.");
+    } catch (err: any) {
+      setMessage({
+        type: "error",
+        text: err?.message || "Failed to save shipping details.",
+      });
+    } finally {
+      setSavingShipping(false);
     }
   };
 
@@ -273,6 +333,8 @@ export const OrderDetailSection: React.FC<{
   const submittedAt =
     order?.payment_submitted_at || paymentProof?.submitted_at || "";
   const rejectionReason = order?.payment_rejection_reason || "";
+  const telegramIdentity = order ? getOrderTelegramIdentity(order) : null;
+  const receiptEmail = normalizeRealEmail(order?.customer_email);
   const canReviewPayment = Boolean(
     order &&
       canManagePayments &&
@@ -301,7 +363,7 @@ export const OrderDetailSection: React.FC<{
             Back to orders
           </Link>
           <h1 className="mt-2 text-2xl font-black tracking-tight text-brand-black sm:text-3xl">
-            {order ? `Order ${order.tran_id}` : "Order details"}
+            Order details
           </h1>
           {order && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -719,6 +781,26 @@ export const OrderDetailSection: React.FC<{
                       {order.customer_phone}
                     </dd>
                   </div>
+                  {telegramIdentity && (
+                    <div>
+                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                        Telegram
+                      </dt>
+                      <dd className="mt-1 font-semibold text-stone-800">
+                        {telegramIdentity}
+                      </dd>
+                    </div>
+                  )}
+                  {receiptEmail && (
+                    <div>
+                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                        Email for receipts
+                      </dt>
+                      <dd className="mt-1 break-all font-semibold text-stone-800">
+                        {receiptEmail}
+                      </dd>
+                    </div>
+                  )}
                   <div>
                     <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
                       Delivery address / notes
@@ -752,6 +834,71 @@ export const OrderDetailSection: React.FC<{
                   </div>
                 </dl>
               </div>
+
+              <form
+                onSubmit={(e) => void handleSaveShipping(e)}
+                className="rounded-2xl border border-stone-200 bg-white p-5"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-black text-brand-black">
+                      Shipping & tracking
+                    </h2>
+                    <p className="mt-0.5 text-[11px] text-stone-500">
+                      Used in the &quot;Shipped / On the Way&quot; Telegram notification.
+                    </p>
+                  </div>
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-600">
+                    <Truck className="h-4 w-4" />
+                  </span>
+                </div>
+                <div className="mt-4 space-y-3">
+                  <div>
+                    <label
+                      htmlFor="order-courier-name"
+                      className="block text-[11px] font-extrabold uppercase tracking-wider text-stone-400"
+                    >
+                      Courier
+                    </label>
+                    <input
+                      id="order-courier-name"
+                      type="text"
+                      value={courierName}
+                      onChange={(e) => setCourierName(e.target.value)}
+                      placeholder="e.g. J&T Express"
+                      maxLength={120}
+                      className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs font-semibold text-stone-800 focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-black/10"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="order-tracking-number"
+                      className="block text-[11px] font-extrabold uppercase tracking-wider text-stone-400"
+                    >
+                      Tracking number
+                    </label>
+                    <input
+                      id="order-tracking-number"
+                      type="text"
+                      value={trackingNumber}
+                      onChange={(e) => setTrackingNumber(e.target.value)}
+                      placeholder="e.g. JT123456789"
+                      maxLength={120}
+                      className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs font-semibold text-stone-800 focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-black/10"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={savingShipping}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-black px-3 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate disabled:opacity-50"
+                  >
+                    {savingShipping && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    Save shipping details
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}

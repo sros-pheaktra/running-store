@@ -3,6 +3,17 @@ import { supabaseAdmin } from '../config/supabase';
 import { bakongConfig } from '../config/bakong';
 import { generateBakongDeeplink, generateBakongKhqr } from '../services/bakongService';
 import { PaymentSyncError, syncBakongPayment, PaymentSyncResult } from '../services/paymentSync';
+import {
+  buildCartSignature,
+  buildPendingCheckoutResponse,
+  cancelPendingOrder,
+  findPendingOrderByTranId,
+  getPendingOrderExpiresMs,
+  isMissingPendingOrderSchemaError,
+  isPendingOrderReusable,
+  listPendingOrdersForUser,
+  PendingOrderRow,
+} from '../services/pendingOrders';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 import {
   PaymentProofStorageError,
@@ -14,6 +25,11 @@ import {
   paymentReviewSchemaMessage,
 } from '../services/paymentReview';
 import { queueOrderStatusNotification } from '../services/telegramNotifications';
+import {
+  isSyntheticTelegramEmail,
+  isValidEmail,
+  normalizeReceiptEmail,
+} from '../services/userIdentity';
 
 interface CartRequestItem {
   variant_id: string;
@@ -53,6 +69,23 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
 
     if (!customer_name || !customer_phone || !shipping_address || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ success: false, message: 'Missing required checkout fields or empty cart' });
+    }
+
+    const rawCustomerEmail = String(
+      req.body.customer_email ?? req.body.customerEmail ?? req.body.receipt_email ?? ''
+    ).trim();
+    let customerEmail: string | null = null;
+    if (rawCustomerEmail) {
+      if (
+        !isValidEmail(rawCustomerEmail) ||
+        isSyntheticTelegramEmail(rawCustomerEmail) ||
+        !(customerEmail = normalizeReceiptEmail(rawCustomerEmail))
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please enter a valid real email address for receipts, or leave it blank.',
+        });
+      }
     }
 
     const lat = parseOptionalCoordinate(shipping_lat, -90, 90);
@@ -119,38 +152,195 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
     // 3. Flat shipping fee across Phnom Penh and Provinces & grand total
     const shippingFee = bakongConfig.shippingFee;
     const totalAmount = Number((subtotal + shippingFee).toFixed(2));
+    const promoCode = String(
+      req.body?.promo_code ?? req.body?.promoCode ?? req.body?.promo ?? ''
+    )
+      .trim()
+      .slice(0, 64);
 
-    // 4. Generate unique transaction reference for this storefront
+    // 4. Build the cart signature used to decide whether a pending order can
+    //    be reused (sorted variant_id:qty + promo code + delivery fee/address).
+    const cartSignature = buildCartSignature({
+      items: items as CartRequestItem[],
+      promoCode,
+      shippingFee,
+      shippingAddress: shipping_address,
+    });
+
+    // 5. Look for this user's active pending orders. Guests can only resume a
+    //    specific pending order whose tran_id is kept in their browser.
+    const pendingTranId = String(
+      req.body?.pending_tran_id ?? req.body?.pendingTranId ?? ''
+    ).trim();
+    let pendingSchemaAvailable = true;
+    let pendingOrders: PendingOrderRow[] = [];
+    try {
+      if (req.user?.id) {
+        pendingOrders = await listPendingOrdersForUser(req.user.id);
+        if (pendingTranId) {
+          const storedPending = await findPendingOrderByTranId(pendingTranId);
+          if (
+            storedPending &&
+            (storedPending.user_id === null || storedPending.user_id === req.user.id) &&
+            !pendingOrders.some((order) => order.id === storedPending.id)
+          ) {
+            pendingOrders.push(storedPending);
+          }
+        }
+      } else if (pendingTranId) {
+        const guestPending = await findPendingOrderByTranId(pendingTranId);
+        if (guestPending && guestPending.user_id === null) {
+          pendingOrders = [guestPending];
+        }
+      }
+    } catch (err) {
+      if (isMissingPendingOrderSchemaError(err)) {
+        pendingSchemaAvailable = false;
+      } else {
+        throw err;
+      }
+    }
+
+    const nowMs = Date.now();
+    let reusableOrder: PendingOrderRow | null = null;
+    const ordersToCancel: Array<{ order: PendingOrderRow; reason: string }> = [];
+
+    for (const pendingOrder of pendingOrders) {
+      if (
+        pendingSchemaAvailable &&
+        isPendingOrderReusable(pendingOrder, cartSignature, nowMs) &&
+        !reusableOrder
+      ) {
+        reusableOrder = pendingOrder;
+      } else {
+        const expired = getPendingOrderExpiresMs(pendingOrder) <= nowMs;
+        ordersToCancel.push({
+          order: pendingOrder,
+          reason: expired ? 'QR_EXPIRED' : 'CART_CHANGED',
+        });
+      }
+    }
+
+    if (reusableOrder) {
+      if (!reusableOrder.user_id && req.user?.id) {
+        // Link a guest pending order when the shopper signs in before resuming it.
+        const { error: linkError } = await supabaseAdmin
+          .from('orders')
+          .update({ user_id: req.user.id })
+          .eq('id', reusableOrder.id)
+          .is('user_id', null);
+        if (linkError) {
+          console.warn('Could not link guest pending order to user:', linkError.message);
+        } else {
+          reusableOrder.user_id = req.user.id;
+        }
+      }
+
+      const pendingResponse = await buildPendingCheckoutResponse(reusableOrder, {
+        reused: true,
+      });
+      if (pendingResponse && pendingResponse.remaining_seconds > 0) {
+        for (const { order: oldOrder, reason } of ordersToCancel) {
+          try {
+            await cancelPendingOrder(oldOrder.id, reason);
+          } catch (cancelError) {
+            console.warn('Could not cancel stale pending order:', cancelError);
+          }
+        }
+        return res.json({ success: true, data: pendingResponse });
+      }
+
+      const expired = getPendingOrderExpiresMs(reusableOrder) <= nowMs;
+      ordersToCancel.push({
+        order: reusableOrder,
+        reason: expired ? 'QR_EXPIRED' : 'CART_CHANGED',
+      });
+      reusableOrder = null;
+    }
+
+    // 6. No reusable pending order: generate a fresh transaction + KHQR.
     const tranId = `GLIT${Date.now().toString().slice(-10)}${Math.floor(100 + Math.random() * 900)}`;
-
-    // 5. Generate dynamic Bakong KHQR for the exact order total + store its MD5.
-    //    No payment verification call is made during checkout creation.
     const qrResult = await generateBakongKhqr({ tranId, amount: totalAmount });
     const bakongDeeplink = await generateBakongDeeplink(qrResult.qrString);
     const expiresAtIso = new Date(qrResult.expiresAt).toISOString();
 
-    // 6. Insert PENDING order awaiting manual payment proof / admin approval.
-    const { data: createdOrder, error: orderError } = await supabaseAdmin
+    // Cancel changed/expired pending orders before creating the replacement.
+    for (const { order: oldOrder, reason } of ordersToCancel) {
+      try {
+        await cancelPendingOrder(oldOrder.id, reason);
+      } catch (cancelError) {
+        console.warn('Could not cancel stale pending order:', cancelError);
+      }
+    }
+
+    // 7. Insert PENDING order awaiting manual payment proof / admin approval.
+    const orderPayload: Record<string, unknown> = {
+      tran_id: tranId,
+      user_id: req.user?.id || null,
+      customer_name,
+      customer_phone,
+      customer_email: customerEmail,
+      shipping_address,
+      shipping_lat: hasCoords ? lat : null,
+      shipping_lng: hasCoords ? lng : null,
+      map_url: cleanMapUrl,
+      shipping_fee: shippingFee,
+      total_amount: totalAmount,
+      currency: 'USD',
+      payment_status: 'PENDING',
+      payment_provider: 'BAKONG_KHQR',
+      payment_md5: qrResult.md5,
+      order_status: 'PENDING_VERIFICATION',
+    };
+    if (pendingSchemaAvailable) {
+      orderPayload.cart_signature = cartSignature;
+      orderPayload.khqr_string = qrResult.qrString;
+      orderPayload.khqr_md5 = qrResult.md5;
+      orderPayload.expires_at = expiresAtIso;
+      if (bakongDeeplink) orderPayload.khqr_deeplink = bakongDeeplink;
+    }
+
+    let { data: createdOrder, error: orderError } = await supabaseAdmin
       .from('orders')
-      .insert({
-        tran_id: tranId,
-        user_id: req.user?.id || null,
-        customer_name,
-        customer_phone,
-        shipping_address,
-        shipping_lat: hasCoords ? lat : null,
-        shipping_lng: hasCoords ? lng : null,
-        map_url: cleanMapUrl,
-        shipping_fee: shippingFee,
-        total_amount: totalAmount,
-        currency: 'USD',
-        payment_status: 'PENDING',
-        payment_provider: 'BAKONG_KHQR',
-        payment_md5: qrResult.md5,
-        order_status: 'PENDING_VERIFICATION',
-      })
+      .insert(orderPayload)
       .select('id, tran_id')
       .single();
+
+    // Keep checkout working if the optional customer_email migration has not
+    // been applied yet. The email will simply be omitted until it is applied.
+    if (orderError && /customer_email/i.test(orderError.message || '')) {
+      delete orderPayload.customer_email;
+      const retry = await supabaseAdmin
+        .from('orders')
+        .insert(orderPayload)
+        .select('id, tran_id')
+        .single();
+      createdOrder = retry.data;
+      orderError = retry.error;
+    }
+
+    // Keep legacy databases functional until the pending-order KHQR migration
+    // is applied; reuse is simply disabled until then.
+    if (
+      orderError &&
+      /cart_signature|khqr_string|khqr_md5|khqr_deeplink|expires_at/i.test(
+        orderError.message || ''
+      )
+    ) {
+      delete orderPayload.cart_signature;
+      delete orderPayload.khqr_string;
+      delete orderPayload.khqr_md5;
+      delete orderPayload.khqr_deeplink;
+      delete orderPayload.expires_at;
+      pendingSchemaAvailable = false;
+      const retry = await supabaseAdmin
+        .from('orders')
+        .insert(orderPayload)
+        .select('id, tran_id')
+        .single();
+      createdOrder = retry.data;
+      orderError = retry.error;
+    }
 
     if (orderError || !createdOrder) {
       const msg = orderError?.message || 'Failed to create order record';
@@ -174,7 +364,7 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
       throw new Error(msg);
     }
 
-    // 7. Insert order_items snapshots
+    // 8. Insert order_items snapshots
     const itemsWithOrderId = orderItemsToInsert.map((item) => ({
       ...item,
       order_id: createdOrder.id,
@@ -195,6 +385,11 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
       stage: 'PENDING',
     });
 
+    const remainingSeconds = Math.max(
+      0,
+      Math.ceil((qrResult.expiresAt - Date.now()) / 1000)
+    );
+
     return res.status(201).json({
       success: true,
       data: {
@@ -214,13 +409,146 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
         qr_string: qrResult.qrString,
         qr_payload: qrResult.qrString,
         md5: qrResult.md5,
+        khqr_md5: qrResult.md5,
         bakong_deeplink: bakongDeeplink,
         expiresAt: expiresAtIso,
         expires_at: expiresAtIso,
+        remaining_seconds: remainingSeconds,
+        remainingSeconds,
+        reused: false,
       },
     });
   } catch (err: any) {
     console.error('Checkout creation error:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+export async function getPendingCheckout(req: AuthenticatedRequest, res: Response) {
+  try {
+    const tranId = String(req.query?.tran_id ?? req.query?.tranId ?? '').trim();
+    const userId = req.user?.id || null;
+    let order: PendingOrderRow | null = null;
+
+    try {
+      if (tranId) {
+        const candidate = await findPendingOrderByTranId(tranId);
+        if (candidate && (!candidate.user_id || candidate.user_id === userId)) {
+          order = candidate;
+        }
+      }
+      if (!order && userId) {
+        const orders = await listPendingOrdersForUser(userId);
+        const nowMs = Date.now();
+        order =
+          orders.find(
+            (entry) => getPendingOrderExpiresMs(entry) > nowMs && Boolean(entry.khqr_string)
+          ) || null;
+      }
+    } catch (err) {
+      if (isMissingPendingOrderSchemaError(err)) {
+        return res.json({ success: true, data: null });
+      }
+      throw err;
+    }
+
+    if (!order) {
+      return res.json({ success: true, data: null });
+    }
+
+    const session = await buildPendingCheckoutResponse(order, { reused: true });
+    if (!session || session.remaining_seconds <= 0) {
+      return res.json({ success: true, data: null });
+    }
+    return res.json({ success: true, data: session });
+  } catch (err: any) {
+    console.error('Get pending checkout error:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+export async function cancelPendingCheckout(req: AuthenticatedRequest, res: Response) {
+  try {
+    const tranId = String(req.body?.tran_id ?? req.body?.tranId ?? '').trim();
+    const userId = req.user?.id || null;
+    let order: PendingOrderRow | null = null;
+
+    try {
+      if (tranId) {
+        const candidate = await findPendingOrderByTranId(tranId);
+        if (candidate) {
+          if (candidate.user_id && candidate.user_id !== userId) {
+            return res.status(403).json({ success: false, message: 'Not allowed to cancel this order' });
+          }
+          order = candidate;
+        } else {
+          const { data: existing } = await supabaseAdmin
+            .from('orders')
+            .select('tran_id, payment_status, order_status')
+            .eq('tran_id', tranId)
+            .maybeSingle();
+          if (existing?.payment_status === 'PAID') {
+            return res.status(409).json({
+              success: false,
+              message: 'This order has already been paid.',
+            });
+          }
+          if (existing?.order_status === 'CANCELLED') {
+            return res.json({
+              success: true,
+              data: {
+                tran_id: tranId,
+                payment_status: existing.payment_status,
+                order_status: 'CANCELLED',
+                cancelled: false,
+              },
+            });
+          }
+          return res.status(404).json({
+            success: false,
+            message: 'Pending order not found',
+          });
+        }
+      } else if (userId) {
+        const orders = await listPendingOrdersForUser(userId);
+        order = orders[0] || null;
+      }
+    } catch (err) {
+      if (isMissingPendingOrderSchemaError(err)) {
+        return res.status(404).json({ success: false, message: 'Pending order not found' });
+      }
+      throw err;
+    }
+
+    if (!order) {
+      return res.status(400).json({
+        success: false,
+        message: 'tran_id is required to cancel a guest pending order',
+      });
+    }
+    if (order.user_id && order.user_id !== userId) {
+      return res.status(403).json({ success: false, message: 'Not allowed to cancel this order' });
+    }
+
+    const result = await cancelPendingOrder(order.id, 'USER_CANCELLED');
+    if (!result.cancelled) {
+      return res.status(409).json({
+        success: false,
+        message: 'This order can no longer be cancelled.',
+      });
+    }
+
+    return res.json({
+      success: true,
+      data: {
+        tran_id: order.tran_id,
+        payment_status: 'FAILED',
+        order_status: 'CANCELLED',
+        cancelled: true,
+      },
+    });
+  } catch (err: any) {
+    console.error('Cancel pending checkout error:', err);
     return res.status(500).json({ success: false, message: err.message });
   }
 }

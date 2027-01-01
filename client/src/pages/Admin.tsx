@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { normalizeRole, type AppRole } from '../lib/roles';
+import { getUserDisplayName } from '../lib/identity';
 import { AdminSection } from './admin/types';
 import { OverviewSection } from './admin/OverviewSection';
 import { StockSection } from './admin/StockSection';
@@ -185,7 +186,9 @@ export const Admin: React.FC = () => {
           <p className="mt-2 text-sm leading-relaxed text-stone-600">
             {t('auth.adminAccessDeniedBody')}
           </p>
-          <p className="mt-3 text-xs font-semibold text-stone-500">{user.email}</p>
+          <p className="mt-3 text-xs font-semibold text-stone-500">
+            {getUserDisplayName(user)}
+          </p>
           <div className="mt-6 flex flex-col gap-2">
             <button
               type="button"
@@ -278,7 +281,7 @@ export const Admin: React.FC = () => {
                     <UserRound className="h-4 w-4" />
                   </span>
                   <span className="truncate text-xs font-extrabold text-brand-black">
-                    {user.user_metadata?.full_name || user.email}
+                    {getUserDisplayName(user)}
                   </span>
                 </Link>
                 <button
