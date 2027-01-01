@@ -666,11 +666,11 @@ export const Home: React.FC = () => {
             </h2>
           </div>
 
-          <div className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto py-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 md:grid-cols-3">
+          <div className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 md:grid-cols-3">
             {WHY_RUN_ITEMS.map((item) => (
               <article
                 key={item.titleKey}
-                className="relative flex min-h-[260px] w-[78vw] max-w-[320px] shrink-0 snap-start flex-col justify-end overflow-hidden rounded-3xl bg-brand-black p-6 text-white sm:min-h-[300px] sm:w-auto sm:max-w-none"
+                className="relative flex min-h-[260px] w-[82vw] max-w-[300px] shrink-0 snap-start flex-col justify-end overflow-hidden rounded-3xl bg-brand-black p-5 text-white sm:min-h-[300px] sm:w-auto sm:max-w-none sm:p-6"
               >
                 <img
                   src={item.image}
@@ -680,14 +680,14 @@ export const Home: React.FC = () => {
                 />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 "
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent"
                 />
 
                 <div className="relative z-10">
-                  <h3 className="text-xl font-black tracking-tight text-white">
+                  <h3 className="text-lg font-black tracking-tight text-white sm:text-xl">
                     {t(item.titleKey)}
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-stone-200">
+                  <p className="mt-1.5 text-sm leading-relaxed text-stone-200">
                     {t(item.bodyKey)}
                   </p>
                 </div>
@@ -731,7 +731,6 @@ export const Home: React.FC = () => {
           ))}
         </div>
       </section>
-
 
       {/* 5. Mid-page promo banner */}
       <section className="w-full px-4 pb-14 sm:px-6 sm:pb-16 lg:px-10 lg:pb-20 xl:px-16">
@@ -798,7 +797,9 @@ export const Home: React.FC = () => {
                         key={slide.id}
                         aria-hidden={!active}
                         className={`absolute inset-0 transition-opacity duration-700 ease-out ${
-                          active ? "opacity-100" : "pointer-events-none opacity-0"
+                          active
+                            ? "opacity-100"
+                            : "pointer-events-none opacity-0"
                         }`}
                       >
                         <img
@@ -899,7 +900,6 @@ export const Home: React.FC = () => {
         </div>
       </section>
 
-      
       <Footer />
     </div>
   );

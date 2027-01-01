@@ -18,7 +18,7 @@ interface KitHotspot {
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
 const HOTSPOTS: KitHotspot[] = [
-{
+  {
     id: "sun-glasses",
     label: "Sun Glasses",
     productId: "",
@@ -116,7 +116,7 @@ function formatBasePrice(product: Product): string {
 
 function resolveMatchedVariant(
   product: Product,
-  variantId?: string
+  variantId?: string,
 ): ProductVariant | null {
   const variants = product.variants ?? [];
   if (variants.length === 0) return null;
@@ -131,7 +131,7 @@ function resolveMatchedVariant(
 
 function buildVariantHref(
   product: Product,
-  variant: ProductVariant | null
+  variant: ProductVariant | null,
 ): string {
   const base = `/product/${encodeURIComponent(product.id)}`;
   if (!variant) return base;
@@ -144,11 +144,11 @@ function buildVariantHref(
 
 function resolveProductImage(
   product: Product,
-  variant: ProductVariant | null
+  variant: ProductVariant | null,
 ): string | undefined {
   if (variant?.color) {
     const colorMatch = product.color_images?.find(
-      (c) => c.color.toLowerCase() === variant.color.toLowerCase()
+      (c) => c.color.toLowerCase() === variant.color.toLowerCase(),
     );
     if (colorMatch?.image_url) return colorMatch.image_url;
   }
@@ -163,19 +163,21 @@ export function RunnerKitSection({
   imageSrc = "./home/runners-kit.png",
 }: RunnerKitSectionProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [productsById, setProductsById] = useState<Record<string, Product | null>>({});
+  const [productsById, setProductsById] = useState<
+    Record<string, Product | null>
+  >({});
   const [loadingIds, setLoadingIds] = useState<Record<string, boolean>>({});
 
   const productIds = useMemo(
     () =>
       Array.from(
         new Set(
-          HOTSPOTS.map((s) => s.productId?.trim()).filter(
-            (id): id is string => Boolean(id)
-          )
-        )
+          HOTSPOTS.map((s) => s.productId?.trim()).filter((id): id is string =>
+            Boolean(id),
+          ),
+        ),
       ),
-    []
+    [],
   );
   const { t } = useLanguage();
 
@@ -197,8 +199,10 @@ export function RunnerKitSection({
             const res = await fetch(url, { signal: controller.signal });
             if (!res.ok) return [id, null] as const;
             const json = await res.json();
-            const product: Product | null = json?.data ?? json?.product ?? json ?? null;
-            if (!product || typeof product !== "object") return [id, null] as const;
+            const product: Product | null =
+              json?.data ?? json?.product ?? json ?? null;
+            if (!product || typeof product !== "object")
+              return [id, null] as const;
             return [id, { ...product, id: String(product.id || id) }] as const;
           } catch {
             return [id, null] as const;
@@ -207,7 +211,7 @@ export function RunnerKitSection({
               setLoadingIds((prev) => ({ ...prev, [id]: false }));
             }
           }
-        })
+        }),
       );
 
       if (cancelled) return;
@@ -232,16 +236,16 @@ export function RunnerKitSection({
   return (
     <section
       aria-labelledby="kit-section-heading"
-      className="mx-auto w-full min-w-[20rem] max-w-[120rem] px-3 py-10 sm:px-6"
+      className="mx-auto w-full min-w-[20rem] max-w-[120rem] px-3 py-2 sm:py-8 lg:py-10 sm:px-6"
     >
       <div className="overflow-hidden rounded-2xl">
         {/* Header */}
-        <div className="px-3 pt-6 text-center sm:px-8 sm:pt-8">
+        <div className="px-2 text-center sm:px-8 sm:pt-8">
           <h2
             id="kit-section-heading"
-            className="text-3xl font-black tracking-tight text-brand-black sm:text-5xl lg:text-6xl uppercase"
+            className="text-4xl font-black tracking-tight text-brand-black sm:text-5xl lg:text-6xl uppercase"
           >
-            {t('home.GearUp')}
+            {t("home.GearUp")}
           </h2>
         </div>
 
@@ -284,17 +288,19 @@ export function RunnerKitSection({
             {HOTSPOTS.map((spot) => {
               const isHighlighted = activeId === spot.id;
               const id = spot.productId?.trim() || "";
-              const isLoading = id ? Boolean(loadingIds[id]) && !(id in productsById) : false;
-              const product = id ? productsById[id] ?? null : null;
+              const isLoading = id
+                ? Boolean(loadingIds[id]) && !(id in productsById)
+                : false;
+              const product = id ? (productsById[id] ?? null) : null;
               const hasVariantFilter = Boolean(spot.variantId?.trim());
               const matchedVariant = product
                 ? resolveMatchedVariant(product, spot.variantId)
                 : null;
               const isAvailable = Boolean(
                 id &&
-                  product &&
-                  product.is_active !== false &&
-                  (!hasVariantFilter || matchedVariant)
+                product &&
+                product.is_active !== false &&
+                (!hasVariantFilter || matchedVariant),
               );
 
               const href =
@@ -314,10 +320,11 @@ export function RunnerKitSection({
               const displayColor =
                 isAvailable && matchedVariant?.color
                   ? matchedVariant.color
-                  : product?.color_images?.[0]?.color ?? "—";
+                  : (product?.color_images?.[0]?.color ?? "—");
               const displaySize =
                 isAvailable && matchedVariant?.size ? matchedVariant.size : "—";
-              const displayPrice = isAvailable && product ? formatBasePrice(product) : "";
+              const displayPrice =
+                isAvailable && product ? formatBasePrice(product) : "";
               const displayImage =
                 isAvailable && product
                   ? resolveProductImage(product, matchedVariant)
@@ -419,7 +426,10 @@ export function RunnerKitSection({
                       state={navState}
                       onFocus={() => setActiveId(spot.id)}
                       onBlur={() => setActiveId(null)}
-                      style={{ left: `${spot.card.x}%`, top: `${spot.card.y}%` }}
+                      style={{
+                        left: `${spot.card.x}%`,
+                        top: `${spot.card.y}%`,
+                      }}
                       className={`absolute z-20 w-60 -translate-y-1/2 overflow-hidden rounded-xl border border-stone-200 bg-white/95 p-2.5 text-left shadow-xl backdrop-blur transition-all duration-200 hover:border-brand-black ${
                         spot.align === "left" ? "-translate-x-full" : ""
                       } ${
@@ -432,7 +442,10 @@ export function RunnerKitSection({
                     </Link>
                   ) : (
                     <div
-                      style={{ left: `${spot.card.x}%`, top: `${spot.card.y}%` }}
+                      style={{
+                        left: `${spot.card.x}%`,
+                        top: `${spot.card.y}%`,
+                      }}
                       className={`absolute z-20 w-60 -translate-y-1/2 overflow-hidden rounded-xl border border-stone-200 bg-white/95 p-2.5 text-left shadow-xl backdrop-blur transition-all duration-200 ${
                         spot.align === "left" ? "-translate-x-full" : ""
                       } ${
@@ -454,16 +467,16 @@ export function RunnerKitSection({
         <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto border-t border-stone-200/80 bg-white/80 p-3 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden">
           {HOTSPOTS.map((spot) => {
             const id = spot.productId?.trim() || "";
-            const product = id ? productsById[id] ?? null : null;
+            const product = id ? (productsById[id] ?? null) : null;
             const hasVariantFilter = Boolean(spot.variantId?.trim());
             const matchedVariant = product
               ? resolveMatchedVariant(product, spot.variantId)
               : null;
             const isAvailable = Boolean(
               id &&
-                product &&
-                product.is_active !== false &&
-                (!hasVariantFilter || matchedVariant)
+              product &&
+              product.is_active !== false &&
+              (!hasVariantFilter || matchedVariant),
             );
 
             if (!isAvailable || !product) {
@@ -493,10 +506,7 @@ export function RunnerKitSection({
               : undefined;
             const displayImage = resolveProductImage(product, matchedVariant);
             const displayPrice = formatBasePrice(product);
-            const accessoryLine = [
-              matchedVariant?.color,
-              matchedVariant?.size,
-            ]
+            const accessoryLine = [matchedVariant?.color, matchedVariant?.size]
               .filter(Boolean)
               .join(" · ");
 

@@ -286,312 +286,277 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
   return (
     <div className={wrapperClass}>
       {backButton}
-      <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
-        <div className={`border-b p-6 ${headerTone}`}>
-          <div className="flex items-start gap-3.5">
-            {paid ? (
-              <CheckCircle2 className="mt-0.5 h-8 w-8 shrink-0 text-emerald-600" />
-            ) : underReview ? (
-              <FileCheck2 className="mt-0.5 h-8 w-8 shrink-0 text-sky-600" />
-            ) : failed || cancelled ? (
-              <XCircle className="mt-0.5 h-8 w-8 shrink-0 text-red-600" />
-            ) : (
-              <Clock className="mt-0.5 h-8 w-8 shrink-0 text-amber-500" />
-            )}
-            <div className="min-w-0 flex-1">
-              <h1 className="text-xl font-black leading-snug text-brand-black sm:text-2xl">
-                {headline}
-              </h1>
-              <p className="mt-1.5 text-sm leading-relaxed text-stone-600">
-                {body}
-              </p>
 
-              {checkNotice && (
-                <div
-                  className={`mt-2 rounded-lg px-3 py-2 text-xs font-semibold leading-relaxed ${noticeClass}`}
-                  role="status"
-                >
-                  {checkNotice.text}
-                </div>
+      <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm divide-y divide-stone-100">
+        {/* Header: Status + Primary Action */}
+        <div className={`p-5 ${headerTone}`}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              {paid ? (
+                <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
+              ) : underReview ? (
+                <FileCheck2 className="mt-0.5 h-6 w-6 shrink-0 text-sky-600" />
+              ) : failed || cancelled ? (
+                <XCircle className="mt-0.5 h-6 w-6 shrink-0 text-red-600" />
+              ) : (
+                <Clock className="mt-0.5 h-6 w-6 shrink-0 text-amber-500" />
               )}
+              <div className="min-w-0">
+                <h1 className="text-lg font-black leading-tight text-brand-black">
+                  {headline}
+                </h1>
+                <p className="mt-0.5 text-xs text-stone-600 line-clamp-2">
+                  {body}
+                </p>
+              </div>
+            </div>
 
+            {!paid && !cancelled && (
+              <button
+                type="button"
+                onClick={() => setProofOpen(true)}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand-black px-4 py-2 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                {proofActionLabel}
+              </button>
+            )}
+          </div>
 
-              {!paid && !cancelled && (
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setProofOpen(true)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-black px-4 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
-                  >
-                    <Upload className="h-3.5 w-3.5" />
-                    {proofActionLabel}
-                  </button>
-                </div>
+          {checkNotice && (
+            <div
+              className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${noticeClass}`}
+              role="status"
+            >
+              {checkNotice.text}
+            </div>
+          )}
+        </div>
+
+        {/* Fulfillment Timeline (Paid orders only) */}
+        {paid && (
+          <div className="p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className={`text-xs font-black uppercase tracking-wider ${
+                  cancelled ? "text-red-700" : "text-brand-black"
+                }`}
+              >
+                {t(statusCopy.titleKey)}
+              </span>
+              {!cancelled && currentStepIndex >= 0 && (
+                <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-bold text-stone-700">
+                  {currentStepIndex + 1}/{ORDER_TIMELINE.length}
+                </span>
               )}
             </div>
+
+            {!cancelled && (
+              <ol
+                className="mt-4 grid grid-cols-4 gap-1.5"
+                aria-label={t("order.timelineLabel")}
+              >
+                {ORDER_TIMELINE.map((status, index) => {
+                  const stepCopy = ORDER_STATUS_COPY[status];
+                  const reached = currentStepIndex >= index;
+                  const isCurrent = currentStepIndex === index;
+                  return (
+                    <li key={status} className="min-w-0">
+                      <div className="flex items-center">
+                        <span
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-black ${
+                            reached
+                              ? "bg-brand-black text-brand-volt"
+                              : "bg-stone-100 text-stone-400"
+                          } ${isCurrent ? "ring-4 ring-brand-volt/30" : ""}`}
+                        >
+                          {reached ? <Check className="h-3 w-3" /> : index + 1}
+                        </span>
+                        {index < ORDER_TIMELINE.length - 1 && (
+                          <span
+                            className={`ml-1 h-0.5 flex-1 rounded ${
+                              currentStepIndex > index
+                                ? "bg-brand-black"
+                                : "bg-stone-200"
+                            }`}
+                          />
+                        )}
+                      </div>
+                      <p
+                        className={`mt-1.5 truncate text-[10px] font-bold ${
+                          isCurrent
+                            ? "text-brand-orange"
+                            : reached
+                              ? "text-brand-black"
+                              : "text-stone-400"
+                        }`}
+                      >
+                        {t(stepCopy.titleKey)}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </div>
+        )}
+
+        {/* Customer & Delivery */}
+        <div className="grid grid-cols-1 gap-4 p-5 text-xs sm:grid-cols-2">
+          <div>
+            <span className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400">
+              {t("order.customer")}
+            </span>
+            <span className="mt-1 block font-bold text-stone-900">
+              {order.customer_name}
+            </span>
+          </div>
+
+          <div>
+            <span className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400">
+              {t("order.delivery")}
+            </span>
+            <span className="mt-1 block font-semibold text-stone-800">
+              {order.shipping_address}
+            </span>
+            {safeMapUrl && (
+              <a
+                href={safeMapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1 inline-flex items-center gap-1 font-bold text-[#005D7E] hover:underline"
+              >
+                <MapPin className="h-3 w-3" />
+                {t("order.openInGoogleMaps")}
+                <ExternalLink className="h-2.5 w-2.5" />
+              </a>
+            )}
           </div>
         </div>
 
-        <div className="space-y-6 p-6">
-          <div className="space-y-3 rounded-xl bg-stone-50 p-4 text-sm">
-            <div className="flex justify-between gap-4">
-              <span className="shrink-0 text-stone-500">
-                {t("order.customer")}
-              </span>
-              <span className="text-right font-semibold">
-                {order.customer_name}
+        {/* Payment Proof (only when relevant) */}
+        {(hasProofData || !paid) && (
+          <div className="p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-black uppercase tracking-wider text-stone-500">
+                {t("order.paymentProof")}
+              </h2>
+              <span className="text-xs font-black text-brand-black">
+                {formatAmount(Number(order.total_amount || 0), currency)}
               </span>
             </div>
-            <div className="flex justify-between gap-4">
-              <span className="shrink-0 text-stone-500">
-                {t("order.delivery")}
-              </span>
-              <div className="text-right">
-                <span className="block font-semibold">
-                  {order.shipping_address}
-                </span>
-                {safeMapUrl && (
+
+            {hasProofData ? (
+              <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start">
+                {order.payment_proof_url && (
                   <a
-                    href={safeMapUrl}
+                    href={order.payment_proof_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[#005D7E] hover:underline"
+                    className="shrink-0 overflow-hidden rounded-xl border border-stone-200 bg-stone-50"
                   >
-                    <MapPin className="h-3.5 w-3.5" />
-                    {t("order.openInGoogleMaps")}
-                    <ExternalLink className="h-3 w-3" />
+                    <img
+                      src={order.payment_proof_url}
+                      alt={t("proof.screenshotPreviewAlt")}
+                      className="h-24 w-24 object-cover"
+                    />
                   </a>
                 )}
-              </div>
-            </div>
-            <div className="flex justify-between gap-4">
-              <span className="shrink-0 text-stone-500">
-                {t("order.fulfillmentStatus")}
-              </span>
-              <span className="text-right font-bold text-brand-orange">
-                {t(statusCopy.titleKey)}
-              </span>
-            </div>
-          </div>
 
-          {(hasProofData || !paid) && (
-            <div className="rounded-2xl border border-stone-200 bg-white p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-black text-brand-black">
-                  {t("order.paymentProof")}
-                </h2>
-                <span className="text-xs font-bold text-stone-600">
-                  {t("order.expectedAmount")}:{" "}
-                  <span className="text-brand-black">
-                    {formatAmount(Number(order.total_amount || 0), currency)}
-                  </span>
-                </span>
-              </div>
-
-              {hasProofData ? (
-                <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                <dl className="grid flex-1 grid-cols-2 gap-x-4 gap-y-2 text-xs">
                   {order.payment_reference && (
-                    <div className="sm:col-span-2">
-                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                    <div className="col-span-2">
+                      <dt className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
                         {t("order.paymentReference")}
                       </dt>
-                      <dd className="mt-0.5 break-all font-mono text-xs font-bold text-stone-800">
+                      <dd className="break-all font-mono font-bold text-stone-800">
                         {order.payment_reference}
-                      </dd>
-                    </div>
-                  )}
-                  {order.payment_submitted_at && (
-                    <div>
-                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                        {t("order.submittedAt")}
-                      </dt>
-                      <dd className="mt-0.5 text-xs font-semibold text-stone-700">
-                        {new Date(order.payment_submitted_at).toLocaleString()}
                       </dd>
                     </div>
                   )}
                   {order.payment_payer_name && (
                     <div>
-                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                      <dt className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
                         {t("order.payerName")}
                       </dt>
-                      <dd className="mt-0.5 text-xs font-semibold text-stone-700">
+                      <dd className="font-semibold text-stone-700">
                         {order.payment_payer_name}
                       </dd>
                     </div>
                   )}
+                  {order.payment_submitted_at && (
+                    <div>
+                      <dt className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                        {t("order.submittedAt")}
+                      </dt>
+                      <dd className="font-semibold text-stone-700">
+                        {new Date(order.payment_submitted_at).toLocaleString()}
+                      </dd>
+                    </div>
+                  )}
                   {order.payment_bank_note && (
-                    <div className="sm:col-span-2">
-                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                    <div className="col-span-2">
+                      <dt className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
                         {t("order.bankNote")}
                       </dt>
-                      <dd className="mt-0.5 whitespace-pre-wrap text-xs font-semibold text-stone-700">
+                      <dd className="font-semibold text-stone-700">
                         {order.payment_bank_note}
                       </dd>
                     </div>
                   )}
                   {order.payment_rejection_reason && (needsProof || failed) && (
-                    <div className="sm:col-span-2 rounded-xl bg-amber-50 p-3">
-                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">
-                        {t("order.reviewerNote")}
-                      </dt>
-                      <dd className="mt-1 whitespace-pre-wrap text-xs font-semibold text-amber-900">
-                        {order.payment_rejection_reason}
-                      </dd>
-                    </div>
-                  )}
-                  {order.payment_proof_url && (
-                    <div className="sm:col-span-2">
-                      <dt className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                        {t("order.screenshot")}
-                      </dt>
-                      <dd>
-                        <a
-                          href={order.payment_proof_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-block overflow-hidden rounded-xl border border-stone-200 bg-stone-50"
-                        >
-                          <img
-                            src={order.payment_proof_url}
-                            alt={t("proof.screenshotPreviewAlt")}
-                            className="max-h-56 max-w-full object-contain"
-                          />
-                        </a>
-                      </dd>
+                    <div className="col-span-2 rounded-lg bg-amber-50 px-3 py-2 text-amber-900">
+                      <span className="font-extrabold">
+                        {t("order.reviewerNote")}:{" "}
+                      </span>
+                      {order.payment_rejection_reason}
                     </div>
                   )}
                 </dl>
-              ) : (
-                <p className="mt-2 text-xs text-stone-500">
-                  {t("order.noPaymentProofYet")}
-                </p>
-              )}
-            </div>
-          )}
-
-          {paid && (
-            <div
-              className={`rounded-2xl border p-5 ${
-                cancelled
-                  ? "border-red-200 bg-red-50/60"
-                  : "border-stone-200 bg-white"
-              }`}
-            >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                    {t("order.statusHeading")}
-                  </div>
-                  <h2
-                    className={`mt-1 text-lg font-black ${
-                      cancelled ? "text-red-700" : "text-brand-black"
-                    }`}
-                  >
-                    {t(statusCopy.titleKey)}
-                  </h2>
-                </div>
-                {!cancelled && currentStepIndex >= 0 && (
-                  <span className="rounded-full bg-brand-volt/20 px-2.5 py-1 text-[11px] font-extrabold text-brand-black">
-                    {currentStepIndex + 1} / {ORDER_TIMELINE.length}
-                  </span>
-                )}
               </div>
-              <p className="mt-1.5 text-sm leading-relaxed text-stone-600">
-                {t(statusCopy.messageKey)}
+            ) : (
+              <p className="mt-1.5 text-xs text-stone-500">
+                {t("order.noPaymentProofYet")}
               </p>
+            )}
+          </div>
+        )}
 
-              {!cancelled && (
-                <ol
-                  className="mt-5 grid grid-cols-4 gap-2"
-                  aria-label={t("order.timelineLabel")}
-                >
-                  {ORDER_TIMELINE.map((status, index) => {
-                    const stepCopy = ORDER_STATUS_COPY[status];
-                    const reached = currentStepIndex >= index;
-                    const isCurrent = currentStepIndex === index;
-                    return (
-                      <li key={status} className="min-w-0">
-                        <div className="flex items-center">
-                          <span
-                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-black ${
-                              reached
-                                ? "bg-brand-black text-brand-volt"
-                                : "bg-stone-100 text-stone-400"
-                            } ${isCurrent ? "ring-4 ring-brand-volt/30" : ""}`}
-                          >
-                            {reached ? (
-                              <Check className="h-3.5 w-3.5" />
-                            ) : (
-                              index + 1
-                            )}
-                          </span>
-                          {index < ORDER_TIMELINE.length - 1 && (
-                            <span
-                              className={`ml-1 h-0.5 flex-1 rounded ${
-                                currentStepIndex > index
-                                  ? "bg-brand-black"
-                                  : "bg-stone-200"
-                              }`}
-                            />
-                          )}
-                        </div>
-                        <p
-                          className={`mt-2 text-[11px] font-bold leading-snug ${
-                            isCurrent
-                              ? "text-brand-orange"
-                              : reached
-                                ? "text-brand-black"
-                                : "text-stone-400"
-                          }`}
-                        >
-                          {t(stepCopy.titleKey)}
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
-            </div>
-          )}
-
-          <div>
-            <h2 className="text-sm font-black text-brand-black">
-              {t("order.orderSummary")}
-            </h2>
-            <div className="mt-3 space-y-2.5">
-              {(order.items || []).map((item) => (
-                <div
-                  key={item.id}
-                  className="flex justify-between gap-3 text-xs"
-                >
-                  <span className="text-stone-700">
-                    {item.quantity}x {item.product_name_snapshot} (
-                    {localizeVariantSnapshot(item.variant_snapshot)})
+        {/* Order Summary */}
+        <div className="p-5">
+          <div className="space-y-2 text-xs">
+            {(order.items || []).map((item) => (
+              <div key={item.id} className="flex justify-between gap-3">
+                <span className="truncate text-stone-700">
+                  <span className="font-bold text-stone-900">
+                    {item.quantity}×
+                  </span>{" "}
+                  {item.product_name_snapshot}{" "}
+                  <span className="text-stone-400">
+                    ({localizeVariantSnapshot(item.variant_snapshot)})
                   </span>
-                  <span className="shrink-0 font-bold">
-                    ${(Number(item.unit_price || 0) * item.quantity).toFixed(2)}
-                  </span>
-                </div>
-              ))}
-              <div className="flex justify-between border-t border-stone-200 pt-3 text-sm font-black">
-                <span>{paid ? t("order.totalPaid") : t("order.total")}</span>
-                <span>
-                  {formatAmount(Number(order.total_amount || 0), currency)}
+                </span>
+                <span className="shrink-0 font-bold text-stone-900">
+                  ${(Number(item.unit_price || 0) * item.quantity).toFixed(2)}
                 </span>
               </div>
-            </div>
+            ))}
+          </div>
+
+          <div className="mt-3 flex items-center justify-between border-t border-stone-100 pt-3 text-sm font-black">
+            <span>{paid ? t("order.totalPaid") : t("order.total")}</span>
+            <span>
+              {formatAmount(Number(order.total_amount || 0), currency)}
+            </span>
           </div>
 
           {!embedded && (
-            <div>
-              <Link
-                to="/catalog"
-                className="inline-block rounded-xl bg-brand-black px-5 py-2.5 text-xs font-bold text-brand-volt transition hover:bg-brand-slate"
-              >
-                {t("order.continueShopping")}
-              </Link>
-            </div>
+            <Link
+              to="/catalog"
+              className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-brand-black px-5 py-2.5 text-xs font-bold text-brand-volt transition hover:bg-brand-slate sm:w-auto"
+            >
+              {t("order.continueShopping")}
+            </Link>
           )}
         </div>
       </div>

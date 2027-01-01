@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from "react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Check,
   Copy,
@@ -14,14 +14,14 @@ import {
   Trash2,
   UserCircle2,
   X,
-} from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { useLanguage } from '../context/LanguageContext';
-import { api } from '../services/api';
-import { useCartStore } from '../store/cartStore';
-import { OrderRecord, UserAddress } from '../types';
-import { ORDER_STATUS_COPY } from '../i18n/orderStatus';
-import { OrderConfirmation } from './OrderConfirmation';
+} from "lucide-react";
+import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
+import { api } from "../services/api";
+import { useCartStore } from "../store/cartStore";
+import { OrderRecord, UserAddress } from "../types";
+import { ORDER_STATUS_COPY } from "../i18n/orderStatus";
+import { OrderConfirmation } from "./OrderConfirmation";
 import {
   TELEGRAM_USER_FALLBACK,
   getUserDisplayName,
@@ -29,9 +29,9 @@ import {
   getUserSafeAuthEmail,
   getUserTelegramIdentity,
   normalizeRealEmail,
-} from '../lib/identity';
+} from "../lib/identity";
 
-type AccountTab = 'profile' | 'orders' | 'addresses';
+type AccountTab = "profile" | "orders" | "addresses";
 
 interface AddressDraft {
   id: string | null;
@@ -47,47 +47,58 @@ interface AddressDraft {
 const readMetadataAddresses = (value: unknown): UserAddress[] => {
   if (!Array.isArray(value)) return [];
   return value
-    .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
+    .filter(
+      (entry): entry is Record<string, unknown> =>
+        Boolean(entry) && typeof entry === "object",
+    )
     .map((entry, index) => ({
       id: String(entry.id || `address-${index + 1}`),
-      label: String(entry.label || 'Home'),
-      recipient_name: String(entry.recipient_name || ''),
-      phone: String(entry.phone || ''),
-      address: String(entry.address || ''),
-      city: String(entry.city || ''),
-      notes: String(entry.notes || ''),
+      label: String(entry.label || "Home"),
+      recipient_name: String(entry.recipient_name || ""),
+      phone: String(entry.phone || ""),
+      address: String(entry.address || ""),
+      city: String(entry.city || ""),
+      notes: String(entry.notes || ""),
       is_default: Boolean(entry.is_default),
     }))
     .filter((entry) => Boolean(entry.address.trim()));
 };
 
 const createAddressId = () =>
-  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
     ? crypto.randomUUID()
     : `addr-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 const PAYMENT_STATUS_KEYS = {
-  PENDING: 'account.payment.PENDING',
-  PENDING_VERIFICATION: 'account.payment.PENDING_VERIFICATION',
-  SUBMITTED_FOR_REVIEW: 'account.payment.SUBMITTED_FOR_REVIEW',
-  NEEDS_PROOF: 'account.payment.NEEDS_PROOF',
-  PAID: 'account.payment.PAID',
-  FAILED: 'account.payment.FAILED',
+  PENDING: "account.payment.PENDING",
+  PENDING_VERIFICATION: "account.payment.PENDING_VERIFICATION",
+  SUBMITTED_FOR_REVIEW: "account.payment.SUBMITTED_FOR_REVIEW",
+  NEEDS_PROOF: "account.payment.NEEDS_PROOF",
+  PAID: "account.payment.PAID",
+  FAILED: "account.payment.FAILED",
 } as const;
 
 export const Account: React.FC = () => {
-  const { user, loading, isAdmin, isStaff, canAccessAdmin, signOut, updateProfile } = useAuth();
+  const {
+    user,
+    loading,
+    isAdmin,
+    isStaff,
+    canAccessAdmin,
+    signOut,
+    updateProfile,
+  } = useAuth();
   const { t, language } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const addItem = useCartStore((state) => state.addItem);
   const closeCart = useCartStore((state) => state.closeCart);
-  const selectedTranId = searchParams.get('order')?.trim() || null;
+  const selectedTranId = searchParams.get("order")?.trim() || null;
 
   const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
   const [reorderFeedback, setReorderFeedback] = useState<{
     orderId: string;
-    tone: 'error' | 'info';
+    tone: "error" | "info";
     message: string;
   } | null>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -101,16 +112,16 @@ export const Account: React.FC = () => {
     [],
   );
 
-  const [activeTab, setActiveTab] = useState<AccountTab>('profile');
+  const [activeTab, setActiveTab] = useState<AccountTab>("profile");
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   const [profileEditing, setProfileEditing] = useState(false);
-  const [profileName, setProfileName] = useState('');
-  const [profilePhone, setProfilePhone] = useState('');
-  const [profileEmail, setProfileEmail] = useState('');
+  const [profileName, setProfileName] = useState("");
+  const [profilePhone, setProfilePhone] = useState("");
+  const [profileEmail, setProfileEmail] = useState("");
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
@@ -128,8 +139,8 @@ export const Account: React.FC = () => {
 
   useEffect(() => {
     if (!user) return;
-    setProfileName(String(user.user_metadata?.full_name || '').trim());
-    setProfilePhone(String(user.user_metadata?.phone || '').trim());
+    setProfileName(String(user.user_metadata?.full_name || "").trim());
+    setProfilePhone(String(user.user_metadata?.phone || "").trim());
     setProfileEmail(getUserReceiptEmail(user));
     setAddresses(readMetadataAddresses(user.user_metadata?.addresses));
   }, [
@@ -143,7 +154,7 @@ export const Account: React.FC = () => {
 
   useEffect(() => {
     if (selectedTranId) {
-      setActiveTab('orders');
+      setActiveTab("orders");
     }
   }, [selectedTranId]);
 
@@ -164,7 +175,7 @@ export const Account: React.FC = () => {
         const message =
           err instanceof Error && err.message
             ? err.message
-            : tRef.current('account.loadOrdersError');
+            : tRef.current("account.loadOrdersError");
         setLoadError(message);
       })
       .finally(() => {
@@ -181,9 +192,9 @@ export const Account: React.FC = () => {
       (prev) => {
         const next = new URLSearchParams(prev);
         if (tranId) {
-          next.set('order', tranId);
+          next.set("order", tranId);
         } else {
-          next.delete('order');
+          next.delete("order");
         }
         return next;
       },
@@ -207,7 +218,7 @@ export const Account: React.FC = () => {
     setProfileSuccess(null);
     const trimmedEmail = profileEmail.trim();
     if (trimmedEmail && !normalizeRealEmail(trimmedEmail)) {
-      setProfileError(t('account.invalidEmail'));
+      setProfileError(t("account.invalidEmail"));
       return;
     }
     setProfileSaving(true);
@@ -222,10 +233,13 @@ export const Account: React.FC = () => {
       return;
     }
     setProfileEditing(false);
-    setProfileSuccess(t('account.profileUpdated'));
+    setProfileSuccess(t("account.profileUpdated"));
   };
 
-  const persistAddresses = async (next: UserAddress[], successMessage: string) => {
+  const persistAddresses = async (
+    next: UserAddress[],
+    successMessage: string,
+  ) => {
     setAddressSaving(true);
     setAddressError(null);
     setAddressSuccess(null);
@@ -243,12 +257,12 @@ export const Account: React.FC = () => {
   const openNewAddress = () => {
     setAddressDraft({
       id: null,
-      label: 'Home',
-      recipient_name: String(user?.user_metadata?.full_name || '').trim(),
-      phone: String(user?.user_metadata?.phone || '').trim(),
-      address: '',
-      city: '',
-      notes: '',
+      label: "Home",
+      recipient_name: String(user?.user_metadata?.full_name || "").trim(),
+      phone: String(user?.user_metadata?.phone || "").trim(),
+      address: "",
+      city: "",
+      notes: "",
       is_default: addresses.length === 0,
     });
     setAddressError(null);
@@ -265,13 +279,13 @@ export const Account: React.FC = () => {
     event.preventDefault();
     if (!addressDraft) return;
     if (!addressDraft.address.trim()) {
-      setAddressError(t('account.addressRequired'));
+      setAddressError(t("account.addressRequired"));
       return;
     }
 
     const saved: UserAddress = {
       id: addressDraft.id || createAddressId(),
-      label: addressDraft.label.trim() || 'Home',
+      label: addressDraft.label.trim() || "Home",
       recipient_name: addressDraft.recipient_name.trim(),
       phone: addressDraft.phone.trim(),
       address: addressDraft.address.trim(),
@@ -296,7 +310,7 @@ export const Account: React.FC = () => {
       }));
     }
 
-    const ok = await persistAddresses(next, t('account.addressSaved'));
+    const ok = await persistAddresses(next, t("account.addressSaved"));
     if (ok) setAddressDraft(null);
   };
 
@@ -305,13 +319,13 @@ export const Account: React.FC = () => {
       ...entry,
       is_default: entry.id === addressId,
     }));
-    await persistAddresses(next, t('account.addressSaved'));
+    await persistAddresses(next, t("account.addressSaved"));
   };
 
   const handleDeleteAddress = async (addressId: string) => {
     const confirmed =
-      typeof window === 'undefined' ||
-      window.confirm(t('account.confirmDeleteAddress'));
+      typeof window === "undefined" ||
+      window.confirm(t("account.confirmDeleteAddress"));
     if (!confirmed) return;
 
     let next = addresses.filter((entry) => entry.id !== addressId);
@@ -321,7 +335,7 @@ export const Account: React.FC = () => {
         is_default: index === 0,
       }));
     }
-    await persistAddresses(next, t('account.addressDeleted'));
+    await persistAddresses(next, t("account.addressDeleted"));
   };
 
   const writeClipboard = async (value: string) => {
@@ -333,20 +347,20 @@ export const Account: React.FC = () => {
         // Fall back to a temporary textarea below.
       }
     }
-    const textarea = document.createElement('textarea');
+    const textarea = document.createElement("textarea");
     textarea.value = value;
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
     document.body.appendChild(textarea);
     textarea.select();
     let copied = false;
     try {
-      copied = document.execCommand('copy');
+      copied = document.execCommand("copy");
     } finally {
       document.body.removeChild(textarea);
     }
-    if (!copied) throw new Error('copy-failed');
+    if (!copied) throw new Error("copy-failed");
   };
 
   const handleCopyDelivery = async (order: OrderRecord) => {
@@ -354,11 +368,11 @@ export const Account: React.FC = () => {
       order.customer_name,
       order.customer_phone,
       order.shipping_address,
-      order.map_url ? `Map: ${order.map_url}` : '',
+      order.map_url ? `Map: ${order.map_url}` : "",
     ]
-      .map((line) => String(line || '').trim())
+      .map((line) => String(line || "").trim())
       .filter(Boolean)
-      .join('\n');
+      .join("\n");
     if (!value) return;
     try {
       await writeClipboard(value);
@@ -373,8 +387,8 @@ export const Account: React.FC = () => {
     } catch {
       setReorderFeedback({
         orderId: order.id,
-        tone: 'error',
-        message: t('account.copyFailed'),
+        tone: "error",
+        message: t("account.copyFailed"),
       });
     }
   };
@@ -391,8 +405,7 @@ export const Account: React.FC = () => {
       addItem({
         variantId: info.variant_id,
         productId: info.product_id,
-        name:
-          language === 'km' && info.name_km ? info.name_km : info.name,
+        name: language === "km" && info.name_km ? info.name_km : info.name,
         sku: info.sku,
         size: info.size,
         color: info.color,
@@ -407,21 +420,21 @@ export const Account: React.FC = () => {
     if (added === 0) {
       setReorderFeedback({
         orderId: order.id,
-        tone: 'error',
-        message: t('account.reorderUnavailable'),
+        tone: "error",
+        message: t("account.reorderUnavailable"),
       });
       return;
     }
 
     setReorderFeedback(null);
     closeCart();
-    navigate('/cart');
+    navigate("/cart");
   };
 
   if (loading) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-16 text-center text-sm text-stone-500">
-        {t('order.checking')}
+        {t("order.checking")}
       </div>
     );
   }
@@ -431,11 +444,11 @@ export const Account: React.FC = () => {
   }
 
   const displayName = getUserDisplayName(user);
-  const displayPhone = String(user.user_metadata?.phone || '').trim();
+  const displayPhone = String(user.user_metadata?.phone || "").trim();
   const telegramIdentity = getUserTelegramIdentity(user);
   const telegramIdentityLabel =
     telegramIdentity === TELEGRAM_USER_FALLBACK
-      ? t('account.telegramUser')
+      ? t("account.telegramUser")
       : telegramIdentity;
   const savedReceiptEmail = getUserReceiptEmail(user);
   const safeAuthEmail = getUserSafeAuthEmail(user);
@@ -443,19 +456,19 @@ export const Account: React.FC = () => {
   const formatDate = (value: string) => {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return value;
-    return date.toLocaleDateString(language === 'km' ? 'km-KH' : 'en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
+    return date.toLocaleDateString(language === "km" ? "km-KH" : "en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
     });
   };
 
   const paymentBadgeClass = (status: string) => {
-    if (status === 'PAID') return 'bg-emerald-100 text-emerald-800';
-    if (status === 'SUBMITTED_FOR_REVIEW') return 'bg-sky-100 text-sky-800';
-    if (status === 'NEEDS_PROOF') return 'bg-orange-100 text-orange-800';
-    if (status === 'FAILED') return 'bg-red-100 text-red-700';
-    return 'bg-amber-100 text-amber-800';
+    if (status === "PAID") return "bg-emerald-100 text-emerald-800";
+    if (status === "SUBMITTED_FOR_REVIEW") return "bg-sky-100 text-sky-800";
+    if (status === "NEEDS_PROOF") return "bg-orange-100 text-orange-800";
+    if (status === "FAILED") return "bg-red-100 text-red-700";
+    return "bg-amber-100 text-amber-800";
   };
 
   const navItems: {
@@ -465,19 +478,19 @@ export const Account: React.FC = () => {
     badge?: number;
   }[] = [
     {
-      id: 'profile',
-      label: t('account.title'),
+      id: "profile",
+      label: t("account.title"),
       icon: <UserCircle2 className="h-4 w-4 shrink-0" />,
     },
     {
-      id: 'orders',
-      label: t('account.orderHistory'),
+      id: "orders",
+      label: t("account.orderHistory"),
       icon: <Package className="h-4 w-4 shrink-0" />,
       badge: !loadingOrders && orders.length > 0 ? orders.length : undefined,
     },
     {
-      id: 'addresses',
-      label: t('account.addresses'),
+      id: "addresses",
+      label: t("account.addresses"),
       icon: <MapPin className="h-4 w-4 shrink-0" />,
     },
   ];
@@ -488,9 +501,9 @@ export const Account: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 pb-6">
         <div>
           <h1 className="text-3xl font-black tracking-tight text-brand-black">
-            {t('account.title')}
+            {t("account.title")}
           </h1>
-          <p className="mt-1 text-sm text-stone-600">{t('account.subtitle')}</p>
+          <p className="mt-1 text-sm text-stone-600">{t("account.subtitle")}</p>
         </div>
         {canAccessAdmin && (
           <Link
@@ -498,7 +511,7 @@ export const Account: React.FC = () => {
             className="inline-flex items-center gap-1.5 rounded-xl bg-brand-black px-4 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
           >
             <ShieldCheck className="h-4 w-4" />
-            {t('nav.admin')}
+            {t("nav.admin")}
           </Link>
         )}
       </div>
@@ -520,15 +533,15 @@ export const Account: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setActiveTab(item.id);
-                      if (item.id !== 'orders' && selectedTranId) {
+                      if (item.id !== "orders" && selectedTranId) {
                         setSelectedOrderParam(null);
                       }
                     }}
-                    aria-current={active ? 'page' : undefined}
+                    aria-current={active ? "page" : undefined}
                     className={`inline-flex shrink-0 items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-bold transition lg:w-full ${
                       active
-                        ? 'bg-brand-black text-brand-volt'
-                        : 'text-stone-600 hover:bg-stone-100 hover:text-brand-black'
+                        ? "bg-brand-black text-brand-volt"
+                        : "text-stone-600 hover:bg-stone-100 hover:text-brand-black"
                     }`}
                   >
                     <span className="inline-flex items-center gap-2.5 whitespace-nowrap">
@@ -539,8 +552,8 @@ export const Account: React.FC = () => {
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold leading-none ${
                           active
-                            ? 'bg-brand-volt text-brand-black'
-                            : 'bg-stone-200 text-stone-700'
+                            ? "bg-brand-volt text-brand-black"
+                            : "bg-stone-200 text-stone-700"
                         }`}
                       >
                         {item.badge}
@@ -558,7 +571,7 @@ export const Account: React.FC = () => {
                   className="inline-flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-bold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <LogOut className="h-4 w-4 shrink-0" />
-                  {t('account.signOut')}
+                  {t("account.signOut")}
                 </button>
               </div>
             </nav>
@@ -568,7 +581,7 @@ export const Account: React.FC = () => {
         {/* Active Tab Content */}
         <section className="min-w-0 flex-1">
           {/* ORDERS TAB */}
-          {activeTab === 'orders' && (
+          {activeTab === "orders" && (
             <div>
               {selectedTranId ? (
                 <OrderConfirmation
@@ -579,16 +592,13 @@ export const Account: React.FC = () => {
               ) : (
                 <>
                   <h2 className="text-lg font-black text-brand-black">
-                    {t('account.orderHistory')}
+                    {t("account.orderHistory")}
                   </h2>
 
                   {loadingOrders ? (
                     <div className="mt-4 space-y-3" aria-busy="true">
-                      <p className="text-sm text-stone-500">
-                        {t('account.loadingOrders')}
-                      </p>
-                      <div className="h-28 animate-pulse rounded-2xl border border-stone-200 bg-stone-100" />
-                      <div className="h-28 animate-pulse rounded-2xl border border-stone-200 bg-stone-100" />
+                      <div className="h-24 animate-pulse rounded-2xl border border-stone-200 bg-stone-100" />
+                      <div className="h-24 animate-pulse rounded-2xl border border-stone-200 bg-stone-100" />
                     </div>
                   ) : loadError ? (
                     <div className="mt-4 rounded-xl bg-red-50 p-4 text-xs font-semibold text-red-700">
@@ -596,22 +606,22 @@ export const Account: React.FC = () => {
                     </div>
                   ) : orders.length === 0 ? (
                     <div className="mt-4 rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center">
-                      <Package className="mx-auto h-8 w-8 text-stone-400" />
-                      <h3 className="mt-3 text-sm font-extrabold text-brand-black">
-                        {t('account.noOrders')}
+                      <Package className="mx-auto h-7 w-7 text-stone-400" />
+                      <h3 className="mt-2.5 text-sm font-extrabold text-brand-black">
+                        {t("account.noOrders")}
                       </h3>
-                      <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-stone-500">
-                        {t('account.noOrdersBody')}
+                      <p className="mx-auto mt-1 max-w-xs text-xs text-stone-500">
+                        {t("account.noOrdersBody")}
                       </p>
                       <Link
                         to="/catalog"
-                        className="mt-4 inline-block rounded-xl bg-brand-black px-4 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
+                        className="mt-4 inline-block rounded-xl bg-brand-black px-4 py-2 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
                       >
-                        {t('cart.explore')}
+                        {t("cart.explore")}
                       </Link>
                     </div>
                   ) : (
-                    <div className="mt-4 space-y-4">
+                    <div className="mt-4 space-y-3">
                       {orders.map((order) => {
                         const statusCopy =
                           ORDER_STATUS_COPY[order.order_status] ||
@@ -637,108 +647,110 @@ export const Account: React.FC = () => {
                         return (
                           <div
                             key={order.id}
-                            className="rounded-2xl border border-stone-200 bg-white p-5"
+                            className="overflow-hidden rounded-2xl border border-stone-200 bg-white divide-y divide-stone-100"
                           >
-                            <div className="flex flex-wrap items-start justify-between gap-3">
-                              <div>
-                                <div className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
-                                  {t('account.orderDate')}
-                                </div>
-                                <div className="mt-0.5 font-black text-brand-black">
+                            {/* Top: Date + Badges */}
+                            <div className="flex flex-col gap-2 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+                              <div className="flex items-baseline justify-between gap-2 sm:block">
+                                <span className="text-xs font-bold text-stone-500">
                                   {formatDate(order.created_at)}
-                                </div>
+                                </span>
+                                <span className="text-sm font-black text-brand-black sm:hidden">
+                                  ${Number(order.total_amount || 0).toFixed(2)}
+                                </span>
                               </div>
-                              <div className="flex flex-wrap items-center gap-2">
+
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <span
-                                  className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${paymentBadgeClass(
+                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${paymentBadgeClass(
                                     order.payment_status,
                                   )}`}
                                 >
-                                  {t('account.paymentStatus')}: {paymentLabel}
+                                  {paymentLabel}
                                 </span>
-                                <span className="rounded-full bg-stone-900 px-2.5 py-1 text-[11px] font-extrabold text-brand-volt">
+                                <span className="rounded-full bg-stone-900 px-2.5 py-0.5 text-[10px] font-extrabold text-brand-volt">
                                   {t(statusCopy.titleKey)}
                                 </span>
                               </div>
                             </div>
 
-                            <div className="mt-4 space-y-1.5 border-t border-stone-100 pt-4">
+                            {/* Items: Allow 2-line wrap on mobile, keep price pinned right */}
+                            <div className="space-y-2 px-3.5 py-3 sm:px-4">
                               {(order.items || []).map((item) => (
                                 <div
                                   key={item.id}
-                                  className="flex justify-between gap-4 text-xs"
+                                  className="flex items-start justify-between gap-3 text-xs"
                                 >
-                                  <span className="text-stone-700">
-                                    {item.quantity}x {item.product_name_snapshot}{' '}
+                                  <span className="min-w-0 leading-snug text-stone-700">
+                                    <span className="font-bold text-stone-900">
+                                      {item.quantity}×
+                                    </span>{" "}
+                                    {item.product_name_snapshot}
                                     {item.variant_snapshot && (
                                       <span className="text-stone-400">
+                                        {" "}
                                         ({item.variant_snapshot})
                                       </span>
                                     )}
                                   </span>
-                                  <span className="shrink-0 font-bold text-stone-800">
+                                  <span className="shrink-0 font-bold text-stone-900">
                                     $
                                     {(
-                                      Number(item.unit_price || 0) * item.quantity
+                                      Number(item.unit_price || 0) *
+                                      item.quantity
                                     ).toFixed(2)}
                                   </span>
                                 </div>
                               ))}
+
+                              <div className="hidden items-center justify-between border-t border-stone-100 pt-2 text-xs font-black text-brand-black sm:flex">
+                                <span>{t("account.total")}</span>
+                                <span>
+                                  ${Number(order.total_amount || 0).toFixed(2)}
+                                </span>
+                              </div>
                             </div>
 
-                            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-4">
-                              <div className="text-sm font-black text-brand-black">
-                                {t('account.total')}: $
-                                {Number(order.total_amount || 0).toFixed(2)}
-                              </div>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => handleCopyDelivery(order)}
-                                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-3.5 py-2 text-xs font-bold text-stone-700 transition hover:border-brand-black hover:bg-stone-50"
-                                >
-                                  {copiedOrderId === order.id ? (
-                                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                                  ) : (
-                                    <Copy className="h-3.5 w-3.5" />
-                                  )}
-                                  {copiedOrderId === order.id
-                                    ? t('account.copied')
-                                    : t('account.copyDelivery')}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleReorder(order)}
-                                  disabled={!canReorder}
-                                  title={
-                                    canReorder
-                                      ? undefined
-                                      : t('account.reorderUnavailable')
-                                  }
-                                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-black px-3.5 py-2 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-500"
-                                >
-                                  <RotateCcw className="h-3.5 w-3.5" />
-                                  {t('account.reorder')}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setActiveTab('orders');
-                                    setSelectedOrderParam(order.tran_id);
-                                  }}
-                                  className="rounded-xl border border-stone-300 px-4 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-50"
-                                >
-                                  {t('account.viewOrder')}
-                                </button>
-                              </div>
+                            {/* Actions: 2-column grid on phone, compact row on desktop */}
+                            <div className="grid grid-cols-2 gap-2 bg-stone-50/70 px-3.5 py-2.5 sm:flex sm:justify-end sm:px-4">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveTab("orders");
+                                  setSelectedOrderParam(order.tran_id);
+                                }}
+                                className="inline-flex items-center justify-center rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-50 sm:rounded-lg sm:py-1.5"
+                              >
+                                {t("account.viewOrder")}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleReorder(order)}
+                                disabled={!canReorder}
+                                title={
+                                  canReorder
+                                    ? undefined
+                                    : t("account.reorderUnavailable")
+                                }
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-black px-3 py-2 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-500 sm:rounded-lg sm:py-1.5"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                {t("account.reorder")}
+                              </button>
                             </div>
+
                             {orderFeedback && (
                               <p
-                                role={orderFeedback.tone === 'error' ? 'alert' : 'status'}
-                                className={`mt-3 rounded-xl p-3 text-xs font-semibold ${
-                                  orderFeedback.tone === 'error'
-                                    ? 'bg-red-50 text-red-700'
-                                    : 'bg-stone-100 text-stone-700'
+                                role={
+                                  orderFeedback.tone === "error"
+                                    ? "alert"
+                                    : "status"
+                                }
+                                className={`px-4 py-2 text-xs font-semibold ${
+                                  orderFeedback.tone === "error"
+                                    ? "bg-red-50 text-red-700"
+                                    : "bg-stone-100 text-stone-700"
                                 }`}
                               >
                                 {orderFeedback.message}
@@ -755,7 +767,7 @@ export const Account: React.FC = () => {
           )}
 
           {/* PROFILE TAB */}
-          {activeTab === 'profile' && (
+          {activeTab === "profile" && (
             <div className="rounded-2xl border border-stone-200 bg-white p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex min-w-0 flex-wrap items-center gap-4">
@@ -764,7 +776,7 @@ export const Account: React.FC = () => {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-bold uppercase tracking-wider text-stone-400">
-                      {t('account.signedInAs')}
+                      {t("account.signedInAs")}
                     </div>
                     <div className="truncate text-lg font-black text-brand-black">
                       {displayName}
@@ -772,16 +784,16 @@ export const Account: React.FC = () => {
                     <span
                       className={`mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
                         canAccessAdmin
-                          ? 'bg-brand-black text-brand-volt'
-                          : 'bg-stone-100 text-stone-700'
+                          ? "bg-brand-black text-brand-volt"
+                          : "bg-stone-100 text-stone-700"
                       }`}
                     >
                       {canAccessAdmin && <ShieldCheck className="h-3 w-3" />}
                       {isAdmin
-                        ? t('account.adminRole')
+                        ? t("account.adminRole")
                         : isStaff
-                          ? t('account.staffRole')
-                          : t('account.customerRole')}
+                          ? t("account.staffRole")
+                          : t("account.customerRole")}
                     </span>
                   </div>
                 </div>
@@ -790,10 +802,10 @@ export const Account: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setProfileName(
-                        String(user.user_metadata?.full_name || '').trim(),
+                        String(user.user_metadata?.full_name || "").trim(),
                       );
                       setProfilePhone(
-                        String(user.user_metadata?.phone || '').trim(),
+                        String(user.user_metadata?.phone || "").trim(),
                       );
                       setProfileEmail(getUserReceiptEmail(user));
                       setProfileError(null);
@@ -803,7 +815,7 @@ export const Account: React.FC = () => {
                     className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-3.5 py-2 text-xs font-bold text-stone-700 transition hover:border-brand-black hover:bg-stone-50"
                   >
                     <Pencil className="h-3.5 w-3.5" />
-                    {t('account.editProfile')}
+                    {t("account.editProfile")}
                   </button>
                 )}
               </div>
@@ -836,7 +848,7 @@ export const Account: React.FC = () => {
                       htmlFor="profile-full-name"
                       className="block text-xs font-bold text-stone-700"
                     >
-                      {t('account.fullName')}
+                      {t("account.fullName")}
                     </label>
                     <input
                       id="profile-full-name"
@@ -844,7 +856,7 @@ export const Account: React.FC = () => {
                       autoComplete="name"
                       value={profileName}
                       onChange={(event) => setProfileName(event.target.value)}
-                      placeholder={t('account.fullNamePlaceholder')}
+                      placeholder={t("account.fullNamePlaceholder")}
                       className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
                     />
                   </div>
@@ -853,7 +865,7 @@ export const Account: React.FC = () => {
                       htmlFor="profile-phone"
                       className="block text-xs font-bold text-stone-700"
                     >
-                      {t('account.phone')}
+                      {t("account.phone")}
                     </label>
                     <input
                       id="profile-phone"
@@ -861,14 +873,14 @@ export const Account: React.FC = () => {
                       autoComplete="tel"
                       value={profilePhone}
                       onChange={(event) => setProfilePhone(event.target.value)}
-                      placeholder={t('account.phonePlaceholder')}
+                      placeholder={t("account.phonePlaceholder")}
                       className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
                     />
                   </div>
                   {telegramIdentityLabel && (
                     <div>
                       <label className="block text-xs font-bold text-stone-700">
-                        {t('account.telegram')}
+                        {t("account.telegram")}
                       </label>
                       <div className="mt-1 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm text-stone-500">
                         {telegramIdentityLabel}
@@ -880,7 +892,7 @@ export const Account: React.FC = () => {
                       htmlFor="profile-receipt-email"
                       className="block text-xs font-bold text-stone-700"
                     >
-                      {t('account.receiptEmail')}
+                      {t("account.receiptEmail")}
                     </label>
                     <input
                       id="profile-receipt-email"
@@ -889,11 +901,11 @@ export const Account: React.FC = () => {
                       inputMode="email"
                       value={profileEmail}
                       onChange={(event) => setProfileEmail(event.target.value)}
-                      placeholder={t('account.receiptEmailPlaceholder')}
+                      placeholder={t("account.receiptEmailPlaceholder")}
                       className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
                     />
                     <p className="mt-1 text-[11px] text-stone-400">
-                      {t('account.receiptEmailHint')}
+                      {t("account.receiptEmailHint")}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -904,8 +916,8 @@ export const Account: React.FC = () => {
                     >
                       <Check className="h-3.5 w-3.5" />
                       {profileSaving
-                        ? t('account.saving')
-                        : t('account.saveChanges')}
+                        ? t("account.saving")
+                        : t("account.saveChanges")}
                     </button>
                     <button
                       type="button"
@@ -913,10 +925,10 @@ export const Account: React.FC = () => {
                         setProfileEditing(false);
                         setProfileError(null);
                         setProfileName(
-                          String(user.user_metadata?.full_name || '').trim(),
+                          String(user.user_metadata?.full_name || "").trim(),
                         );
                         setProfilePhone(
-                          String(user.user_metadata?.phone || '').trim(),
+                          String(user.user_metadata?.phone || "").trim(),
                         );
                         setProfileEmail(getUserReceiptEmail(user));
                       }}
@@ -924,7 +936,7 @@ export const Account: React.FC = () => {
                       className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-4 py-2.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50 disabled:opacity-60"
                     >
                       <X className="h-3.5 w-3.5" />
-                      {t('account.cancel')}
+                      {t("account.cancel")}
                     </button>
                   </div>
                 </form>
@@ -932,16 +944,16 @@ export const Account: React.FC = () => {
                 <dl className="mt-6 divide-y divide-stone-100 border-t border-stone-100 text-sm">
                   <div className="flex flex-wrap justify-between gap-2 py-3.5">
                     <dt className="font-semibold text-stone-500">
-                      {t('account.fullName')}
+                      {t("account.fullName")}
                     </dt>
                     <dd className="font-bold text-brand-black">
-                      {displayName || t('account.phoneMissing')}
+                      {displayName || t("account.phoneMissing")}
                     </dd>
                   </div>
                   {telegramIdentityLabel ? (
                     <div className="flex flex-wrap justify-between gap-2 py-3.5">
                       <dt className="font-semibold text-stone-500">
-                        {t('account.telegram')}
+                        {t("account.telegram")}
                       </dt>
                       <dd className="font-bold text-brand-black">
                         {telegramIdentityLabel}
@@ -951,7 +963,7 @@ export const Account: React.FC = () => {
                     safeAuthEmail && (
                       <div className="flex flex-wrap justify-between gap-2 py-3.5">
                         <dt className="font-semibold text-stone-500">
-                          {t('account.email')}
+                          {t("account.email")}
                         </dt>
                         <dd className="font-bold text-brand-black">
                           {safeAuthEmail}
@@ -961,19 +973,19 @@ export const Account: React.FC = () => {
                   )}
                   <div className="flex flex-wrap justify-between gap-2 py-3.5">
                     <dt className="font-semibold text-stone-500">
-                      {t('account.receiptEmail')}
+                      {t("account.receiptEmail")}
                     </dt>
                     <dd className="font-bold text-brand-black">
-                      {savedReceiptEmail || t('account.phoneMissing')}
+                      {savedReceiptEmail || t("account.phoneMissing")}
                     </dd>
                   </div>
                   <div className="flex flex-wrap justify-between gap-2 py-3.5">
                     <dt className="inline-flex items-center gap-1.5 font-semibold text-stone-500">
                       <Phone className="h-3.5 w-3.5 text-stone-400" />
-                      {t('account.phone')}
+                      {t("account.phone")}
                     </dt>
                     <dd className="font-bold text-brand-black">
-                      {displayPhone || t('account.phoneMissing')}
+                      {displayPhone || t("account.phoneMissing")}
                     </dd>
                   </div>
                 </dl>
@@ -987,22 +999,22 @@ export const Account: React.FC = () => {
                   className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-bold text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <LogOut className="h-4 w-4" />
-                  {t('account.signOut')}
+                  {t("account.signOut")}
                 </button>
               </div>
             </div>
           )}
 
           {/* ADDRESSES TAB */}
-          {activeTab === 'addresses' && (
+          {activeTab === "addresses" && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-black text-brand-black">
-                    {t('account.addresses')}
+                    {t("account.addresses")}
                   </h2>
                   <p className="mt-1 max-w-xl text-xs leading-relaxed text-stone-500">
-                    {t('account.noAddressesBody')}
+                    {t("account.noAddressesBody")}
                   </p>
                 </div>
                 {!addressDraft && (
@@ -1012,7 +1024,7 @@ export const Account: React.FC = () => {
                     className="inline-flex items-center gap-1.5 rounded-xl bg-brand-black px-4 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    {t('account.addAddress')}
+                    {t("account.addAddress")}
                   </button>
                 )}
               </div>
@@ -1043,8 +1055,8 @@ export const Account: React.FC = () => {
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-black text-brand-black">
                       {addressDraft.id
-                        ? t('account.editAddress')
-                        : t('account.newAddress')}
+                        ? t("account.editAddress")
+                        : t("account.newAddress")}
                     </h3>
                     <button
                       type="button"
@@ -1055,7 +1067,7 @@ export const Account: React.FC = () => {
                       className="inline-flex items-center gap-1 text-[11px] font-bold text-stone-500 hover:text-brand-black"
                     >
                       <X className="h-3.5 w-3.5" />
-                      {t('account.cancel')}
+                      {t("account.cancel")}
                     </button>
                   </div>
 
@@ -1074,7 +1086,7 @@ export const Account: React.FC = () => {
                         htmlFor="address-label"
                         className="block text-xs font-bold text-stone-700"
                       >
-                        {t('account.addressLabel')}
+                        {t("account.addressLabel")}
                       </label>
                       <input
                         id="address-label"
@@ -1082,10 +1094,12 @@ export const Account: React.FC = () => {
                         value={addressDraft.label}
                         onChange={(event) =>
                           setAddressDraft((prev) =>
-                            prev ? { ...prev, label: event.target.value } : prev,
+                            prev
+                              ? { ...prev, label: event.target.value }
+                              : prev,
                           )
                         }
-                        placeholder={t('account.addressLabelPlaceholder')}
+                        placeholder={t("account.addressLabelPlaceholder")}
                         className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
                       />
                     </div>
@@ -1094,7 +1108,7 @@ export const Account: React.FC = () => {
                         htmlFor="address-recipient"
                         className="block text-xs font-bold text-stone-700"
                       >
-                        {t('account.recipientName')}
+                        {t("account.recipientName")}
                       </label>
                       <input
                         id="address-recipient"
@@ -1108,7 +1122,7 @@ export const Account: React.FC = () => {
                               : prev,
                           )
                         }
-                        placeholder={t('account.fullNamePlaceholder')}
+                        placeholder={t("account.fullNamePlaceholder")}
                         className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
                       />
                     </div>
@@ -1117,7 +1131,7 @@ export const Account: React.FC = () => {
                         htmlFor="address-phone"
                         className="block text-xs font-bold text-stone-700"
                       >
-                        {t('account.phone')}
+                        {t("account.phone")}
                       </label>
                       <input
                         id="address-phone"
@@ -1126,10 +1140,12 @@ export const Account: React.FC = () => {
                         value={addressDraft.phone}
                         onChange={(event) =>
                           setAddressDraft((prev) =>
-                            prev ? { ...prev, phone: event.target.value } : prev,
+                            prev
+                              ? { ...prev, phone: event.target.value }
+                              : prev,
                           )
                         }
-                        placeholder={t('account.phonePlaceholder')}
+                        placeholder={t("account.phonePlaceholder")}
                         className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
                       />
                     </div>
@@ -1138,7 +1154,7 @@ export const Account: React.FC = () => {
                         htmlFor="address-city"
                         className="block text-xs font-bold text-stone-700"
                       >
-                        {t('account.city')}
+                        {t("account.city")}
                       </label>
                       <input
                         id="address-city"
@@ -1149,7 +1165,7 @@ export const Account: React.FC = () => {
                             prev ? { ...prev, city: event.target.value } : prev,
                           )
                         }
-                        placeholder={t('account.cityPlaceholder')}
+                        placeholder={t("account.cityPlaceholder")}
                         className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
                       />
                     </div>
@@ -1158,7 +1174,7 @@ export const Account: React.FC = () => {
                         htmlFor="address-line"
                         className="block text-xs font-bold text-stone-700"
                       >
-                        {t('account.addressLine')} *
+                        {t("account.addressLine")} *
                       </label>
                       <textarea
                         id="address-line"
@@ -1173,7 +1189,7 @@ export const Account: React.FC = () => {
                               : prev,
                           )
                         }
-                        placeholder={t('account.addressLinePlaceholder')}
+                        placeholder={t("account.addressLinePlaceholder")}
                         className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
                       />
                     </div>
@@ -1182,7 +1198,7 @@ export const Account: React.FC = () => {
                         htmlFor="address-notes"
                         className="block text-xs font-bold text-stone-700"
                       >
-                        {t('account.addressNotes')}
+                        {t("account.addressNotes")}
                       </label>
                       <input
                         id="address-notes"
@@ -1190,10 +1206,12 @@ export const Account: React.FC = () => {
                         value={addressDraft.notes}
                         onChange={(event) =>
                           setAddressDraft((prev) =>
-                            prev ? { ...prev, notes: event.target.value } : prev,
+                            prev
+                              ? { ...prev, notes: event.target.value }
+                              : prev,
                           )
                         }
-                        placeholder={t('account.addressNotesPlaceholder')}
+                        placeholder={t("account.addressNotesPlaceholder")}
                         className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
                       />
                     </div>
@@ -1212,7 +1230,7 @@ export const Account: React.FC = () => {
                       }
                       className="h-4 w-4 rounded border-stone-300"
                     />
-                    {t('account.defaultAddress')}
+                    {t("account.defaultAddress")}
                   </label>
 
                   <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -1223,8 +1241,8 @@ export const Account: React.FC = () => {
                     >
                       <Check className="h-3.5 w-3.5" />
                       {addressSaving
-                        ? t('account.saving')
-                        : t('account.saveChanges')}
+                        ? t("account.saving")
+                        : t("account.saveChanges")}
                     </button>
                     <button
                       type="button"
@@ -1236,7 +1254,7 @@ export const Account: React.FC = () => {
                       className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-4 py-2.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50 disabled:opacity-60"
                     >
                       <X className="h-3.5 w-3.5" />
-                      {t('account.cancel')}
+                      {t("account.cancel")}
                     </button>
                   </div>
                 </form>
@@ -1246,10 +1264,10 @@ export const Account: React.FC = () => {
                 <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center">
                   <MapPin className="mx-auto h-8 w-8 text-stone-400" />
                   <h2 className="mt-3 text-sm font-extrabold text-brand-black">
-                    {t('account.noAddresses')}
+                    {t("account.noAddresses")}
                   </h2>
                   <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-stone-500">
-                    {t('account.noAddressesBody')}
+                    {t("account.noAddressesBody")}
                   </p>
                   <button
                     type="button"
@@ -1257,7 +1275,7 @@ export const Account: React.FC = () => {
                     className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-brand-black px-4 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    {t('account.addAddress')}
+                    {t("account.addAddress")}
                   </button>
                 </div>
               ) : (
@@ -1271,11 +1289,11 @@ export const Account: React.FC = () => {
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-sm font-black text-brand-black">
-                              {address.label || 'Home'}
+                              {address.label || "Home"}
                             </span>
                             {address.is_default && (
                               <span className="rounded-full bg-brand-black px-2.5 py-0.5 text-[10px] font-extrabold text-brand-volt">
-                                {t('account.defaultBadge')}
+                                {t("account.defaultBadge")}
                               </span>
                             )}
                           </div>
@@ -1283,7 +1301,7 @@ export const Account: React.FC = () => {
                             <div className="mt-1.5 text-xs font-semibold text-stone-600">
                               {[address.recipient_name, address.phone]
                                 .filter(Boolean)
-                                .join(' · ')}
+                                .join(" · ")}
                             </div>
                           )}
                           <p className="mt-2 whitespace-pre-line text-sm font-semibold text-stone-800">
@@ -1304,11 +1322,13 @@ export const Account: React.FC = () => {
                           {!address.is_default && (
                             <button
                               type="button"
-                              onClick={() => handleSetDefaultAddress(address.id)}
+                              onClick={() =>
+                                handleSetDefaultAddress(address.id)
+                              }
                               disabled={addressSaving}
                               className="rounded-lg border border-stone-300 px-2.5 py-1.5 text-[11px] font-bold text-stone-700 transition hover:border-brand-black disabled:opacity-60"
                             >
-                              {t('account.setDefault')}
+                              {t("account.setDefault")}
                             </button>
                           )}
                           <button
@@ -1318,7 +1338,7 @@ export const Account: React.FC = () => {
                             className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1.5 text-[11px] font-bold text-stone-700 transition hover:border-brand-black disabled:opacity-60"
                           >
                             <Pencil className="h-3 w-3" />
-                            {t('account.edit')}
+                            {t("account.edit")}
                           </button>
                           <button
                             type="button"
@@ -1327,7 +1347,7 @@ export const Account: React.FC = () => {
                             className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-[11px] font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-60"
                           >
                             <Trash2 className="h-3 w-3" />
-                            {t('account.delete')}
+                            {t("account.delete")}
                           </button>
                         </div>
                       </div>

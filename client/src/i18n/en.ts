@@ -6,7 +6,7 @@ export const en = {
   'nav.admin': 'Admin',
   'nav.cart': 'Cart',
   'nav.login': 'Sign In',
-  'nav.account': 'My Orders',
+  'nav.account': 'Account',
   'nav.help' : "Help",
   'nav.logout': 'Sign Out',
   'nav.switchToKhmer': 'ភាសាខ្មែរ',
@@ -672,7 +672,7 @@ export const en = {
 
   // Home footer
   'footer.about':
-    'Lightweight running apparel, belts, and hydration gear engineered for Cambodia’s heat. Pay with Bakong KHQR and get fast local delivery.',
+  'Where you find affordable running gear designed to accelerate your performance.',
   'footer.quickLinks': 'Quick Links',
   'footer.shop': 'Shop',
   'footer.shopAll': 'All products',

@@ -8,7 +8,7 @@ export const km: Record<TranslationKey, string> = {
   'nav.admin': 'អ្នកគ្រប់គ្រង',
   'nav.cart': 'កាបូប',
   'nav.login': 'ចូលគណនី',
-  'nav.account': 'ការបញ្ជាទិញរបស់ខ្ញុំ',
+  'nav.account': 'គណនី',
   'nav.logout': 'ចាកចេញ',
   'nav.help' : "ជំនួយ",
   'nav.switchToKhmer': 'ភាសាខ្មែរ',
@@ -680,7 +680,7 @@ export const km: Record<TranslationKey, string> = {
 
   // Home footer
   'footer.about':
-    "Glit គឺជាហាងអនឡាញសម្រាប់អ្នករត់នៅកម្ពុជា។ យើងលក់សម្លៀកបំពាក់ ស្បែកជើង និងឧបករណ៍រត់ពីម៉ាកដែលទុកចិត្តបាន។ គោលបំណងរបស់យើងគឺធ្វើឱ្យការទិញឧបករណ៍រត់មានគុណភាពងាយស្រួល មានតម្លៃច្បាស់លាស់ និងទូទាត់សុវត្ថិភាពតាម Bakong KHQR។",
+  'កន្លែងដែលអ្នកអាចរកបានសម្ភារៈរត់តម្លៃសមរម្យ ដែលរចនាឡើងដើម្បីជួយបង្កើនសមត្ថភាពរត់របស់អ្នក',
   'footer.quickLinks': 'តំណភ្ជាប់រហ័ស',
   'footer.shop': 'ទិញទំនិញ',
   'footer.shopAll': 'ទំនិញទាំងអស់',

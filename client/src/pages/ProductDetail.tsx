@@ -1004,9 +1004,6 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                     <p className="text-sm font-black text-brand-black">
                       {t("product.sizeCalculatorTitle")}
                     </p>
-                    <p className="mt-1 text-xs leading-relaxed text-stone-500">
-                      {t("product.sizeCalculatorBody")}
-                    </p>
                     <div className="mt-3 grid grid-cols-2 gap-3">
                       <label className="block">
                         <span className="mb-1 block text-[11px] font-bold text-stone-600">
