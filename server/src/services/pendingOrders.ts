@@ -292,7 +292,8 @@ export async function cancelPendingOrder(
   if (
     order.payment_status !== 'PENDING' ||
     order.order_status === 'CANCELLED' ||
-    order.payment_status === 'PAID'
+    order.order_status === 'PAID' ||
+    order.order_status === 'COMPLETED'
   ) {
     return { tranId: order.tran_id, cancelled: false };
   }
