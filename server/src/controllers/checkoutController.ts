@@ -64,6 +64,16 @@ function parseOptionalMapUrl(value: unknown): string | null {
   }
 }
 
+async function releaseOrderIdempotencyKey(orderId: string): Promise<void> {
+  const { error } = await supabaseAdmin
+    .from('orders')
+    .update({ idempotency_key: null })
+    .eq('id', orderId);
+  if (error && !isMissingPendingOrderSchemaError(error)) {
+    console.warn('[checkout] Could not release idempotency key:', error.message);
+  }
+}
+
 export async function createCheckout(req: AuthenticatedRequest, res: Response) {
   try {
     const {
@@ -83,61 +93,9 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
     // 0. Release any expired TTL stock holds before checking availability.
     await expireAbandonedPendingOrders(100);
 
-    // 0b. Idempotency guard per checkout attempt (prevents double-tap duplicates).
     const idempotencyKey = normalizeIdempotencyKey(
       req.headers['idempotency-key'] ?? req.body?.idempotency_key ?? req.body?.idempotencyKey
     );
-    if (idempotencyKey) {
-      try {
-        const existingByKey = await findOrderByIdempotencyKey(idempotencyKey);
-        if (existingByKey) {
-          if (
-            existingByKey.payment_status === 'PENDING' &&
-            existingByKey.order_status === 'PENDING_VERIFICATION'
-          ) {
-            if (getPendingOrderExpiresMs(existingByKey) <= Date.now()) {
-              await cancelPendingOrder(existingByKey.id, 'RESERVATION_EXPIRED');
-              return res.status(409).json({
-                success: false,
-                message: 'Previous checkout reservation expired. Please try again.',
-              });
-            }
-            const reusedResponse = await buildPendingCheckoutResponse(existingByKey, {
-              reused: true,
-            });
-            if (reusedResponse && reusedResponse.remaining_seconds > 0) {
-              return res.json({ success: true, data: reusedResponse });
-            }
-          }
-          if (existingByKey.order_status === 'CANCELLED' || existingByKey.payment_status === 'FAILED') {
-            return res.status(409).json({
-              success: false,
-              message: 'This checkout attempt expired or was cancelled. Please place a new order.',
-            });
-          }
-          const existingResponse = await buildPendingCheckoutResponse(existingByKey, {
-            reused: true,
-          });
-          if (existingResponse) {
-            return res.json({ success: true, data: existingResponse });
-          }
-          return res.json({
-            success: true,
-            data: {
-              order_id: existingByKey.id,
-              orderId: existingByKey.id,
-              tran_id: existingByKey.tran_id,
-              tranId: existingByKey.tran_id,
-              payment_status: existingByKey.payment_status,
-              order_status: existingByKey.order_status,
-              reused: true,
-            },
-          });
-        }
-      } catch (err) {
-        if (!isMissingPendingOrderSchemaError(err)) throw err;
-      }
-    }
 
     const rawCustomerEmail = String(
       req.body.customer_email ?? req.body.customerEmail ?? req.body.receipt_email ?? ''
@@ -176,8 +134,10 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
       return res.status(400).json({ success: false, message: 'One or more cart items are invalid or unavailable' });
     }
 
-    // 2. Validate stock & calculate authoritative subtotal
+    // 2. Validate quantities & calculate authoritative subtotal. Stock is
+    //    checked after any stale pending reservations are released below.
     let subtotal = 0;
+    const requestedQtyByVariant = new Map<string, number>();
     const orderItemsToInsert: Array<{
       variant_id: string;
       product_name_snapshot: string;
@@ -198,12 +158,10 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
         return res.status(400).json({ success: false, message: 'Product is no longer available' });
       }
 
-      if (variant.stock_quantity < reqItem.quantity) {
-        return res.status(400).json({
-          success: false,
-          message: `Insufficient stock for ${product.name} (${variant.size} / ${variant.color}). Available: ${variant.stock_quantity}`,
-        });
-      }
+      requestedQtyByVariant.set(
+        variant.id,
+        (requestedQtyByVariant.get(variant.id) || 0) + reqItem.quantity
+      );
 
       const unitPrice = Number(product.base_price);
       subtotal += unitPrice * reqItem.quantity;
@@ -235,6 +193,51 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
       shippingFee,
       shippingAddress: shipping_address,
     });
+
+    // 4b. Idempotency guard per checkout attempt (prevents double-tap
+    //     duplicates). It runs before the stock check because a retried
+    //     attempt's own pending order already holds the reserved stock.
+    if (idempotencyKey) {
+      try {
+        const existingByKey = await findOrderByIdempotencyKey(idempotencyKey);
+        if (existingByKey) {
+          if (
+            existingByKey.payment_status === 'PENDING' &&
+            existingByKey.order_status === 'PENDING_VERIFICATION'
+          ) {
+            const expired = getPendingOrderExpiresMs(existingByKey) <= Date.now();
+            if (!expired && existingByKey.cart_signature === cartSignature) {
+              const reusedResponse = await buildPendingCheckoutResponse(existingByKey, {
+                reused: true,
+              });
+              if (reusedResponse && reusedResponse.remaining_seconds > 0) {
+                return res.json({ success: true, data: reusedResponse });
+              }
+            }
+            // Expired or cart changed: cancel the old reservation, release its
+            // reserved stock and free the key so this request can create/select
+            // a fresh pending order.
+            await cancelPendingOrder(
+              existingByKey.id,
+              expired ? 'QR_EXPIRED' : 'CART_CHANGED'
+            );
+            await releaseOrderIdempotencyKey(existingByKey.id);
+          } else if (
+            existingByKey.order_status === 'CANCELLED' ||
+            existingByKey.payment_status === 'FAILED'
+          ) {
+            await releaseOrderIdempotencyKey(existingByKey.id);
+          } else {
+            return res.status(409).json({
+              success: false,
+              message: 'This checkout attempt has already been paid. Please refresh and try again.',
+            });
+          }
+        }
+      } catch (err) {
+        if (!isMissingPendingOrderSchemaError(err)) throw err;
+      }
+    }
 
     // 5. Look for this user's active pending orders. Guests can only resume a
     //    specific pending order whose tran_id is kept in their browser.
@@ -327,13 +330,8 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
       reusableOrder = null;
     }
 
-    // 6. No reusable pending order: generate a fresh transaction + KHQR.
-    const tranId = `GLIT${Date.now().toString().slice(-10)}${Math.floor(100 + Math.random() * 900)}`;
-    const qrResult = await generateBakongKhqr({ tranId, amount: totalAmount });
-    const bakongDeeplink = await generateBakongDeeplink(qrResult.qrString);
-    const expiresAtIso = new Date(qrResult.expiresAt).toISOString();
-
-    // Cancel changed/expired pending orders before creating the replacement.
+    // Release changed/expired pending reservations before validating stock for
+    // the replacement order so the restored inventory is available again.
     for (const { order: oldOrder, reason } of ordersToCancel) {
       try {
         await cancelPendingOrder(oldOrder.id, reason);
@@ -341,6 +339,36 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
         console.warn('Could not cancel stale pending order:', cancelError);
       }
     }
+
+    // 5b. Re-read live stock after cancellations and verify availability.
+    const { data: freshStockRows, error: freshStockError } = await supabaseAdmin
+      .from('product_variants')
+      .select('id, stock_quantity')
+      .in('id', variantIds);
+    if (freshStockError || !freshStockRows) {
+      throw new Error(freshStockError?.message || 'Could not verify product stock');
+    }
+    const stockByVariant = new Map<string, number>();
+    for (const row of freshStockRows) {
+      stockByVariant.set(String(row.id), Number(row.stock_quantity) || 0);
+    }
+    for (const [variantId, requestedQty] of requestedQtyByVariant.entries()) {
+      const available = stockByVariant.get(variantId) ?? 0;
+      if (available < requestedQty) {
+        const variant: any = dbVariants.find((v) => v.id === variantId);
+        const product = Array.isArray(variant?.product) ? variant.product[0] : variant?.product;
+        return res.status(400).json({
+          success: false,
+          message: `Insufficient stock for ${product?.name || 'item'} (${variant?.size || ''} / ${variant?.color || ''}). Available: ${available}`,
+        });
+      }
+    }
+
+    // 6. No reusable pending order: generate a fresh transaction + KHQR.
+    const tranId = `GLIT${Date.now().toString().slice(-10)}${Math.floor(100 + Math.random() * 900)}`;
+    const qrResult = await generateBakongKhqr({ tranId, amount: totalAmount });
+    const bakongDeeplink = await generateBakongDeeplink(qrResult.qrString);
+    const expiresAtIso = new Date(qrResult.expiresAt).toISOString();
 
     // 7. Insert PENDING order awaiting manual payment proof / admin approval.
     const orderPayload: Record<string, unknown> = {
@@ -416,12 +444,20 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
     // Handle concurrent double-tap race on unique idempotency_key
     if (orderError && orderError.code === '23505' && idempotencyKey) {
       const winner = await findOrderByIdempotencyKey(idempotencyKey);
-      if (winner) {
+      if (
+        winner &&
+        winner.payment_status === 'PENDING' &&
+        winner.order_status === 'PENDING_VERIFICATION'
+      ) {
         const winnerResponse = await buildPendingCheckoutResponse(winner, { reused: true });
-        if (winnerResponse) {
+        if (winnerResponse && winnerResponse.remaining_seconds > 0) {
           return res.json({ success: true, data: winnerResponse });
         }
       }
+      return res.status(409).json({
+        success: false,
+        message: 'Another checkout attempt is still being processed. Please try again.',
+      });
     }
 
     if (orderError || !createdOrder) {
@@ -979,6 +1015,7 @@ export async function submitPaymentProof(req: Request, res: Response) {
 
     // Notify admins / Telegram ops ONLY on proof_submitted with order ID, amount, and proof image.
     queueAdminPaymentProofSubmittedNotification({
+      orderId: order.id,
       tranId,
       totalAmount: Number(order.total_amount || 0),
       currency: String(order.currency || 'USD'),

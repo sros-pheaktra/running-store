@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Crosshair, ExternalLink, MapPin } from 'lucide-react';
 import { SelectedLocation } from '../types';
-
+import { useLanguage } from '../context/LanguageContext';
 type Props = {
   value: SelectedLocation;
   onChange: (next: SelectedLocation) => void;
@@ -132,6 +132,7 @@ export const LocationPicker: React.FC<Props> = ({
   const [linkInput, setLinkInput] = useState(value.mapUrl || '');
   const valueRef = useRef(value);
   const onChangeRef = useRef(onChange);
+  const { t } = useLanguage();
 
   useEffect(() => {
     valueRef.current = value;
@@ -327,7 +328,6 @@ export const LocationPicker: React.FC<Props> = ({
           </a>
         </div>
       </div>
-      <p className="mt-1 text-[11px] leading-relaxed text-stone-500">{hint}</p>
 
       <div className="mt-3 overflow-hidden rounded-xl border border-stone-200 bg-stone-100">
         {apiKey && !mapError ? (
@@ -351,7 +351,7 @@ export const LocationPicker: React.FC<Props> = ({
 
       <div className="mt-3">
         <label className="block text-[11px] font-bold text-stone-500" htmlFor="shipping-map-link">
-          Google Maps link (optional)
+          {t("checkout.Location")}
         </label>
         <input
           id="shipping-map-link"
@@ -361,9 +361,6 @@ export const LocationPicker: React.FC<Props> = ({
           placeholder="Optional: paste a Google Maps link (e.g. https://maps.google.com/?q=11.5564,104.9282)"
           className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-brand-black focus:outline-none"
         />
-        <p className="mt-1.5 text-[11px] text-stone-500">
-          Optional. Paste a Google Maps share link if you want to help the rider locate you. If the link contains coordinates, the map pin will update automatically.
-        </p>
       </div>
 
       {hasCoords && (

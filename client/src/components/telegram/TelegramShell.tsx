@@ -19,6 +19,58 @@ const TABS = [
   { to: '/account', label: 'Account', Icon: User },
 ] as const;
 
+function decodeBase64Url(value: string): string | null {
+  try {
+    const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+function isSafeInternalPath(path: string): boolean {
+  if (!path || !path.startsWith('/') || path.startsWith('//')) return false;
+  if (/[\u0000-\u001f\u007f\\]/.test(path)) return false;
+  try {
+    const parsed = new URL(path, window.location.origin);
+    return parsed.origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+function resolveStartParamTarget(rawStartParam: string): string | null {
+  let decoded = rawStartParam;
+  try {
+    decoded = decodeURIComponent(rawStartParam);
+  } catch {
+    // Keep the raw value if it is not valid percent-encoding.
+  }
+  const param = decoded.trim();
+  if (!param) return null;
+
+  const orderMatch = /^order_([A-Za-z0-9_-]+)$/.exec(param);
+  if (orderMatch) {
+    return `/account?order=${encodeURIComponent(orderMatch[1])}`;
+  }
+
+  const adminOrderMatch = /^admin_order_([A-Za-z0-9_-]+)$/.exec(param);
+  if (adminOrderMatch) {
+    return `/admin/orders/${encodeURIComponent(adminOrderMatch[1])}`;
+  }
+
+  const routeMatch = /^path_([A-Za-z0-9_-]+)$/.exec(param);
+  if (routeMatch) {
+    const route = decodeBase64Url(routeMatch[1]);
+    if (route && isSafeInternalPath(route)) return route;
+  }
+
+  return null;
+}
+
 export const TelegramShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -32,28 +84,21 @@ export const TelegramShell: React.FC<{ children: React.ReactNode }> = ({ childre
     initTelegramUi();
   }, []);
 
-  // Deep link from order notification DMs:
-  // https://t.me/<bot>?startapp=order_<tranId> -> /account?order=<tranId>
+  // Deep links from Telegram notifications:
+  // startapp=order_<tranId>       -> /account?order=<tranId>
+  // startapp=admin_order_<id>     -> /admin/orders/<id>
+  // startapp=path_<base64url>     -> safe internal route (login returns, admin alerts)
   useEffect(() => {
     const startParam = getTelegramWebApp()?.initDataUnsafe?.start_param;
     if (!startParam || handledStartParam.current === startParam) return;
     handledStartParam.current = startParam;
 
-    let decoded = startParam;
-    try {
-      decoded = decodeURIComponent(startParam);
-    } catch {
-      // Keep the raw value if it is not valid percent-encoding.
-    }
-
-    const match = /^order_([A-Za-z0-9_-]+)$/.exec(decoded.trim());
-    if (!match) return;
-    const tranId = match[1];
-    if (location.pathname === '/account' && location.search.includes(`order=${tranId}`)) {
-      return;
-    }
-    navigate(`/account?order=${encodeURIComponent(tranId)}`, { replace: true });
-  }, [location.pathname, location.search, navigate]);
+    const target = resolveStartParamTarget(startParam);
+    if (!target) return;
+    const current = `${location.pathname}${location.search}${location.hash}`;
+    if (current === target) return;
+    navigate(target, { replace: true });
+  }, [location.pathname, location.search, location.hash, navigate]);
 
   // Sync Telegram's native back button with router history.
   useEffect(() => {

@@ -51,7 +51,7 @@ export const CartDrawer: React.FC = () => {
           <button
             type="button"
             onClick={closeCart}
-            aria-label="Close cart"
+            aria-label={t("cart.closeCart")}
             className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 hover:text-brand-black"
           >
             <X className="h-5 w-5" />

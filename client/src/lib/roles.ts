@@ -10,5 +10,7 @@ export function normalizeRole(raw: unknown): AppRole {
 
 export function defaultDestinationForRole(raw: unknown): string {
   const role = normalizeRole(raw);
-  return role === 'admin' || role === 'staff' ? '/admin' : '/account';
+  return role === 'admin' || role === 'staff'
+    ? '/admin?section=overview'
+    : '/catalog';
 }

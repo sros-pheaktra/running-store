@@ -199,6 +199,16 @@ export const en = {
   'cart.shipping': 'Flat Shipping (Phnom Penh & Provinces)',
   'cart.estimatedTotal': 'Estimated Total',
   'cart.maxStockReached': 'Max stock ({count})',
+  'cart.product': 'Product',
+  'cart.price': 'Price',
+  'cart.quantity': 'Quantity',
+  'cart.total': 'Total',
+  'cart.edit': 'Edit',
+  'cart.free': 'FREE',
+  'cart.freeShippingPrompt': 'Add ${amount} more for free shipping',
+  'cart.cancel': 'Cancel',
+  'cart.close': 'Close',
+  'cart.closeCart': 'Close cart',
 
   // Pending payment banner
   'pending.banner':
@@ -235,8 +245,9 @@ export const en = {
 
   // Checkout
   'checkout.title': 'Checkout',
-  'checkout.deliveryDetails': 'Delivery Details (Cambodia)',
+  'checkout.deliveryDetails': 'Delivery Details',
   'checkout.mapLocation': 'Delivery location on Google Maps (optional)',
+  'checkout.Location': 'Google Maps link (optional)',
   'checkout.mapHint': 'Optional: paste a Google Maps link or use your current location. The saved location helps our rider find you.',
   'checkout.openInMaps': 'Open Google Maps',
   'checkout.useMyLocation': 'Use my location',
@@ -418,6 +429,8 @@ export const en = {
   'order.total': 'Total',
   'order.continueShopping': 'Continue Shopping',
   'order.timelineLabel': 'Order progress',
+  'order.fulfillmentProgress': 'Fulfillment Progress',
+  'order.backToOrders': 'Back to orders',
   'order.status.PROCESSING.title': 'Order Received',
   'order.status.PROCESSING.message':
     'Your payment is confirmed and your items are queued for packing.',
@@ -696,6 +709,9 @@ export const en = {
   'footer.aboutus': 'About us',
   'footer.contactus': 'Contact us',
   'footer.howToOrder': 'How to Order',
+  'footer.bakong' : "Bakong KHQR",
+  'footer.bakongBody' : "Scan with Bakong or any KHQR-supported banking app",
+  
 
   // Product detail page
   'product.brand': 'Glit',

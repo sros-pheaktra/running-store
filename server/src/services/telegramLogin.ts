@@ -1,6 +1,10 @@
 import crypto from 'crypto';
 import { issueTelegramSession, type TelegramInitUser } from './telegramAuth';
-import { getTelegramBotHealth } from './telegramHealth';
+import {
+  encodeTelegramRoutePayload,
+  getTelegramBotUsername,
+  resolveTelegramMiniAppUrl,
+} from './telegramLinks';
 
 const TELEGRAM_API_BASE = 'https://api.telegram.org';
 const LOGIN_TTL_MS = 10 * 60 * 1000;
@@ -62,14 +66,6 @@ async function sendTelegramMessage(
   }
 }
 
-function getClientOrigin(): string {
-  const configured = (process.env.CLIENT_URL || 'https://glit.store')
-    .split(',')
-    .map((origin) => origin.trim().replace(/\/+$/, ''))
-    .filter(Boolean);
-  return configured[0] || 'https://glit.store';
-}
-
 function normalizeReturnTo(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
@@ -87,21 +83,6 @@ function normalizeReturnTo(raw: unknown): string | null {
   }
 }
 
-function resolveReturnUrl(returnTo?: string | null): string {
-  const origin = getClientOrigin();
-  const safePath = normalizeReturnTo(returnTo);
-  return safePath ? `${origin}${safePath}` : origin;
-}
-
-async function resolveBotUsername(): Promise<string | null> {
-  const envUsername = (process.env.TELEGRAM_BOT_USERNAME || '')
-    .trim()
-    .replace(/^@+/, '');
-  if (envUsername) return envUsername;
-  const health = await getTelegramBotHealth();
-  return health.username || null;
-}
-
 /**
  * Starts a bot deep-link login. The user opens the returned `t.me` link in
  * Telegram, which lets them pick/switch to whichever Telegram account they
@@ -112,7 +93,7 @@ export async function createTelegramBotLogin(returnTo?: string | null) {
   if (!token) {
     throw new Error('Telegram login is not configured (missing TELEGRAM_BOT_TOKEN)');
   }
-  const botUsername = await resolveBotUsername();
+  const botUsername = await getTelegramBotUsername();
   if (!botUsername) {
     throw new Error('Telegram bot username is not configured');
   }
@@ -198,7 +179,7 @@ export async function handleTelegramUpdate(update: any) {
   ) {
     await sendTelegramMessage(
       chatId,
-      'This Glit sign-in link is invalid or has expired. Please request a new link on the website.'
+      'This Glit sign-in link is invalid or has expired. Please request a new link from the sign-in page.'
     );
     return;
   }
@@ -218,23 +199,32 @@ export async function handleTelegramUpdate(update: any) {
     entry.tokenHash = result.token_hash;
     entry.confirmedAt = Date.now();
     entry.telegramId = tgUser.id;
+    const returnPath = normalizeReturnTo(entry.returnTo) || '/';
+    const routePayload =
+      encodeTelegramRoutePayload(returnPath) ||
+      encodeTelegramRoutePayload('/');
+    const appUrl = routePayload
+      ? await resolveTelegramMiniAppUrl(routePayload)
+      : null;
     await sendTelegramMessage(
       chatId,
       [
         '✅ <b>Signed in to Glit Store</b>',
         '',
-        'Your Telegram login is confirmed. Tap below to return to the website where you left off.',
+        'Your Telegram login is confirmed. Tap below to open Glit in Telegram.',
       ].join('\n'),
-      {
-        inline_keyboard: [
-          [
-            {
-              text: '↩️ Open Glit Store',
-              url: resolveReturnUrl(entry.returnTo),
-            },
-          ],
-        ],
-      }
+      appUrl
+        ? {
+            inline_keyboard: [
+              [
+                {
+                  text: '↩️ Open Glit App',
+                  url: appUrl,
+                },
+              ],
+            ],
+          }
+        : undefined
     );
   } catch (err: any) {
     entry.status = 'pending';
@@ -242,7 +232,7 @@ export async function handleTelegramUpdate(update: any) {
     console.error('Telegram bot login failed:', err?.message || err);
     await sendTelegramMessage(
       chatId,
-      'Could not sign in to Glit. Please try again from the website.'
+      'Could not sign in to Glit. Please try again from the sign-in page.'
     );
   }
 }

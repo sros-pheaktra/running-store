@@ -1,5 +1,9 @@
 import { supabaseAdmin } from '../config/supabase';
-import { getTelegramBotHealth } from './telegramHealth';
+import {
+  buildOrderStartappPayload,
+  encodeTelegramRoutePayload,
+  resolveTelegramMiniAppUrl,
+} from './telegramLinks';
 import { getStoreSettings } from './storeSettings';
 
 export type OrderNotificationStage = 'PENDING' | 'PAID' | 'SHIPPED' | 'DELIVERED';
@@ -35,6 +39,12 @@ function escapeHtml(value: unknown): string {
     .replace(/>/g, '&gt;');
 }
 
+function escapeHtmlAttribute(value: unknown): string {
+  return escapeHtml(value)
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function isPublicTelegramButtonUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
@@ -60,21 +70,22 @@ function getClientOrigin(): string {
     .split(',')
     .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
-  return configured[0] || 'https://glit.store';
+  // Prefer the first public origin (CLIENT_URL can list localhost first for CORS).
+  return (
+    configured.find((origin) => isPublicTelegramButtonUrl(origin)) ||
+    configured[0] ||
+    'https://glit.store'
+  );
 }
 
-async function getBotUsername(): Promise<string | null> {
-  const envUsername = (process.env.TELEGRAM_BOT_USERNAME || '')
-    .trim()
-    .replace(/^@+/, '');
-  if (envUsername) return envUsername;
-
-  try {
-    const health = await getTelegramBotHealth();
-    return health.username || null;
-  } catch {
-    return null;
-  }
+function sanitizeReplyMarkup(
+  markup?: TelegramInlineKeyboardMarkup
+): TelegramInlineKeyboardMarkup | undefined {
+  if (!markup) return undefined;
+  const rows = markup.inline_keyboard
+    .map((row) => row.filter((button) => isPublicTelegramButtonUrl(button.url)))
+    .filter((row) => row.length > 0);
+  return rows.length > 0 ? { inline_keyboard: rows } : undefined;
 }
 
 function extractTelegramId(user: any): string | null {
@@ -100,17 +111,23 @@ function formatMoney(amount: number, currency: string): string {
   return `${value.toFixed(2)} ${code}`;
 }
 
+function orderButtonRow(
+  label: string,
+  orderUrl: string | null
+): TelegramInlineKeyboardButton[][] | undefined {
+  return orderUrl ? [[{ text: label, url: orderUrl }]] : undefined;
+}
+
 function buildOrderMessage(
   stage: OrderNotificationStage,
-  context: OrderNotificationContext
-): { text: string; replyMarkup: TelegramInlineKeyboardMarkup } {
-  const clientOrigin = getClientOrigin();
-  const orderUrl = `${clientOrigin}/account?order=${encodeURIComponent(context.tranId)}`;
-
+  context: OrderNotificationContext,
+  orderUrl: string | null
+): { text: string; replyMarkup?: TelegramInlineKeyboardMarkup } {
   if (stage === 'PENDING') {
     const currency = context.currency.toUpperCase();
     const total = `<b>${formatMoney(context.totalAmount, currency)}</b>`;
     const itemLabel = `${context.itemCount} ${context.itemCount === 1 ? 'item' : 'items'}`;
+    const buttons = orderButtonRow('💳 Pay & Upload Proof', orderUrl);
 
     return {
       text: [
@@ -122,13 +139,13 @@ function buildOrderMessage(
         '',
         'Your items are reserved for <b>15 minutes</b>. Scan the Bakong KHQR and upload your payment proof before the timer expires.',
       ].join('\n'),
-      replyMarkup: {
-        inline_keyboard: [[{ text: '💳 Pay & Upload Proof', url: orderUrl }]],
-      },
+      ...(buttons ? { replyMarkup: { inline_keyboard: buttons } } : {}),
     };
   }
 
   if (stage === 'PAID') {
+    const buttons = orderButtonRow('📦 View Order', orderUrl);
+
     return {
       text: [
         '✅ <b>Payment Verified</b>',
@@ -137,15 +154,16 @@ function buildOrderMessage(
         '',
         "We've confirmed your payment and our team is preparing your Glit gear for dispatch. We'll ping you as soon as it's on the way.",
       ].join('\n'),
-      replyMarkup: {
-        inline_keyboard: [[{ text: '📦 View Order', url: orderUrl }]],
-      },
+      ...(buttons ? { replyMarkup: { inline_keyboard: buttons } } : {}),
     };
   }
 
   if (stage === 'SHIPPED') {
     const courier = escapeHtml(context.courierName || 'Glit Delivery');
     const tracking = escapeHtml(context.trackingNumber || 'Not available');
+    const row: TelegramInlineKeyboardButton[] = [];
+    if (orderUrl) row.push({ text: '🔎 Track Order', url: orderUrl });
+    row.push({ text: '💬 Need Help?', url: SUPPORT_TELEGRAM_URL });
 
     return {
       text: [
@@ -157,15 +175,12 @@ function buildOrderMessage(
         "Your package has been handed to our delivery partner. Please keep your phone nearby for the rider's call.",
       ].join('\n'),
       replyMarkup: {
-        inline_keyboard: [
-          [
-            { text: '🔎 Track Order', url: orderUrl },
-            { text: '💬 Need Help?', url: SUPPORT_TELEGRAM_URL },
-          ],
-        ],
+        inline_keyboard: [row],
       },
     };
   }
+
+  const buttons = orderButtonRow('📦 View Order', orderUrl);
 
   return {
     text: [
@@ -173,21 +188,8 @@ function buildOrderMessage(
       '',
       'Your Glit order has been delivered. Enjoy your run!',
     ].join('\n'),
-    replyMarkup: {
-      inline_keyboard: [[{ text: '📦 View Order', url: orderUrl }]],
-    },
+    ...(buttons ? { replyMarkup: { inline_keyboard: buttons } } : {}),
   };
-}
-
-async function resolvePendingPaymentUrl(
-  tranId: string,
-  clientOrigin: string
-): Promise<string> {
-  const botUsername = await getBotUsername();
-  if (botUsername) {
-    return `https://t.me/${botUsername}?startapp=order_${encodeURIComponent(tranId)}`;
-  }
-  return `${clientOrigin}/account?order=${encodeURIComponent(tranId)}`;
 }
 
 async function loadOrderContext(input: {
@@ -349,15 +351,18 @@ export async function notifyOrderStatus(input: {
       return { ok: false, skipped: true };
     }
 
-    const { text, replyMarkup } = buildOrderMessage(input.stage, context);
-
-    if (input.stage === 'PENDING') {
-      const pendingUrl = await resolvePendingPaymentUrl(context.tranId, getClientOrigin());
-      replyMarkup.inline_keyboard = [[{ text: '💳 Pay & Upload Proof', url: pendingUrl }]];
+    const orderPayload = buildOrderStartappPayload(context.tranId);
+    const orderUrl = orderPayload
+      ? await resolveTelegramMiniAppUrl(orderPayload)
+      : null;
+    if (!orderUrl) {
+      console.warn(
+        `Telegram Mini App link unavailable for order ${context.tranId} (${input.stage}); sending notification without website fallback.`
+      );
     }
 
-    const buttonUrl = replyMarkup.inline_keyboard?.[0]?.[0]?.url || '';
-    const safeReplyMarkup = isPublicTelegramButtonUrl(buttonUrl) ? replyMarkup : undefined;
+    const { text, replyMarkup } = buildOrderMessage(input.stage, context, orderUrl);
+    const safeReplyMarkup = sanitizeReplyMarkup(replyMarkup);
 
     const result = await sendTelegramMessage(telegramId, text, safeReplyMarkup);
 
@@ -464,6 +469,7 @@ async function sendTelegramPhoto(
  * (proof_submitted / SUBMITTED_FOR_REVIEW), including order ID, amount, and proof image.
  */
 export async function notifyAdminPaymentProofSubmitted(input: {
+  orderId?: string | null;
   tranId: string;
   totalAmount: number;
   currency?: string;
@@ -483,9 +489,12 @@ export async function notifyAdminPaymentProofSubmitted(input: {
     const chatIds = await resolveAdminChatIds();
     if (chatIds.length === 0) return { ok: false, sentCount: 0 };
 
-    const clientOrigin = getClientOrigin();
-    const adminOrdersUrl = `${clientOrigin}/admin`;
     const currency = (input.currency || 'USD').toUpperCase();
+    const orderRef = (input.orderId || input.tranId || '').trim();
+    const clientOrigin = getClientOrigin();
+    const adminOrderUrl = orderRef
+      ? `${clientOrigin}/admin/orders/${encodeURIComponent(orderRef)}`
+      : `${clientOrigin}/admin?section=orders`;
     const lines = [
       '🧾 <b>Payment Proof Submitted — Verify Against Bakong</b>',
       '',
@@ -513,18 +522,28 @@ export async function notifyAdminPaymentProofSubmitted(input: {
       input.paymentProofUrl && /^https?:\/\//i.test(input.paymentProofUrl)
         ? input.paymentProofUrl
         : null;
-    if (proofUrl) {
-      lines.push(`Proof: ${escapeHtml(proofUrl)}`);
+    if (isPublicTelegramButtonUrl(adminOrderUrl)) {
+      lines.push(
+        `Order detail: <a href="${escapeHtmlAttribute(adminOrderUrl)}">${escapeHtml(adminOrderUrl)}</a>`
+      );
+    } else {
+      lines.push(`Order detail: ${escapeHtml(adminOrderUrl)}`);
     }
 
     const caption = lines.join('\n');
-    const replyMarkup: TelegramInlineKeyboardMarkup | undefined = isPublicTelegramButtonUrl(
-      adminOrdersUrl
-    )
-      ? {
-          inline_keyboard: [[{ text: '🔍 Review in Admin', url: adminOrdersUrl }]],
-        }
-      : undefined;
+    const replyMarkup: TelegramInlineKeyboardMarkup | undefined =
+      isPublicTelegramButtonUrl(adminOrderUrl)
+        ? {
+            inline_keyboard: [
+              [{ text: '🔍 Review in Admin', url: adminOrderUrl }],
+            ],
+          }
+        : undefined;
+    if (!replyMarkup) {
+      console.warn(
+        `Admin website link is not public for order ${input.tranId}; sending alert without button.`
+      );
+    }
 
     let sentCount = 0;
     for (const chatId of chatIds) {
@@ -588,10 +607,20 @@ export async function sendAdminTelegramTestAlert(overrideChatIds?: string): Prom
     'Your Telegram supergroup / admin chat is connected and ready to receive payment proof alerts.',
   ].join('\n');
 
+  const routePayload = encodeTelegramRoutePayload('/admin?section=orders');
+  const adminAppUrl = routePayload
+    ? await resolveTelegramMiniAppUrl(routePayload)
+    : null;
+  const replyMarkup: TelegramInlineKeyboardMarkup | undefined = adminAppUrl
+    ? {
+        inline_keyboard: [[{ text: '📊 Open Admin App', url: adminAppUrl }]],
+      }
+    : undefined;
+
   let sentCount = 0;
   const errors: Array<{ chatId: string; error: string }> = [];
   for (const chatId of chatIds) {
-    const res = await sendTelegramMessage(chatId, text);
+    const res = await sendTelegramMessage(chatId, text, replyMarkup);
     if (res.ok) {
       sentCount += 1;
     } else {

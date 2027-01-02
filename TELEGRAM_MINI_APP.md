@@ -128,11 +128,17 @@ account linked at sign-in.
 
 - Customers must have started/opened the storefront bot once so Telegram allows
   the bot to message their chat ID.
-- Each DM includes a **Track your order** button. When the bot username is known
-  (from `TELEGRAM_BOT_USERNAME` or Bot API `getMe`), it opens the Mini App with
-  `startapp=order_<tranId>`; `TelegramShell` consumes that parameter and routes
-  to `/account?order=<tranId>`. Otherwise it links to the storefront account
-  order page.
+- Customer notification action buttons open the Telegram Mini App. When the bot
+  username is known (from `TELEGRAM_BOT_USERNAME` or Bot API `getMe`), customer
+  buttons use `startapp=order_<tranId>`; `TelegramShell` routes to
+  `/account?order=<tranId>`. The bot-login confirmation uses
+  `startapp=path_<base64url>` for the saved return route. If the bot username
+  cannot be resolved, buttons are omitted instead of falling back to website
+  links.
+- The admin payment-proof alert is the exception: its **Review Order in Admin**
+  button links directly to the website order detail page
+  (`<CLIENT_URL>/admin/orders/<orderIdOrTranId>`) so admins can verify the order
+  in the desktop admin portal.
 - Notifications are fire-and-forget: failures are logged and never block payment
   approval or order updates.
 - Web-only customers without a linked Telegram ID are skipped.

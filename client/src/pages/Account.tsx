@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import {
+  AtSign,
   Check,
   Copy,
   LogOut,
+  Mail,
   MapPin,
   Package,
   Pencil,
@@ -13,6 +15,7 @@ import {
   ShieldCheck,
   Trash2,
   UserCircle2,
+  UserRound,
   X,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -22,6 +25,7 @@ import { useCartStore } from "../store/cartStore";
 import { OrderRecord, UserAddress } from "../types";
 import { ORDER_STATUS_COPY } from "../i18n/orderStatus";
 import { OrderConfirmation } from "./OrderConfirmation";
+import { FulfillmentTrack } from "../components/FulfillmentTrack";
 import {
   TELEGRAM_USER_FALLBACK,
   getUserDisplayName,
@@ -464,11 +468,38 @@ export const Account: React.FC = () => {
   };
 
   const paymentBadgeClass = (status: string) => {
-    if (status === "PAID") return "bg-emerald-100 text-emerald-800";
-    if (status === "SUBMITTED_FOR_REVIEW") return "bg-sky-100 text-sky-800";
-    if (status === "NEEDS_PROOF") return "bg-orange-100 text-orange-800";
-    if (status === "FAILED") return "bg-red-100 text-red-700";
-    return "bg-amber-100 text-amber-800";
+    if (status === "PAID") {
+      return "border-emerald-200/80 bg-emerald-50/70 text-emerald-800";
+    }
+    if (status === "SUBMITTED_FOR_REVIEW") {
+      return "border-sky-200/80 bg-sky-50/70 text-sky-800";
+    }
+    if (status === "NEEDS_PROOF") {
+      return "border-orange-200/80 bg-orange-50/70 text-orange-800";
+    }
+    if (status === "FAILED") {
+      return "border-red-200/80 bg-red-50/70 text-red-700";
+    }
+    return "border-amber-200/80 bg-amber-50/70 text-amber-800";
+  };
+
+  const orderBadgeClass = (status: string) => {
+    if (status === "PACKED") {
+      return "border-violet-200/80 bg-violet-50/70 text-violet-800";
+    }
+    if (status === "SHIPPED") {
+      return "border-indigo-200/80 bg-indigo-50/70 text-indigo-800";
+    }
+    if (status === "DELIVERED") {
+      return "border-emerald-200/80 bg-emerald-50/70 text-emerald-800";
+    }
+    if (status === "CANCELLED") {
+      return "border-red-200/80 bg-red-50/70 text-red-700";
+    }
+    if (status === "PENDING_VERIFICATION") {
+      return "border-amber-200/80 bg-amber-50/70 text-amber-800";
+    }
+    return "border-stone-200 bg-stone-100/80 text-stone-700";
   };
 
   const navItems: {
@@ -498,12 +529,12 @@ export const Account: React.FC = () => {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       {/* Page Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 pb-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-stone-200 pb-6">
         <div>
           <h1 className="text-3xl font-black tracking-tight text-brand-black">
             {t("account.title")}
           </h1>
-          <p className="mt-1 text-sm text-stone-600">{t("account.subtitle")}</p>
+          <p className="mt-1.5 text-sm text-stone-600">{t("account.subtitle")}</p>
         </div>
         {canAccessAdmin && (
           <Link
@@ -519,11 +550,11 @@ export const Account: React.FC = () => {
       {/* Main Layout: Sidebar + Content */}
       <div className="mt-6 flex flex-col gap-6 lg:mt-8 lg:flex-row lg:gap-8">
         {/* Sidebar (desktop) / Scrollable Tabs (mobile) */}
-        <aside className="lg:w-64 lg:shrink-0">
+        <aside className="lg:w-60 lg:shrink-0">
           <div className="lg:sticky lg:top-28">
             <nav
               aria-label="Account sections"
-              className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0"
+              className="grid grid-cols-3 gap-1.5 lg:flex lg:flex-col lg:gap-1"
             >
               {navItems.map((item) => {
                 const active = activeTab === item.id;
@@ -538,19 +569,19 @@ export const Account: React.FC = () => {
                       }
                     }}
                     aria-current={active ? "page" : undefined}
-                    className={`inline-flex shrink-0 items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-bold transition lg:w-full ${
+                    className={`relative inline-flex shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-center text-[11px] font-bold transition lg:w-full lg:flex-row lg:justify-between lg:gap-2.5 lg:px-3.5 lg:py-2.5 lg:text-left lg:text-sm ${
                       active
-                        ? "bg-brand-black text-brand-volt"
+                        ? "bg-brand-black text-brand-volt shadow-sm"
                         : "text-stone-600 hover:bg-stone-100 hover:text-brand-black"
                     }`}
                   >
-                    <span className="inline-flex items-center gap-2.5 whitespace-nowrap">
+                    <span className="inline-flex flex-col items-center gap-1 lg:flex-row lg:gap-2.5 lg:whitespace-nowrap">
                       {item.icon}
                       {item.label}
                     </span>
                     {item.badge !== undefined && (
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold leading-none ${
+                        className={`absolute right-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-extrabold leading-none lg:static lg:px-2 lg:text-[10px] ${
                           active
                             ? "bg-brand-volt text-brand-black"
                             : "bg-stone-200 text-stone-700"
@@ -563,7 +594,7 @@ export const Account: React.FC = () => {
                 );
               })}
 
-              <div className="hidden border-t border-stone-200 pt-2 lg:mt-3 lg:block">
+              <div className="hidden border-t border-stone-200 pt-2 lg:col-span-3 lg:mt-3 lg:block">
                 <button
                   type="button"
                   onClick={handleSignOut}
@@ -591,37 +622,37 @@ export const Account: React.FC = () => {
                 />
               ) : (
                 <>
-                  <h2 className="text-lg font-black text-brand-black">
+                  <h2 className="text-lg font-black tracking-tight text-brand-black">
                     {t("account.orderHistory")}
                   </h2>
 
                   {loadingOrders ? (
-                    <div className="mt-4 space-y-3" aria-busy="true">
-                      <div className="h-24 animate-pulse rounded-2xl border border-stone-200 bg-stone-100" />
-                      <div className="h-24 animate-pulse rounded-2xl border border-stone-200 bg-stone-100" />
+                    <div className="mt-5 space-y-3" aria-busy="true">
+                      <div className="h-24 animate-pulse rounded-2xl border border-stone-200 bg-white" />
+                      <div className="h-24 animate-pulse rounded-2xl border border-stone-200 bg-white" />
                     </div>
                   ) : loadError ? (
-                    <div className="mt-4 rounded-xl bg-red-50 p-4 text-xs font-semibold text-red-700">
+                    <div className="mt-5 rounded-xl bg-red-50 p-4 text-xs font-semibold text-red-700">
                       {loadError}
                     </div>
                   ) : orders.length === 0 ? (
-                    <div className="mt-4 rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center">
-                      <Package className="mx-auto h-7 w-7 text-stone-400" />
-                      <h3 className="mt-2.5 text-sm font-extrabold text-brand-black">
+                    <div className="mt-5 rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center">
+                      <Package className="mx-auto h-8 w-8 text-stone-400" />
+                      <h3 className="mt-3 text-sm font-extrabold text-brand-black">
                         {t("account.noOrders")}
                       </h3>
-                      <p className="mx-auto mt-1 max-w-xs text-xs text-stone-500">
+                      <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-stone-500">
                         {t("account.noOrdersBody")}
                       </p>
                       <Link
                         to="/catalog"
-                        className="mt-4 inline-block rounded-xl bg-brand-black px-4 py-2 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
+                        className="mt-5 inline-block rounded-xl bg-brand-black px-5 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
                       >
                         {t("cart.explore")}
                       </Link>
                     </div>
                   ) : (
-                    <div className="mt-4 space-y-3">
+                    <div className="mt-5 space-y-3">
                       {orders.map((order) => {
                         const statusCopy =
                           ORDER_STATUS_COPY[order.order_status] ||
@@ -647,42 +678,62 @@ export const Account: React.FC = () => {
                         return (
                           <div
                             key={order.id}
-                            className="overflow-hidden rounded-2xl border border-stone-200 bg-white divide-y divide-stone-100"
+                            className="divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white"
                           >
                             {/* Top: Date + Badges */}
-                            <div className="flex flex-col gap-2 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+                            <div className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                               <div className="flex items-baseline justify-between gap-2 sm:block">
                                 <span className="text-xs font-bold text-stone-500">
                                   {formatDate(order.created_at)}
                                 </span>
-                                <span className="text-sm font-black text-brand-black sm:hidden">
+                                <span className="text-sm font-black tabular-nums text-brand-black sm:hidden">
                                   ${Number(order.total_amount || 0).toFixed(2)}
                                 </span>
                               </div>
 
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span
-                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${paymentBadgeClass(
+                                  title={order.payment_status}
+                                  className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-medium ${paymentBadgeClass(
                                     order.payment_status,
                                   )}`}
                                 >
                                   {paymentLabel}
                                 </span>
-                                <span className="rounded-full bg-stone-900 px-2.5 py-0.5 text-[10px] font-extrabold text-brand-volt">
+                                <span
+                                  title={order.order_status}
+                                  className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-medium ${orderBadgeClass(
+                                    order.order_status,
+                                  )}`}
+                                >
                                   {t(statusCopy.titleKey)}
                                 </span>
                               </div>
                             </div>
 
-                            {/* Items: Allow 2-line wrap on mobile, keep price pinned right */}
-                            <div className="space-y-2 px-3.5 py-3 sm:px-4">
+                            {/* Fulfillment progress */}
+                            {order.order_status !== "PENDING_VERIFICATION" &&
+                              order.order_status !== "CANCELLED" && (
+                                <div className="px-4 py-4 sm:px-5">
+                                  <div className="mb-3 text-[10px] font-extrabold uppercase tracking-[0.14em] text-stone-400">
+                                    {t("order.fulfillmentStatus")}
+                                  </div>
+                                  <FulfillmentTrack
+                                    status={order.order_status}
+                                    variant="compact"
+                                  />
+                                </div>
+                              )}
+
+                            {/* Items */}
+                            <div className="space-y-2.5 px-4 py-3.5 sm:px-5">
                               {(order.items || []).map((item) => (
                                 <div
                                   key={item.id}
-                                  className="flex items-start justify-between gap-3 text-xs"
+                                  className="flex items-start justify-between gap-3 text-sm"
                                 >
                                   <span className="min-w-0 leading-snug text-stone-700">
-                                    <span className="font-bold text-stone-900">
+                                    <span className="font-bold tabular-nums text-brand-black">
                                       {item.quantity}×
                                     </span>{" "}
                                     {item.product_name_snapshot}
@@ -693,7 +744,7 @@ export const Account: React.FC = () => {
                                       </span>
                                     )}
                                   </span>
-                                  <span className="shrink-0 font-bold text-stone-900">
+                                  <span className="shrink-0 font-bold tabular-nums text-brand-black">
                                     $
                                     {(
                                       Number(item.unit_price || 0) *
@@ -703,23 +754,23 @@ export const Account: React.FC = () => {
                                 </div>
                               ))}
 
-                              <div className="hidden items-center justify-between border-t border-stone-100 pt-2 text-xs font-black text-brand-black sm:flex">
+                              <div className="hidden items-center justify-between border-t border-stone-100 pt-2.5 text-sm font-black text-brand-black sm:flex">
                                 <span>{t("account.total")}</span>
-                                <span>
+                                <span className="tabular-nums">
                                   ${Number(order.total_amount || 0).toFixed(2)}
                                 </span>
                               </div>
                             </div>
 
-                            {/* Actions: 2-column grid on phone, compact row on desktop */}
-                            <div className="grid grid-cols-2 gap-2 bg-stone-50/70 px-3.5 py-2.5 sm:flex sm:justify-end sm:px-4">
+                            {/* Actions */}
+                            <div className="grid grid-cols-2 gap-2 bg-stone-50/70 px-4 py-3 sm:flex sm:justify-end sm:px-5">
                               <button
                                 type="button"
                                 onClick={() => {
                                   setActiveTab("orders");
                                   setSelectedOrderParam(order.tran_id);
                                 }}
-                                className="inline-flex items-center justify-center rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-50 sm:rounded-lg sm:py-1.5"
+                                className="inline-flex items-center justify-center rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-bold text-stone-700 transition hover:border-brand-black hover:bg-stone-50 sm:rounded-lg sm:py-1.5"
                               >
                                 {t("account.viewOrder")}
                               </button>
@@ -733,7 +784,7 @@ export const Account: React.FC = () => {
                                     ? undefined
                                     : t("account.reorderUnavailable")
                                 }
-                                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-black px-3 py-2 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-500 sm:rounded-lg sm:py-1.5"
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-black px-3.5 py-2 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-500 sm:rounded-lg sm:py-1.5"
                               >
                                 <RotateCcw className="h-3.5 w-3.5" />
                                 {t("account.reorder")}
@@ -747,7 +798,7 @@ export const Account: React.FC = () => {
                                     ? "alert"
                                     : "status"
                                 }
-                                className={`px-4 py-2 text-xs font-semibold ${
+                                className={`px-4 py-2.5 text-xs font-semibold sm:px-5 ${
                                   orderFeedback.tone === "error"
                                     ? "bg-red-50 text-red-700"
                                     : "bg-stone-100 text-stone-700"
@@ -768,17 +819,17 @@ export const Account: React.FC = () => {
 
           {/* PROFILE TAB */}
           {activeTab === "profile" && (
-            <div className="rounded-2xl border border-stone-200 bg-white p-6">
+            <div className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex min-w-0 flex-wrap items-center gap-4">
-                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-stone-900 text-brand-volt">
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-black text-brand-volt">
                     <UserCircle2 className="h-7 w-7" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-bold uppercase tracking-wider text-stone-400">
                       {t("account.signedInAs")}
                     </div>
-                    <div className="truncate text-lg font-black text-brand-black">
+                    <div className="truncate text-lg font-black tracking-tight text-brand-black">
                       {displayName}
                     </div>
                     <span
@@ -797,6 +848,7 @@ export const Account: React.FC = () => {
                     </span>
                   </div>
                 </div>
+
                 {!profileEditing && (
                   <button
                     type="button"
@@ -843,47 +895,52 @@ export const Account: React.FC = () => {
                       {profileError}
                     </div>
                   )}
-                  <div>
-                    <label
-                      htmlFor="profile-full-name"
-                      className="block text-xs font-bold text-stone-700"
-                    >
-                      {t("account.fullName")}
-                    </label>
-                    <input
-                      id="profile-full-name"
-                      type="text"
-                      autoComplete="name"
-                      value={profileName}
-                      onChange={(event) => setProfileName(event.target.value)}
-                      placeholder={t("account.fullNamePlaceholder")}
-                      className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="profile-phone"
-                      className="block text-xs font-bold text-stone-700"
-                    >
-                      {t("account.phone")}
-                    </label>
-                    <input
-                      id="profile-phone"
-                      type="tel"
-                      autoComplete="tel"
-                      value={profilePhone}
-                      onChange={(event) => setProfilePhone(event.target.value)}
-                      placeholder={t("account.phonePlaceholder")}
-                      className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
-                    />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="profile-full-name"
+                        className="block text-xs font-bold text-stone-700"
+                      >
+                        {t("account.fullName")}
+                      </label>
+                      <input
+                        id="profile-full-name"
+                        type="text"
+                        autoComplete="name"
+                        value={profileName}
+                        onChange={(event) => setProfileName(event.target.value)}
+                        placeholder={t("account.fullNamePlaceholder")}
+                        className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm text-brand-black transition placeholder:text-stone-400 focus:border-brand-black focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="profile-phone"
+                        className="block text-xs font-bold text-stone-700"
+                      >
+                        {t("account.phone")}
+                      </label>
+                      <input
+                        id="profile-phone"
+                        type="tel"
+                        autoComplete="tel"
+                        value={profilePhone}
+                        onChange={(event) => setProfilePhone(event.target.value)}
+                        placeholder={t("account.phonePlaceholder")}
+                        className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm text-brand-black transition placeholder:text-stone-400 focus:border-brand-black focus:outline-none"
+                      />
+                    </div>
                   </div>
                   {telegramIdentityLabel && (
                     <div>
                       <label className="block text-xs font-bold text-stone-700">
                         {t("account.telegram")}
                       </label>
-                      <div className="mt-1 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm text-stone-500">
-                        {telegramIdentityLabel}
+                      <div className="mt-1 flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm text-stone-500">
+                        <AtSign className="h-4 w-4 shrink-0 text-stone-400" />
+                        <span className="min-w-0 break-all">
+                          {telegramIdentityLabel}
+                        </span>
                       </div>
                     </div>
                   )}
@@ -902,9 +959,9 @@ export const Account: React.FC = () => {
                       value={profileEmail}
                       onChange={(event) => setProfileEmail(event.target.value)}
                       placeholder={t("account.receiptEmailPlaceholder")}
-                      className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+                      className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm text-brand-black transition placeholder:text-stone-400 focus:border-brand-black focus:outline-none"
                     />
-                    <p className="mt-1 text-[11px] text-stone-400">
+                    <p className="mt-1.5 text-[11px] text-stone-400">
                       {t("account.receiptEmailHint")}
                     </p>
                   </div>
@@ -933,7 +990,7 @@ export const Account: React.FC = () => {
                         setProfileEmail(getUserReceiptEmail(user));
                       }}
                       disabled={profileSaving}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-4 py-2.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50 disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50 disabled:opacity-60"
                     >
                       <X className="h-3.5 w-3.5" />
                       {t("account.cancel")}
@@ -942,49 +999,53 @@ export const Account: React.FC = () => {
                 </form>
               ) : (
                 <dl className="mt-6 divide-y divide-stone-100 border-t border-stone-100 text-sm">
-                  <div className="flex flex-wrap justify-between gap-2 py-3.5">
-                    <dt className="font-semibold text-stone-500">
+                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3.5">
+                    <dt className="flex shrink-0 items-center gap-2 font-semibold text-stone-500">
+                      <UserRound className="h-4 w-4 text-stone-400" />
                       {t("account.fullName")}
                     </dt>
-                    <dd className="font-bold text-brand-black">
+                    <dd className="min-w-0 break-words text-right font-bold text-brand-black">
                       {displayName || t("account.phoneMissing")}
                     </dd>
                   </div>
                   {telegramIdentityLabel ? (
-                    <div className="flex flex-wrap justify-between gap-2 py-3.5">
-                      <dt className="font-semibold text-stone-500">
+                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3.5">
+                      <dt className="flex shrink-0 items-center gap-2 font-semibold text-stone-500">
+                        <AtSign className="h-4 w-4 text-stone-400" />
                         {t("account.telegram")}
                       </dt>
-                      <dd className="font-bold text-brand-black">
+                      <dd className="min-w-0 break-all text-right font-bold text-brand-black">
                         {telegramIdentityLabel}
                       </dd>
                     </div>
                   ) : (
                     safeAuthEmail && (
-                      <div className="flex flex-wrap justify-between gap-2 py-3.5">
-                        <dt className="font-semibold text-stone-500">
+                      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3.5">
+                        <dt className="flex shrink-0 items-center gap-2 font-semibold text-stone-500">
+                          <Mail className="h-4 w-4 text-stone-400" />
                           {t("account.email")}
                         </dt>
-                        <dd className="font-bold text-brand-black">
+                        <dd className="min-w-0 break-all text-right font-bold text-brand-black">
                           {safeAuthEmail}
                         </dd>
                       </div>
                     )
                   )}
-                  <div className="flex flex-wrap justify-between gap-2 py-3.5">
-                    <dt className="font-semibold text-stone-500">
+                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3.5">
+                    <dt className="flex shrink-0 items-center gap-2 font-semibold text-stone-500">
+                      <Mail className="h-4 w-4 text-stone-400" />
                       {t("account.receiptEmail")}
                     </dt>
-                    <dd className="font-bold text-brand-black">
+                    <dd className="min-w-0 break-all text-right font-bold text-brand-black">
                       {savedReceiptEmail || t("account.phoneMissing")}
                     </dd>
                   </div>
-                  <div className="flex flex-wrap justify-between gap-2 py-3.5">
-                    <dt className="inline-flex items-center gap-1.5 font-semibold text-stone-500">
-                      <Phone className="h-3.5 w-3.5 text-stone-400" />
+                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3.5">
+                    <dt className="flex shrink-0 items-center gap-2 font-semibold text-stone-500">
+                      <Phone className="h-4 w-4 text-stone-400" />
                       {t("account.phone")}
                     </dt>
-                    <dd className="font-bold text-brand-black">
+                    <dd className="min-w-0 break-words text-right font-bold tabular-nums text-brand-black">
                       {displayPhone || t("account.phoneMissing")}
                     </dd>
                   </div>
@@ -1010,7 +1071,7 @@ export const Account: React.FC = () => {
             <div className="space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-black text-brand-black">
+                  <h2 className="text-lg font-black tracking-tight text-brand-black">
                     {t("account.addresses")}
                   </h2>
                   <p className="mt-1 max-w-xl text-xs leading-relaxed text-stone-500">
@@ -1050,10 +1111,10 @@ export const Account: React.FC = () => {
               {addressDraft && (
                 <form
                   onSubmit={handleAddressSubmit}
-                  className="rounded-2xl border border-stone-200 bg-white p-5"
+                  className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-black text-brand-black">
+                  <div className="flex items-center justify-between gap-2 border-b border-stone-100 pb-3">
+                    <h3 className="text-base font-bold text-brand-black">
                       {addressDraft.id
                         ? t("account.editAddress")
                         : t("account.newAddress")}
@@ -1064,7 +1125,7 @@ export const Account: React.FC = () => {
                         setAddressDraft(null);
                         setAddressError(null);
                       }}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-stone-500 hover:text-brand-black"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-stone-500 transition hover:text-brand-black"
                     >
                       <X className="h-3.5 w-3.5" />
                       {t("account.cancel")}
@@ -1100,7 +1161,7 @@ export const Account: React.FC = () => {
                           )
                         }
                         placeholder={t("account.addressLabelPlaceholder")}
-                        className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-brand-black transition placeholder:text-stone-400 focus:border-brand-black focus:outline-none"
                       />
                     </div>
                     <div>
@@ -1123,7 +1184,7 @@ export const Account: React.FC = () => {
                           )
                         }
                         placeholder={t("account.fullNamePlaceholder")}
-                        className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-brand-black transition placeholder:text-stone-400 focus:border-brand-black focus:outline-none"
                       />
                     </div>
                     <div>
@@ -1146,7 +1207,7 @@ export const Account: React.FC = () => {
                           )
                         }
                         placeholder={t("account.phonePlaceholder")}
-                        className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-brand-black transition placeholder:text-stone-400 focus:border-brand-black focus:outline-none"
                       />
                     </div>
                     <div>
@@ -1166,7 +1227,7 @@ export const Account: React.FC = () => {
                           )
                         }
                         placeholder={t("account.cityPlaceholder")}
-                        className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-brand-black transition placeholder:text-stone-400 focus:border-brand-black focus:outline-none"
                       />
                     </div>
                     <div className="sm:col-span-2">
@@ -1190,7 +1251,7 @@ export const Account: React.FC = () => {
                           )
                         }
                         placeholder={t("account.addressLinePlaceholder")}
-                        className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-brand-black transition placeholder:text-stone-400 focus:border-brand-black focus:outline-none"
                       />
                     </div>
                     <div className="sm:col-span-2">
@@ -1212,12 +1273,12 @@ export const Account: React.FC = () => {
                           )
                         }
                         placeholder={t("account.addressNotesPlaceholder")}
-                        className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-brand-black transition placeholder:text-stone-400 focus:border-brand-black focus:outline-none"
                       />
                     </div>
                   </div>
 
-                  <label className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-stone-700">
+                  <label className="mt-4 inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-stone-700">
                     <input
                       type="checkbox"
                       checked={addressDraft.is_default}
@@ -1228,12 +1289,12 @@ export const Account: React.FC = () => {
                             : prev,
                         )
                       }
-                      className="h-4 w-4 rounded border-stone-300"
+                      className="h-4 w-4 rounded border-stone-300 accent-brand-black"
                     />
                     {t("account.defaultAddress")}
                   </label>
 
-                  <div className="mt-5 flex flex-wrap items-center gap-2">
+                  <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-4">
                     <button
                       type="submit"
                       disabled={addressSaving}
@@ -1251,7 +1312,7 @@ export const Account: React.FC = () => {
                         setAddressError(null);
                       }}
                       disabled={addressSaving}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-4 py-2.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50 disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50 disabled:opacity-60"
                     >
                       <X className="h-3.5 w-3.5" />
                       {t("account.cancel")}
@@ -1261,7 +1322,7 @@ export const Account: React.FC = () => {
               )}
 
               {addresses.length === 0 && !addressDraft ? (
-                <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center">
+                <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center">
                   <MapPin className="mx-auto h-8 w-8 text-stone-400" />
                   <h2 className="mt-3 text-sm font-extrabold text-brand-black">
                     {t("account.noAddresses")}
@@ -1272,7 +1333,7 @@ export const Account: React.FC = () => {
                   <button
                     type="button"
                     onClick={openNewAddress}
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-brand-black px-4 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
+                    className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-brand-black px-4 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     {t("account.addAddress")}
@@ -1298,7 +1359,7 @@ export const Account: React.FC = () => {
                             )}
                           </div>
                           {(address.recipient_name || address.phone) && (
-                            <div className="mt-1.5 text-xs font-semibold text-stone-600">
+                            <div className="mt-1.5 text-xs font-bold text-stone-600">
                               {[address.recipient_name, address.phone]
                                 .filter(Boolean)
                                 .join(" · ")}
@@ -1313,12 +1374,12 @@ export const Account: React.FC = () => {
                             </p>
                           )}
                           {address.notes && (
-                            <p className="mt-1 text-xs text-stone-500">
+                            <p className="mt-0.5 text-xs text-stone-500">
                               {address.notes}
                             </p>
                           )}
                         </div>
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           {!address.is_default && (
                             <button
                               type="button"
@@ -1326,7 +1387,7 @@ export const Account: React.FC = () => {
                                 handleSetDefaultAddress(address.id)
                               }
                               disabled={addressSaving}
-                              className="rounded-lg border border-stone-300 px-2.5 py-1.5 text-[11px] font-bold text-stone-700 transition hover:border-brand-black disabled:opacity-60"
+                              className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-stone-700 transition hover:border-brand-black disabled:opacity-60"
                             >
                               {t("account.setDefault")}
                             </button>
@@ -1335,7 +1396,7 @@ export const Account: React.FC = () => {
                             type="button"
                             onClick={() => openEditAddress(address)}
                             disabled={addressSaving}
-                            className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1.5 text-[11px] font-bold text-stone-700 transition hover:border-brand-black disabled:opacity-60"
+                            className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-stone-700 transition hover:border-brand-black disabled:opacity-60"
                           >
                             <Pencil className="h-3 w-3" />
                             {t("account.edit")}
@@ -1344,7 +1405,7 @@ export const Account: React.FC = () => {
                             type="button"
                             onClick={() => handleDeleteAddress(address.id)}
                             disabled={addressSaving}
-                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-[11px] font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-60"
+                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-60"
                           >
                             <Trash2 className="h-3 w-3" />
                             {t("account.delete")}

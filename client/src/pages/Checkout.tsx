@@ -21,12 +21,6 @@ import {
   PaymentVerificationResult,
   SelectedLocation,
 } from "../types";
-import {
-  getUserReceiptEmail,
-  getUserSafeAuthEmail,
-  normalizeRealEmail,
-} from "../lib/identity";
-
 const KHQR_TTL_MS = 15 * 60 * 1000; // fallback if the server omits expiresAt
 
 function generateIdempotencyKey(): string {
@@ -46,7 +40,6 @@ export const Checkout: React.FC = () => {
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
-  const [customerEmail, setCustomerEmail] = useState("");
   const [shippingAddress, setShippingAddress] = useState("");
   const [location, setLocation] = useState<SelectedLocation>({
     address: "",
@@ -60,8 +53,6 @@ export const Checkout: React.FC = () => {
     const metadata = user.user_metadata || {};
     const profileName = String(metadata.full_name || "").trim();
     const profilePhone = String(metadata.phone || "").trim();
-    const profileEmail =
-      getUserReceiptEmail(user) || getUserSafeAuthEmail(user);
     const rawAddresses = Array.isArray(metadata.addresses)
       ? metadata.addresses
       : [];
@@ -71,7 +62,6 @@ export const Checkout: React.FC = () => {
 
     if (profileName) setCustomerName((prev) => prev || profileName);
     if (profilePhone) setCustomerPhone((prev) => prev || profilePhone);
-    if (profileEmail) setCustomerEmail((prev) => prev || profileEmail);
 
     if (defaultAddress) {
       const recipient = String(defaultAddress.recipient_name || "").trim();
@@ -171,11 +161,6 @@ export const Checkout: React.FC = () => {
       setError(t("checkout.locationRequired"));
       return;
     }
-    const trimmedEmail = customerEmail.trim();
-    if (trimmedEmail && !normalizeRealEmail(trimmedEmail)) {
-      setError(t("checkout.invalidEmail"));
-      return;
-    }
 
     setSubmitting(true);
     setError(null);
@@ -184,7 +169,6 @@ export const Checkout: React.FC = () => {
       const result = await api.createCheckout({
         customer_name: customerName.trim(),
         customer_phone: customerPhone.trim(),
-        customer_email: normalizeRealEmail(trimmedEmail),
         shipping_address: shippingAddress.trim(),
         shipping_lat: location.lat,
         shipping_lng: location.lng,
@@ -285,28 +269,6 @@ export const Checkout: React.FC = () => {
             <div className="mt-5">
               <label
                 className="block text-xs font-bold text-stone-700"
-                htmlFor="customer-email"
-              >
-                {t("checkout.emailOptional")}
-              </label>
-              <input
-                id="customer-email"
-                type="email"
-                autoComplete="email"
-                inputMode="email"
-                value={customerEmail}
-                onChange={(e) => setCustomerEmail(e.target.value)}
-                placeholder={t("checkout.emailPlaceholder")}
-                className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
-              />
-              <p className="mt-1.5 text-[11px] text-stone-500">
-                {t("checkout.emailHint")}
-              </p>
-            </div>
-
-            <div className="mt-5">
-              <label
-                className="block text-xs font-bold text-stone-700"
                 htmlFor="shipping-address"
               >
                 {t("checkout.shippingAddress")}
@@ -321,9 +283,6 @@ export const Checkout: React.FC = () => {
                 placeholder={t("checkout.addressPlaceholder")}
                 className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-brand-black focus:outline-none"
               />
-              <p className="mt-1.5 text-[11px] text-stone-500">
-                {t("checkout.addressHint")}
-              </p>
             </div>
 
             <div className="mt-5">

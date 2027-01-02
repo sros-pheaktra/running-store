@@ -139,7 +139,7 @@ export async function approveOrderPayment(input: {
   // Fallback: no approve_order_payment RPC available.
   const { data: order, error: fetchError } = await supabaseAdmin
     .from('orders')
-    .select('id, tran_id, payment_status, order_status')
+    .select('id, tran_id, payment_status, order_status, stock_deducted_at')
     .eq('id', input.orderId)
     .maybeSingle();
 
@@ -166,11 +166,15 @@ export async function approveOrderPayment(input: {
     throw new PaymentReviewError('Cancelled orders cannot be approved', 409);
   }
 
-  const { error: stockError } = await supabaseAdmin.rpc('deduct_variant_stock', {
-    p_order_id: order.id,
-  });
-  if (stockError) {
-    throw new PaymentReviewError(`Stock deduction failed: ${stockError.message}`, 409);
+  // Stock may already be reserved by the pending-order KHQR flow; only deduct
+  // when this order has not been reserved yet.
+  if (!order.stock_deducted_at) {
+    const { error: stockError } = await supabaseAdmin.rpc('deduct_variant_stock', {
+      p_order_id: order.id,
+    });
+    if (stockError) {
+      throw new PaymentReviewError(`Stock deduction failed: ${stockError.message}`, 409);
+    }
   }
 
   const now = new Date().toISOString();

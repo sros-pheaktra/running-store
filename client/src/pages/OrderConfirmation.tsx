@@ -9,15 +9,18 @@ import {
   MapPin,
   Upload,
   XCircle,
-  Check,
 } from "lucide-react";
 import { api } from "../services/api";
 import { useCartStore } from "../store/cartStore";
 import { OrderRecord, PaymentProofResult } from "../types";
 import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
-import { ORDER_STATUS_COPY, ORDER_TIMELINE } from "../i18n/orderStatus";
+import { ORDER_STATUS_COPY } from "../i18n/orderStatus";
 import { PaymentProofModal } from "../components/PaymentProofModal";
+import {
+  FulfillmentTrack,
+  getFulfillmentStepIcon,
+} from "../components/FulfillmentTrack";
 
 export interface OrderConfirmationProps {
   tranId?: string | null;
@@ -148,10 +151,10 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
     <button
       type="button"
       onClick={onBack}
-      className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 transition hover:text-brand-black"
+      className="mb-4 inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-600 transition hover:border-brand-black hover:text-brand-black"
     >
       <ArrowLeft className="h-3.5 w-3.5" />
-      Back to orders
+      {t("order.backToOrders")}
     </button>
   );
 
@@ -167,7 +170,7 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
     return (
       <div className={wrapperClass}>
         {backButton}
-        <div className="rounded-xl border border-stone-200/80 bg-white px-4 py-12 text-center text-xs text-stone-400">
+        <div className="rounded-2xl border border-stone-200 bg-white px-4 py-12 text-center text-xs font-semibold text-stone-400">
           {t("order.loadError")}
         </div>
       </div>
@@ -178,8 +181,8 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
     return (
       <div className={wrapperClass}>
         {backButton}
-        <div className="rounded-xl border border-red-200/80 bg-red-50/60 px-4 py-10 text-center">
-          <p className="text-xs font-medium text-red-700">
+        <div className="rounded-2xl border border-red-200/80 bg-red-50/70 px-4 py-10 text-center">
+          <p className="text-sm font-bold text-red-700">
             {t("order.loadError")}
           </p>
           <p className="mt-1 text-xs text-stone-500">{error}</p>
@@ -192,7 +195,7 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
     return (
       <div className={wrapperClass}>
         {backButton}
-        <div className="rounded-xl border border-stone-200/80 bg-white px-4 py-12 text-center text-xs text-stone-400">
+        <div className="rounded-2xl border border-stone-200 bg-white px-4 py-12 text-center text-xs font-semibold text-stone-400">
           {t("order.checking")}
         </div>
       </div>
@@ -208,7 +211,7 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
   const statusCopy =
     ORDER_STATUS_COPY[order.order_status] ||
     ORDER_STATUS_COPY.PENDING_VERIFICATION;
-  const currentStepIndex = ORDER_TIMELINE.indexOf(order.order_status);
+  const CurrentStepIcon = getFulfillmentStepIcon(order.order_status);
   const currency = (order.currency || "USD").toUpperCase();
 
   const canSubmitProof = !paid && !cancelled;
@@ -287,11 +290,11 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
     <div className={wrapperClass}>
       {backButton}
 
-      <div className="divide-y divide-stone-100 overflow-hidden rounded-xl border border-stone-200/80 bg-white">
+      <div className="divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white">
         {/* Header */}
-        <div className={`px-5 py-4 ${headerTone}`}>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
+        <div className={`px-5 py-5 sm:px-6 ${headerTone}`}>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-3.5">
               {paid ? (
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
               ) : underReview ? (
@@ -302,10 +305,12 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
                 <Clock className="mt-0.5 h-5 w-5 shrink-0 text-stone-400" />
               )}
               <div className="min-w-0">
-                <h1 className="text-base font-bold tracking-tight text-brand-black">
+                <h1 className="text-lg font-black tracking-tight text-brand-black">
                   {headline}
                 </h1>
-                <p className="mt-0.5 text-xs text-stone-500">{body}</p>
+                <p className="mt-1 text-xs leading-relaxed text-stone-600">
+                  {body}
+                </p>
               </div>
             </div>
 
@@ -313,7 +318,7 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
               <button
                 type="button"
                 onClick={() => setProofOpen(true)}
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-brand-black px-3.5 py-2 text-xs font-medium text-white transition hover:bg-stone-800"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand-black px-4 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
               >
                 <Upload className="h-3.5 w-3.5" />
                 {proofActionLabel}
@@ -323,7 +328,7 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
 
           {checkNotice && (
             <div
-              className={`mt-3 rounded-lg border px-3 py-2 text-xs ${noticeClass}`}
+              className={`mt-4 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${noticeClass}`}
               role="status"
             >
               {checkNotice.text}
@@ -331,84 +336,50 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
           )}
         </div>
 
-        {/* Fulfillment Timeline */}
-        {paid && !cancelled && (
-          <div className="px-5 py-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-brand-black">
+        {/* Fulfillment Progress */}
+        <div className="px-5 py-5 sm:px-6">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-stone-400">
+                {t("order.fulfillmentProgress")}
+              </p>
+              <h2 className="mt-1 text-sm font-black tracking-tight text-brand-black">
                 {t(statusCopy.titleKey)}
-              </span>
-              {currentStepIndex >= 0 && (
-                <span className="text-[11px] tabular-nums text-stone-400">
-                  {currentStepIndex + 1}/{ORDER_TIMELINE.length}
-                </span>
-              )}
+              </h2>
             </div>
-
-            <ol
-              className="mt-3.5 grid grid-cols-4 gap-1.5"
-              aria-label={t("order.timelineLabel")}
-            >
-              {ORDER_TIMELINE.map((status, index) => {
-                const stepCopy = ORDER_STATUS_COPY[status];
-                const reached = currentStepIndex >= index;
-                const isCurrent = currentStepIndex === index;
-                return (
-                  <li key={status} className="min-w-0">
-                    <div className="flex items-center">
-                      <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-medium ${
-                          reached
-                            ? "bg-brand-black text-white"
-                            : "border border-stone-200 bg-white text-stone-400"
-                        }`}
-                      >
-                        {reached ? <Check className="h-3 w-3" /> : index + 1}
-                      </span>
-                      {index < ORDER_TIMELINE.length - 1 && (
-                        <span
-                          className={`ml-1 h-px flex-1 ${
-                            currentStepIndex > index
-                              ? "bg-brand-black"
-                              : "bg-stone-200"
-                          }`}
-                        />
-                      )}
-                    </div>
-                    <p
-                      className={`mt-1.5 truncate text-[10px] ${
-                        isCurrent
-                          ? "font-semibold text-brand-black"
-                          : reached
-                            ? "text-stone-600"
-                            : "text-stone-400"
-                      }`}
-                    >
-                      {t(stepCopy.titleKey)}
-                    </p>
-                  </li>
-                );
-              })}
-            </ol>
+            {CurrentStepIcon && (
+              <span
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-black text-brand-volt"
+                aria-hidden="true"
+              >
+                <CurrentStepIcon className="h-4 w-4" />
+              </span>
+            )}
           </div>
-        )}
+
+          <FulfillmentTrack
+            status={order.order_status}
+            variant="full"
+            className="mt-5"
+          />
+        </div>
 
         {/* Customer & Delivery */}
-        <div className="grid grid-cols-1 gap-4 px-5 py-4 text-xs sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 px-5 py-5 text-sm sm:grid-cols-2 sm:px-6">
           <div>
-            <span className="block text-[11px] text-stone-400">
+            <span className="block text-[10px] font-extrabold uppercase tracking-[0.14em] text-stone-400">
               {t("order.customer")}
             </span>
-            <span className="mt-0.5 block font-medium text-brand-black">
+            <span className="mt-1.5 block font-bold text-brand-black">
               {order.customer_name}
             </span>
           </div>
 
           <div>
-            <span className="block text-[11px] text-stone-400">
+            <span className="block text-[10px] font-extrabold uppercase tracking-[0.14em] text-stone-400">
               {t("order.delivery")}
             </span>
-            <span className="mt-0.5 block text-stone-700">
+            <span className="mt-1.5 block font-semibold leading-relaxed text-stone-700">
               {order.shipping_address}
             </span>
             {safeMapUrl && (
@@ -416,11 +387,11 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
                 href={safeMapUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-1 inline-flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-brand-black"
+                className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-stone-600 underline-offset-2 transition hover:text-brand-black hover:underline"
               >
-                <MapPin className="h-3 w-3 text-stone-400" />
+                <MapPin className="h-3.5 w-3.5 text-stone-400" />
                 {t("order.openInGoogleMaps")}
-                <ExternalLink className="h-2.5 w-2.5" />
+                <ExternalLink className="h-3 w-3" />
               </a>
             )}
           </div>
@@ -428,24 +399,24 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
 
         {/* Payment Proof */}
         {(hasProofData || !paid) && (
-          <div className="px-5 py-4">
+          <div className="px-5 py-5 sm:px-6">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold text-brand-black">
+              <h2 className="text-sm font-black tracking-tight text-brand-black">
                 {t("order.paymentProof")}
               </h2>
-              <span className="text-xs font-medium tabular-nums text-stone-500">
+              <span className="text-sm font-extrabold tabular-nums text-brand-black">
                 {formatAmount(Number(order.total_amount || 0), currency)}
               </span>
             </div>
 
             {hasProofData ? (
-              <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start">
+              <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start">
                 {order.payment_proof_url && (
                   <a
                     href={order.payment_proof_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="shrink-0 overflow-hidden rounded-lg border border-stone-200/80 bg-stone-50"
+                    className="shrink-0 overflow-hidden rounded-xl border border-stone-200 bg-stone-50"
                   >
                     <img
                       src={order.payment_proof_url}
@@ -455,50 +426,50 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
                   </a>
                 )}
 
-                <dl className="grid flex-1 grid-cols-1 gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
+                <dl className="grid flex-1 grid-cols-1 gap-x-5 gap-y-3 text-xs sm:grid-cols-2">
                   {order.payment_reference && (
                     <div className="sm:col-span-2">
-                      <dt className="text-[11px] text-stone-400">
+                      <dt className="text-[11px] font-bold text-stone-500">
                         {t("order.paymentReference")}
                       </dt>
-                      <dd className="break-all font-mono text-stone-700">
+                      <dd className="mt-0.5 break-all font-mono font-semibold text-stone-800">
                         {order.payment_reference}
                       </dd>
                     </div>
                   )}
                   {order.payment_payer_name && (
                     <div>
-                      <dt className="text-[11px] text-stone-400">
+                      <dt className="text-[11px] font-bold text-stone-500">
                         {t("order.payerName")}
                       </dt>
-                      <dd className="text-stone-700">
+                      <dd className="mt-0.5 font-semibold text-stone-800">
                         {order.payment_payer_name}
                       </dd>
                     </div>
                   )}
                   {order.payment_submitted_at && (
                     <div>
-                      <dt className="text-[11px] text-stone-400">
+                      <dt className="text-[11px] font-bold text-stone-500">
                         {t("order.submittedAt")}
                       </dt>
-                      <dd className="text-stone-700">
+                      <dd className="mt-0.5 font-semibold text-stone-800">
                         {new Date(order.payment_submitted_at).toLocaleString()}
                       </dd>
                     </div>
                   )}
                   {order.payment_bank_note && (
                     <div className="sm:col-span-2">
-                      <dt className="text-[11px] text-stone-400">
+                      <dt className="text-[11px] font-bold text-stone-500">
                         {t("order.bankNote")}
                       </dt>
-                      <dd className="text-stone-700">
+                      <dd className="mt-0.5 whitespace-pre-line font-semibold text-stone-800">
                         {order.payment_bank_note}
                       </dd>
                     </div>
                   )}
                   {order.payment_rejection_reason && (needsProof || failed) && (
-                    <div className="rounded-lg border border-amber-200/80 bg-amber-50/60 px-3 py-2 text-amber-900 sm:col-span-2">
-                      <span className="font-medium">
+                    <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-xs font-semibold text-amber-900 sm:col-span-2">
+                      <span className="font-bold">
                         {t("order.reviewerNote")}:{" "}
                       </span>
                       {order.payment_rejection_reason}
@@ -507,7 +478,7 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
                 </dl>
               </div>
             ) : (
-              <p className="mt-1.5 text-xs text-stone-400">
+              <p className="mt-2 text-xs font-medium text-stone-500">
                 {t("order.noPaymentProofYet")}
               </p>
             )}
@@ -515,12 +486,12 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
         )}
 
         {/* Order Summary */}
-        <div className="px-5 py-4">
-          <div className="space-y-2 text-xs">
+        <div className="px-5 py-5 sm:px-6">
+          <div className="space-y-2.5 text-sm">
             {(order.items || []).map((item) => (
               <div key={item.id} className="flex justify-between gap-3">
-                <span className="truncate text-stone-600">
-                  <span className="font-medium tabular-nums text-brand-black">
+                <span className="min-w-0 text-stone-700">
+                  <span className="font-bold tabular-nums text-brand-black">
                     {item.quantity}×
                   </span>{" "}
                   {item.product_name_snapshot}{" "}
@@ -528,14 +499,14 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
                     ({localizeVariantSnapshot(item.variant_snapshot)})
                   </span>
                 </span>
-                <span className="shrink-0 font-medium tabular-nums text-brand-black">
+                <span className="shrink-0 font-bold tabular-nums text-brand-black">
                   ${(Number(item.unit_price || 0) * item.quantity).toFixed(2)}
                 </span>
               </div>
             ))}
           </div>
 
-          <div className="mt-3.5 flex items-center justify-between border-t border-stone-100 pt-3 text-xs font-semibold text-brand-black">
+          <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3.5 text-sm font-black text-brand-black">
             <span>{paid ? t("order.totalPaid") : t("order.total")}</span>
             <span className="tabular-nums">
               {formatAmount(Number(order.total_amount || 0), currency)}
@@ -545,7 +516,7 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
           {!embedded && (
             <Link
               to="/catalog"
-              className="mt-4 inline-flex w-full items-center justify-center rounded-lg border border-stone-200 bg-white px-4 py-2 text-xs font-medium text-brand-black transition hover:border-brand-black sm:w-auto"
+              className="mt-5 inline-flex w-full items-center justify-center rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-bold text-brand-black transition hover:border-brand-black hover:bg-stone-50 sm:w-auto"
             >
               {t("order.continueShopping")}
             </Link>

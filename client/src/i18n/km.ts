@@ -201,6 +201,17 @@ export const km: Record<TranslationKey, string> = {
   'cart.shipping': 'ថ្លៃដឹកជញ្ជូនថេរ (ភ្នំពេញ និងតាមខេត្ត)',
   'cart.estimatedTotal': 'សរុបប៉ាន់ស្មាន',
   'cart.maxStockReached': 'ស្តុកអតិបរមា ({count})',
+  'cart.product': 'ផលិតផល',
+  'cart.price': 'តម្លៃ',
+  'cart.quantity': 'ចំនួន',
+  'cart.total': 'សរុប',
+  'cart.edit': 'កែ',
+  'cart.free': 'ឥតគិតថ្លៃ',
+  'cart.freeShippingPrompt':
+    'បន្ថែម ${amount} ដើម្បីទទួលបានការដឹកជញ្ជូនឥតគិតថ្លៃ',
+  'cart.cancel': 'បោះបង់',
+  'cart.close': 'បិទ',
+  'cart.closeCart': 'បិទកាបូបទំនិញ',
 
   // Pending payment banner
   'pending.banner':
@@ -238,8 +249,9 @@ export const km: Record<TranslationKey, string> = {
 
   // Checkout
   'checkout.title': 'បង់ប្រាក់',
-  'checkout.deliveryDetails': 'ព័ត៌មានដឹកជញ្ជូន (កម្ពុជា)',
+  'checkout.deliveryDetails': 'ព័ត៌មានដឹកជញ្ជូន',
   'checkout.mapLocation': 'ទីតាំងដឹកជញ្ជូនលើ Google Maps (ស្រេចចិត្ត)',
+  'checkout.Location': 'Google Maps លីង (ស្រេចចិត្ត)',
   'checkout.mapHint':
     'ស្រេចចិត្ត៖ បិទភ្ជាប់តំណ Google Maps ឬប្រើទីតាំងបច្ចុប្បន្នរបស់អ្នក។ ទីតាំងដែលរក្សាទុកជួយអ្នកដឹកឱ្យរកអ្នកបានងាយ។',
   'checkout.openInMaps': 'បើក Google Maps',
@@ -425,6 +437,8 @@ export const km: Record<TranslationKey, string> = {
   'order.total': 'សរុប',
   'order.continueShopping': 'បន្តទិញទំនិញ',
   'order.timelineLabel': 'វឌ្ឍនភាពការបញ្ជាទិញ',
+  'order.fulfillmentProgress': 'វឌ្ឍនភាពនៃការបញ្ជាទិញ',
+  'order.backToOrders': 'ត្រឡប់ទៅការបញ្ជាទិញ',
   'order.status.PROCESSING.title': 'បានទទួលការបញ្ជាទិញ',
   'order.status.PROCESSING.message':
     'ការបង់ប្រាក់ត្រូវបានបញ្ជាក់ ហើយយើងកំពុងរៀបចំវេចខ្ចប់ទំនិញរបស់អ្នក។',
@@ -704,6 +718,8 @@ export const km: Record<TranslationKey, string> = {
   'footer.aboutus': 'អំពីយើង',
   'footer.contactus': 'ទាក់ទងយើង',
   'footer.howToOrder': 'របៀបបញ្ជាទិញ',
+  'footer.bakong' : "បាគង KHQR",
+  'footer.bakongBody' : "ស្កេនជាមួយ Bakong ឬកម្មវិធីធនាគារដែលគាំទ្រ KHQR",
 
   // Product detail page
   'product.brand': 'Glit',

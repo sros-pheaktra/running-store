@@ -11,7 +11,6 @@ import {
   Clock,
   QrCode,
 } from "lucide-react";
-import glitLogoWhite from "../glit-logo-white.svg";
 export const Footer: React.FC = () => {
   const { t } = useLanguage();
 
@@ -247,9 +246,9 @@ export const Footer: React.FC = () => {
                 </span>
                 <div className="min-w-0">
                   <p className="text-xs font-extrabold text-white">
-                    Bakong KHQR
+                    {t("footer.bakong")}
                   </p>
-                  <p className="text-[10px] text-stone-400">Quick KHQR Scan</p>
+                  <p className="text-[10px] text-stone-400">{t("footer.bakongBody")}</p>
                 </div>
               </div>
             </div>

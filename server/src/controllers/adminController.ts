@@ -1909,14 +1909,21 @@ export async function getAdminOrderById(req: Request, res: Response) {
       return res.status(400).json({ success: false, message: 'Order id is required' });
     }
 
+    // Admin Mini App deep links may carry either the order UUID or tran_id.
+    const orderRef = Array.isArray(id) ? String(id[0] || '') : String(id || '');
+    if (!orderRef) {
+      return res.status(400).json({ success: false, message: 'Order id is required' });
+    }
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        orderRef
+      );
     let data: any = null;
     let error: any = null;
     for (const select of getAdminOrderSelectCandidates()) {
-      const result = await supabaseAdmin
-        .from('orders')
-        .select(select)
-        .eq('id', id)
-        .maybeSingle();
+      let query = supabaseAdmin.from('orders').select(select);
+      query = isUuid ? query.eq('id', orderRef) : query.eq('tran_id', orderRef);
+      const result = await query.maybeSingle();
       data = result.data;
       error = result.error;
       if (!error) break;
