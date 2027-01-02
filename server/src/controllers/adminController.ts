@@ -1,6 +1,11 @@
 import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
 import { bakongConfig } from '../config/bakong';
+import {
+  getStoreSettings,
+  invalidateStoreSettingsCache,
+  isMissingStoreSettingsTableError,
+} from '../services/storeSettings';
 import { PaymentSyncError, syncBakongPayment } from '../services/paymentSync';
 import {
   getPaymentReconciliationStatus,
@@ -1926,7 +1931,41 @@ export async function getAdminOrderById(req: Request, res: Response) {
     }
 
     const userMap = await loadAdminOrderUserInfoMap([data]);
-    return res.json({ success: true, data: enrichAdminOrder(data, userMap) });
+    const enriched = enrichAdminOrder(data, userMap);
+
+    // Load quick customer order history (other orders by same user_id or phone)
+    // so support staff immediately spot repeat runners and prior orders.
+    const cleanPhone = String(data.customer_phone || '').trim();
+    let historyQuery = supabaseAdmin
+      .from('orders')
+      .select('id, tran_id, total_amount, payment_status, order_status, created_at')
+      .neq('id', data.id)
+      .order('created_at', { ascending: false })
+      .limit(10);
+
+    if (data.user_id && cleanPhone) {
+      historyQuery = historyQuery.or(
+        `user_id.eq.${data.user_id},customer_phone.eq.${cleanPhone}`
+      );
+    } else if (data.user_id) {
+      historyQuery = historyQuery.eq('user_id', data.user_id);
+    } else if (cleanPhone) {
+      historyQuery = historyQuery.eq('customer_phone', cleanPhone);
+    }
+
+    let customerHistory: any[] = [];
+    if (data.user_id || cleanPhone) {
+      const { data: historyRows } = await historyQuery;
+      customerHistory = historyRows || [];
+    }
+
+    return res.json({
+      success: true,
+      data: {
+        ...enriched,
+        customer_history: customerHistory,
+      },
+    });
   } catch (err: any) {
     console.error('Get admin order error:', err);
     return res.status(500).json({ success: false, message: err.message });
@@ -2331,6 +2370,250 @@ export async function updateAdminUserRole(req: AuthenticatedRequest, res: Respon
     return res.json({ success: true, data: mapAdminUser(updated.user) });
   } catch (err: any) {
     console.error('Update admin user role error:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+function normalizePhoneKey(phone: unknown): string {
+  return String(phone || '')
+    .trim()
+    .replace(/[\s\-()]/g, '')
+    .toLowerCase();
+}
+
+/**
+ * View-only customer directory aggregated from orders + auth metadata
+ * (repeat runners, phone numbers, Telegram handles, order history).
+ */
+export async function listAdminCustomers(_req: Request, res: Response) {
+  try {
+    const { data: orders, error } = await supabaseAdmin
+      .from('orders')
+      .select(
+        'id, tran_id, user_id, customer_name, customer_phone, customer_email, shipping_address, total_amount, payment_status, order_status, created_at'
+      )
+      .order('created_at', { ascending: false });
+
+    if (error) throw new Error(error.message);
+    const rows = orders || [];
+    const userMap = await loadAdminOrderUserInfoMap(rows);
+
+    const groups = new Map<
+      string,
+      {
+        customer_key: string;
+        user_id: string | null;
+        customer_name: string;
+        customer_phone: string;
+        customer_email: string | null;
+        telegram_username: string | null;
+        telegram_identity: string | null;
+        is_telegram_user: boolean;
+        shipping_address: string | null;
+        orders_count: number;
+        paid_orders_count: number;
+        total_spent: number;
+        first_order_at: string;
+        last_order_at: string;
+        recent_orders: Array<{
+          id: string;
+          tran_id: string;
+          total_amount: number;
+          payment_status: string;
+          order_status: string;
+          created_at: string;
+        }>;
+      }
+    >();
+
+    for (const order of rows) {
+      const enriched = enrichAdminOrder(order, userMap);
+      const phoneKey = normalizePhoneKey(order.customer_phone);
+      const key = order.user_id
+        ? `user:${order.user_id}`
+        : phoneKey
+          ? `phone:${phoneKey}`
+          : `order:${order.id}`;
+
+      const amount = Number(order.total_amount || 0);
+      const isPaid = order.payment_status === 'PAID';
+
+      let group = groups.get(key);
+      if (!group) {
+        group = {
+          customer_key: key,
+          user_id: order.user_id || null,
+          customer_name: String(order.customer_name || 'Guest').trim(),
+          customer_phone: String(order.customer_phone || '').trim(),
+          customer_email: enriched.customer_email || null,
+          telegram_username: enriched.telegram_username || null,
+          telegram_identity: enriched.telegram_identity || null,
+          is_telegram_user: Boolean(enriched.is_telegram_user),
+          shipping_address: order.shipping_address || null,
+          orders_count: 0,
+          paid_orders_count: 0,
+          total_spent: 0,
+          first_order_at: order.created_at,
+          last_order_at: order.created_at,
+          recent_orders: [],
+        };
+        groups.set(key, group);
+      }
+
+      group.orders_count += 1;
+      if (isPaid) {
+        group.paid_orders_count += 1;
+        group.total_spent = Number((group.total_spent + amount).toFixed(2));
+      }
+      if (!group.customer_email && enriched.customer_email) {
+        group.customer_email = enriched.customer_email;
+      }
+      if (!group.telegram_username && enriched.telegram_username) {
+        group.telegram_username = enriched.telegram_username;
+      }
+      if (!group.telegram_identity && enriched.telegram_identity) {
+        group.telegram_identity = enriched.telegram_identity;
+      }
+      if (enriched.is_telegram_user) {
+        group.is_telegram_user = true;
+      }
+      if (new Date(order.created_at).getTime() < new Date(group.first_order_at).getTime()) {
+        group.first_order_at = order.created_at;
+      }
+      if (group.recent_orders.length < 15) {
+        group.recent_orders.push({
+          id: order.id,
+          tran_id: order.tran_id,
+          total_amount: Number(amount.toFixed(2)),
+          payment_status: order.payment_status,
+          order_status: order.order_status,
+          created_at: order.created_at,
+        });
+      }
+    }
+
+    const customers = Array.from(groups.values()).sort(
+      (a, b) => new Date(b.last_order_at).getTime() - new Date(a.last_order_at).getTime()
+    );
+
+    return res.json({ success: true, data: customers });
+  } catch (err: any) {
+    console.error('List admin customers error:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+export async function getAdminSettings(_req: Request, res: Response) {
+  try {
+    const settings = await getStoreSettings({ bypassCache: true });
+    return res.json({ success: true, data: settings });
+  } catch (err: any) {
+    console.error('Get admin settings error:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+export async function updateAdminSettings(req: AuthenticatedRequest, res: Response) {
+  try {
+    const body = req.body || {};
+    const payload: Record<string, unknown> = {
+      id: 'default',
+      updated_at: new Date().toISOString(),
+      updated_by: req.user?.id || null,
+    };
+
+    if (body.shipping_fee !== undefined) {
+      const fee = Number(body.shipping_fee);
+      if (!Number.isFinite(fee) || fee < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'shipping_fee must be a valid non-negative number',
+        });
+      }
+      payload.shipping_fee = Number(fee.toFixed(2));
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body, 'free_shipping_threshold')) {
+      const raw = body.free_shipping_threshold;
+      if (raw === null || raw === undefined || String(raw).trim() === '') {
+        payload.free_shipping_threshold = null;
+      } else {
+        const threshold = Number(raw);
+        if (!Number.isFinite(threshold) || threshold <= 0) {
+          return res.status(400).json({
+            success: false,
+            message: 'free_shipping_threshold must be greater than 0 or left blank',
+          });
+        }
+        payload.free_shipping_threshold = Number(threshold.toFixed(2));
+      }
+    }
+
+    if (body.bakong_account_id !== undefined) {
+      payload.bakong_account_id = String(body.bakong_account_id || '').trim().slice(0, 120);
+    }
+    if (body.bakong_merchant_name !== undefined) {
+      const name = String(body.bakong_merchant_name || '').trim().slice(0, 120);
+      if (!name) {
+        return res.status(400).json({
+          success: false,
+          message: 'bakong_merchant_name is required',
+        });
+      }
+      payload.bakong_merchant_name = name;
+    }
+    if (body.bakong_merchant_city !== undefined) {
+      const city = String(body.bakong_merchant_city || '').trim().slice(0, 120);
+      if (!city) {
+        return res.status(400).json({
+          success: false,
+          message: 'bakong_merchant_city is required',
+        });
+      }
+      payload.bakong_merchant_city = city;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body, 'telegram_admin_chat_id')) {
+      const cleaned = String(body.telegram_admin_chat_id || '')
+        .split(',')
+        .map((id) => id.trim())
+        .filter((id) => /^-?\d+$/.test(id))
+        .join(',');
+      payload.telegram_admin_chat_id = cleaned || null;
+    }
+
+    for (const flag of [
+      'notify_buyer_pending',
+      'notify_admin_proof_submitted',
+      'notify_buyer_paid',
+      'notify_buyer_shipped',
+      'notify_buyer_delivered',
+    ] as const) {
+      if (body[flag] !== undefined) {
+        payload[flag] = Boolean(body[flag]);
+      }
+    }
+
+    const { error } = await supabaseAdmin
+      .from('store_settings')
+      .upsert(payload, { onConflict: 'id' });
+
+    if (error) {
+      if (isMissingStoreSettingsTableError(error)) {
+        return res.status(500).json({
+          success: false,
+          message:
+            'store_settings table is missing. Apply supabase/migrations/20270102000100_store_settings.sql first.',
+        });
+      }
+      throw new Error(error.message);
+    }
+
+    invalidateStoreSettingsCache();
+    const updated = await getStoreSettings({ bypassCache: true });
+    return res.json({ success: true, data: updated });
+  } catch (err: any) {
+    console.error('Update admin settings error:', err);
     return res.status(500).json({ success: false, message: err.message });
   }
 }

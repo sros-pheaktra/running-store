@@ -2,13 +2,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Loader2,
   Plus,
-  Save,
   Search,
   ShieldCheck,
   Trash2,
-  UserCheck,
   UserRound,
-  UserX,
   Users,
   X,
 } from 'lucide-react';
@@ -71,19 +68,19 @@ type RoleValue = AdminUser['role'];
 type RoleFilter = 'ALL' | RoleValue;
 
 const ROLE_OPTIONS: Array<{ value: RoleValue; label: string }> = [
-  { value: 'admin', label: 'ADMIN' },
-  { value: 'staff', label: 'STAFF' },
-  { value: 'customer', label: 'CUSTOMER' },
+  { value: 'admin', label: 'Admin' },
+  { value: 'staff', label: 'Staff' },
+  { value: 'customer', label: 'Customer' },
 ];
 
 const ASSIGNABLE_ROLE_OPTIONS = ROLE_OPTIONS.filter(
-  (option) => option.value !== 'admin',
+  (option) => option.value !== 'admin'
 );
 
-const ROLE_BADGE: Record<RoleValue, string> = {
-  admin: 'bg-brand-black text-brand-volt',
-  staff: 'bg-violet-100 text-violet-800',
-  customer: 'bg-stone-100 text-stone-600',
+const ROLE_TEXT: Record<RoleValue, string> = {
+  admin: 'text-brand-black font-semibold',
+  staff: 'text-violet-700 font-medium',
+  customer: 'text-stone-500 font-medium',
 };
 
 const ROLE_ORDER: Record<RoleValue, number> = { admin: 0, staff: 1, customer: 2 };
@@ -260,7 +257,7 @@ export const StaffSection: React.FC = () => {
         }),
       });
       setUsers((prev) => sortUsers([created, ...prev.filter((u) => u.id !== created.id)]));
-      showToast(`Created account ${getAdminUserLabel(created)}.`);
+      showToast(`Created ${getAdminUserLabel(created)}`);
       setIsCreateOpen(false);
       resetCreateForm();
     } catch (err: any) {
@@ -286,7 +283,7 @@ export const StaffSection: React.FC = () => {
         delete next[user.id];
         return next;
       });
-      showToast(`Updated ${getAdminUserLabel(updated)} role to ${nextRole.toUpperCase()}.`);
+      showToast(`Updated ${getAdminUserLabel(updated)} to ${nextRole}`);
     } catch (err: any) {
       showToast(err?.message || 'Failed to update user role.', 'error');
     } finally {
@@ -299,7 +296,7 @@ export const StaffSection: React.FC = () => {
     if (
       !nextActive &&
       !window.confirm(
-        `Deactivate ${getAdminUserLabel(account)}? They will no longer be able to sign in until reactivated.`
+        `Deactivate ${getAdminUserLabel(account)}? They will no longer be able to sign in.`
       )
     ) {
       return;
@@ -311,13 +308,11 @@ export const StaffSection: React.FC = () => {
         method: 'PATCH',
         body: JSON.stringify({ active: nextActive }),
       });
-      setUsers((prev) =>
-        sortUsers(prev.map((u) => (u.id === updated.id ? updated : u)))
-      );
+      setUsers((prev) => sortUsers(prev.map((u) => (u.id === updated.id ? updated : u))));
       showToast(
         nextActive
-          ? `Activated ${getAdminUserLabel(updated)}.`
-          : `Deactivated ${getAdminUserLabel(updated)}.`
+          ? `Activated ${getAdminUserLabel(updated)}`
+          : `Deactivated ${getAdminUserLabel(updated)}`
       );
     } catch (err: any) {
       showToast(err?.message || 'Failed to update account status.', 'error');
@@ -327,10 +322,13 @@ export const StaffSection: React.FC = () => {
   };
 
   const handleDeleteUser = async (account: AdminUser) => {
-    const confirmed = window.confirm(
-      `Delete ${getAdminUserLabel(account)}? This permanently removes the account and cannot be undone.`
-    );
-    if (!confirmed) return;
+    if (
+      !window.confirm(
+        `Delete ${getAdminUserLabel(account)}? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
 
     setDeletingId(account.id);
     try {
@@ -343,7 +341,7 @@ export const StaffSection: React.FC = () => {
         delete next[account.id];
         return next;
       });
-      showToast(`Deleted ${getAdminUserLabel(account)}.`);
+      showToast(`Deleted ${getAdminUserLabel(account)}`);
     } catch (err: any) {
       showToast(err?.message || 'Failed to delete account.', 'error');
     } finally {
@@ -351,111 +349,83 @@ export const StaffSection: React.FC = () => {
     }
   };
 
+  const tabs: Array<{ value: RoleFilter; label: string; count: number }> = [
+    { value: 'ALL', label: 'All', count: stats.total },
+    { value: 'admin', label: 'Admin', count: stats.admin },
+    { value: 'staff', label: 'Staff', count: stats.staff },
+    { value: 'customer', label: 'Customer', count: stats.customer },
+  ];
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      {/* Header */}
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-brand-black sm:text-3xl">
-            Staff Control
-          </h1>
-          <p className="mt-1 text-xs font-semibold text-stone-500">
-            Create staff/customer accounts, assign roles, or deactivate and remove access. Admin accounts are added only via SQL query.
+          <h1 className="text-2xl font-bold tracking-tight text-brand-black">Staff Control</h1>
+          <p className="mt-1 text-xs text-stone-500">
+            {stats.total} accounts · {stats.admin} admin · {stats.staff} staff · {stats.customer} customer
+            {stats.deactivated > 0 ? ` · ${stats.deactivated} deactivated` : ''}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-black px-4 py-2 text-xs font-extrabold text-brand-volt shadow-sm transition hover:bg-brand-slate"
-          >
-            <Plus className="h-4 w-4" />
-            Create User
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={openCreateModal}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-brand-black px-3.5 py-2 text-xs font-medium text-white transition hover:bg-stone-800"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          New user
+        </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-            Total Users
-          </div>
-          <div className="mt-2 text-2xl font-black text-brand-black">{stats.total}</div>
-          {stats.deactivated > 0 && (
-            <div className="mt-1 text-[10px] font-bold text-red-600">
-              {stats.deactivated} deactivated
-            </div>
+      {/* Search + underline filter tabs */}
+      <div className="space-y-4">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
+            aria-hidden="true"
+          />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name, email, or phone..."
+            aria-label="Search accounts"
+            className="h-10 w-full rounded-lg border border-stone-200 bg-white pl-9 pr-9 text-sm text-brand-black transition placeholder:text-stone-400 focus:border-brand-black focus:outline-none"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-brand-black"
+            >
+              <X className="h-4 w-4" />
+            </button>
           )}
         </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-            Admins
-          </div>
-          <div className="mt-2 text-2xl font-black text-brand-black">{stats.admin}</div>
-        </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-            Staff
-          </div>
-          <div className="mt-2 text-2xl font-black text-violet-700">{stats.staff}</div>
-        </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-            Customers
-          </div>
-          <div className="mt-2 text-2xl font-black text-stone-700">{stats.customer}</div>
-        </div>
-      </div>
 
-      <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-          <div>
-            <label
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-stone-400"
-              htmlFor="staff-search"
-            >
-              Search Accounts
-            </label>
-            <div className="relative mt-2">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-              <input
-                id="staff-search"
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name, email, or phone..."
-                className="w-full rounded-xl border border-stone-300 bg-white py-2 pl-9 pr-3 text-xs font-semibold text-stone-800 focus:border-brand-black focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <span className="block text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-              Role Filter
-            </span>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {(
-                [
-                  { value: 'ALL', label: 'All' },
-                  { value: 'admin', label: 'Admin' },
-                  { value: 'staff', label: 'Staff' },
-                  { value: 'customer', label: 'Customer' },
-                ] as const
-              ).map((option) => (
+        <div className="flex items-center justify-between border-b border-stone-200">
+          <div className="flex gap-5">
+            {tabs.map((tab) => {
+              const active = roleFilter === tab.value;
+              return (
                 <button
-                  key={option.value}
+                  key={tab.value}
                   type="button"
-                  onClick={() => setRoleFilter(option.value)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                    roleFilter === option.value
-                      ? 'bg-brand-black text-brand-volt'
-                      : 'border border-stone-200 bg-white text-stone-600 hover:border-stone-400'
+                  onClick={() => setRoleFilter(tab.value)}
+                  className={`-mb-px border-b-2 pb-2.5 text-xs font-medium transition ${
+                    active
+                      ? 'border-brand-black text-brand-black'
+                      : 'border-transparent text-stone-500 hover:text-brand-black'
                   }`}
                 >
-                  {option.label}
+                  {tab.label}
+                  <span className="ml-1.5 text-stone-400">{tab.count}</span>
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
+          <span className="pb-2.5 text-xs text-stone-400">{filteredUsers.length}</span>
         </div>
       </div>
 
@@ -466,16 +436,16 @@ export const StaffSection: React.FC = () => {
         empty={!loading && !error && filteredUsers.length === 0}
         emptyTitle="No accounts match these filters"
       >
-        <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
+        <div className="overflow-x-auto rounded-xl border border-stone-200/80 bg-white">
           <table className="min-w-full text-left text-xs">
-            <thead className="bg-stone-50 text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
+            <thead className="border-b border-stone-100 text-[11px] font-medium text-stone-400">
               <tr>
-                <th className="px-4 py-3 sm:px-5">Account</th>
-                <th className="px-4 py-3">Phone</th>
-                <th className="px-4 py-3">Current Role</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Last Sign In</th>
-                <th className="px-4 py-3 text-right sm:px-5">Actions</th>
+                <th className="px-5 py-3">Account</th>
+                <th className="hidden px-3 py-3 md:table-cell">Phone</th>
+                <th className="px-3 py-3">Role</th>
+                <th className="px-3 py-3">Status</th>
+                <th className="hidden px-3 py-3 lg:table-cell">Last sign in</th>
+                <th className="px-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
@@ -486,20 +456,13 @@ export const StaffSection: React.FC = () => {
                 const saving = savingId === account.id;
                 const statusSaving = statusSavingId === account.id;
                 const deleting = deletingId === account.id;
+                const secondary = getAdminUserSecondary(account);
 
                 return (
-                  <tr key={account.id} className="hover:bg-stone-50/70">
-                    <td className="px-4 py-3 sm:px-5">
+                  <tr key={account.id} className="hover:bg-stone-50/60">
+                    <td className="px-5 py-3">
                       <div className="flex items-center gap-3">
-                        <span
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                            account.role === 'admin'
-                              ? 'bg-brand-black text-brand-volt'
-                              : account.role === 'staff'
-                                ? 'bg-violet-100 text-violet-700'
-                                : 'bg-stone-100 text-stone-500'
-                          }`}
-                        >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-600">
                           {account.role === 'admin' ? (
                             <ShieldCheck className="h-4 w-4" />
                           ) : account.role === 'staff' ? (
@@ -509,130 +472,114 @@ export const StaffSection: React.FC = () => {
                           )}
                         </span>
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="max-w-[220px] truncate font-black text-brand-black">
+                          <div className="flex items-center gap-1.5">
+                            <span className="max-w-[220px] truncate font-medium text-brand-black">
                               {getAdminUserLabel(account)}
                             </span>
                             {isSelf && (
-                              <span className="rounded-full bg-brand-volt px-2 py-0.5 text-[10px] font-extrabold text-brand-black">
-                                You
+                              <span className="text-[10px] font-medium text-stone-400">
+                                (you)
                               </span>
                             )}
                           </div>
-                          {getAdminUserSecondary(account) && (
-                            <div className="max-w-[240px] truncate text-[11px] text-stone-500">
-                              {getAdminUserSecondary(account)}
+                          {secondary && (
+                            <div className="max-w-[240px] truncate text-[11px] text-stone-400">
+                              {secondary}
                             </div>
                           )}
                         </div>
                       </div>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-stone-600">
+
+                    <td className="hidden whitespace-nowrap px-3 py-3 text-stone-500 md:table-cell">
                       {account.phone || '—'}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${ROLE_BADGE[account.role]}`}
-                      >
-                        {ROLE_OPTIONS.find((option) => option.value === account.role)?.label ||
-                          account.role.toUpperCase()}
+
+                    <td className="whitespace-nowrap px-3 py-3">
+                      <span className={ROLE_TEXT[account.role]}>
+                        {ROLE_OPTIONS.find((o) => o.value === account.role)?.label || account.role}
                       </span>
-                      <div className="mt-1 max-w-[220px] text-[10px] leading-relaxed text-stone-400">
-                        {roleSummary(account.role)}
-                      </div>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3">
+
+                    <td className="whitespace-nowrap px-3 py-3">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                          account.is_active
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-red-100 text-red-700'
+                        className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${
+                          account.is_active ? 'text-stone-700' : 'text-red-600'
                         }`}
                       >
-                        {account.is_active ? 'Active' : 'Deactivated'}
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            account.is_active ? 'bg-emerald-500' : 'bg-red-500'
+                          }`}
+                        />
+                        {account.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-stone-600">
+
+                    <td className="hidden whitespace-nowrap px-3 py-3 text-stone-400 lg:table-cell">
                       {account.last_sign_in_at ? formatDateTime(account.last_sign_in_at) : 'Never'}
                     </td>
-                    <td className="px-4 py-3 sm:px-5">
-                      {isSelf ? (
-                        <div className="text-right text-[11px] font-semibold text-stone-400">
-                          Your account
-                        </div>
-                      ) : account.role === 'admin' ? (
-                        <div className="text-right text-[11px] font-semibold text-stone-400">
-                          Managed via SQL
-                        </div>
+
+                    <td className="whitespace-nowrap px-5 py-3 text-right">
+                      {isSelf || account.role === 'admin' ? (
+                        <span className="text-[11px] text-stone-400">
+                          {isSelf ? 'Current session' : 'SQL only'}
+                        </span>
                       ) : (
-                        <div className="flex flex-col items-end gap-2">
-                          <div className="flex items-center gap-1.5">
-                            <select
-                              aria-label={`Role for ${getAdminUserLabel(account)}`}
-                              value={selectedRole}
-                              disabled={saving || deleting}
-                              onChange={(e) =>
-                                setDrafts((prev) => ({
-                                  ...prev,
-                                  [account.id]: e.target.value as RoleValue,
-                                }))
-                              }
-                              className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-[11px] font-bold text-stone-800 focus:border-brand-black focus:outline-none disabled:opacity-50"
-                            >
-                              {ASSIGNABLE_ROLE_OPTIONS.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                  {option.label}
-                                </option>
-                              ))}
-                            </select>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <select
+                            aria-label={`Role for ${getAdminUserLabel(account)}`}
+                            value={selectedRole}
+                            disabled={saving || deleting}
+                            onChange={(e) =>
+                              setDrafts((prev) => ({
+                                ...prev,
+                                [account.id]: e.target.value as RoleValue,
+                              }))
+                            }
+                            className="rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-medium text-stone-800 focus:border-brand-black focus:outline-none disabled:opacity-50"
+                          >
+                            {ASSIGNABLE_ROLE_OPTIONS.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+
+                          {changed && (
                             <button
                               type="button"
                               onClick={() => void handleSaveRole(account)}
-                              disabled={!changed || saving || deleting}
-                              className="inline-flex items-center gap-1 rounded-lg bg-brand-black px-2.5 py-1.5 text-[11px] font-bold text-brand-volt transition hover:bg-brand-slate disabled:cursor-not-allowed disabled:opacity-40"
+                              disabled={saving || deleting}
+                              className="inline-flex items-center gap-1 rounded-md bg-brand-black px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-stone-800 disabled:opacity-50"
                             >
-                              {saving ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                              ) : (
-                                <Save className="h-3 w-3" />
-                              )}
+                              {saving && <Loader2 className="h-3 w-3 animate-spin" />}
                               Save
                             </button>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => void handleToggleActive(account)}
-                              disabled={statusSaving || deleting}
-                              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition disabled:opacity-50 ${
-                                account.is_active
-                                  ? 'border-amber-200 bg-white text-amber-700 hover:border-amber-400 hover:bg-amber-50'
-                                  : 'border-emerald-200 bg-white text-emerald-700 hover:border-emerald-400 hover:bg-emerald-50'
-                              }`}
-                            >
-                              {statusSaving ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                              ) : account.is_active ? (
-                                <UserX className="h-3 w-3" />
-                              ) : (
-                                <UserCheck className="h-3 w-3" />
-                              )}
-                              {account.is_active ? 'Deactivate' : 'Activate'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteUser(account)}
-                              disabled={deleting || statusSaving}
-                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-red-600 transition hover:border-red-400 hover:bg-red-50 disabled:opacity-50"
-                            >
-                              {deleting ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                              ) : (
-                                <Trash2 className="h-3 w-3" />
-                              )}
-                              Delete
-                            </button>
-                          </div>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleActive(account)}
+                            disabled={statusSaving || deleting}
+                            className="rounded-md px-2 py-1 text-[11px] font-medium text-stone-500 transition hover:bg-stone-100 hover:text-brand-black disabled:opacity-50"
+                          >
+                            {statusSaving ? '...' : account.is_active ? 'Deactivate' : 'Activate'}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteUser(account)}
+                            disabled={deleting || statusSaving}
+                            aria-label={`Delete ${getAdminUserLabel(account)}`}
+                            className="rounded-md p-1 text-stone-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                          >
+                            {deleting ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" />
+                            )}
+                          </button>
                         </div>
                       )}
                     </td>
@@ -646,7 +593,7 @@ export const StaffSection: React.FC = () => {
 
       {isCreateOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-brand-black/50 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) closeCreateModal();
           }}
@@ -655,36 +602,36 @@ export const StaffSection: React.FC = () => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="create-user-title"
-            className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+            className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xl"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-stone-200 px-5 py-4 sm:px-6">
-              <h2 id="create-user-title" className="text-base font-black text-brand-black">
-                Create User
+            <div className="flex items-center justify-between border-b border-stone-100 px-5 py-4">
+              <h2 id="create-user-title" className="text-sm font-semibold text-brand-black">
+                New user
               </h2>
               <button
                 type="button"
                 onClick={closeCreateModal}
                 disabled={creating}
                 aria-label="Close create user dialog"
-                className="rounded-lg border border-stone-200 bg-white p-1.5 text-stone-500 transition hover:border-stone-400 hover:text-brand-black disabled:opacity-50"
+                className="rounded-md p-1 text-stone-400 transition hover:text-brand-black disabled:opacity-50"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateUser} className="space-y-4 overflow-y-auto p-5 sm:p-6">
+            <form onSubmit={handleCreateUser} className="space-y-4 overflow-y-auto p-5">
               {createError && (
                 <div
                   role="alert"
-                  className="rounded-xl bg-red-50 px-3 py-2.5 text-xs font-semibold text-red-700"
+                  className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700"
                 >
                   {createError}
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-bold text-stone-700" htmlFor="create-user-name">
-                  Full Name (optional)
+                <label className="block text-xs font-medium text-stone-600" htmlFor="create-user-name">
+                  Full name
                 </label>
                 <input
                   id="create-user-name"
@@ -692,13 +639,13 @@ export const StaffSection: React.FC = () => {
                   value={createName}
                   onChange={(e) => setCreateName(e.target.value)}
                   placeholder="Sokha Meas"
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm focus:border-brand-black focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-brand-black focus:outline-none"
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-bold text-stone-700" htmlFor="create-user-email">
+                  <label className="block text-xs font-medium text-stone-600" htmlFor="create-user-email">
                     Email
                   </label>
                   <input
@@ -709,12 +656,12 @@ export const StaffSection: React.FC = () => {
                     value={createEmail}
                     onChange={(e) => setCreateEmail(e.target.value)}
                     placeholder="staff@glit.com"
-                    className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm focus:border-brand-black focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-brand-black focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-stone-700" htmlFor="create-user-phone">
-                    Phone (optional)
+                  <label className="block text-xs font-medium text-stone-600" htmlFor="create-user-phone">
+                    Phone
                   </label>
                   <input
                     id="create-user-phone"
@@ -722,15 +669,15 @@ export const StaffSection: React.FC = () => {
                     value={createPhone}
                     onChange={(e) => setCreatePhone(e.target.value)}
                     placeholder="012 345 678"
-                    className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm focus:border-brand-black focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-brand-black focus:outline-none"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label
-                    className="block text-xs font-bold text-stone-700"
+                    className="block text-xs font-medium text-stone-600"
                     htmlFor="create-user-password"
                   >
                     Password
@@ -743,19 +690,19 @@ export const StaffSection: React.FC = () => {
                     autoComplete="new-password"
                     value={createPassword}
                     onChange={(e) => setCreatePassword(e.target.value)}
-                    placeholder="At least 8 characters"
-                    className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm focus:border-brand-black focus:outline-none"
+                    placeholder="Min. 8 characters"
+                    className="mt-1 w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-brand-black focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-stone-700" htmlFor="create-user-role">
+                  <label className="block text-xs font-medium text-stone-600" htmlFor="create-user-role">
                     Role
                   </label>
                   <select
                     id="create-user-role"
                     value={createRole}
                     onChange={(e) => setCreateRole(e.target.value as RoleValue)}
-                    className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-sm focus:border-brand-black focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm focus:border-brand-black focus:outline-none"
                   >
                     {ASSIGNABLE_ROLE_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
@@ -766,30 +713,26 @@ export const StaffSection: React.FC = () => {
                 </div>
               </div>
 
-              <p className="rounded-xl bg-stone-50 px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-stone-500">
-                {roleSummary(createRole)} Admin accounts can only be created directly via SQL query.
+              <p className="text-[11px] text-stone-400">
+                {roleSummary(createRole)} Admin accounts are created via SQL.
               </p>
 
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+              <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={closeCreateModal}
                   disabled={creating}
-                  className="rounded-xl border border-stone-200 px-4 py-2.5 text-xs font-bold text-stone-600 transition hover:bg-stone-50 disabled:opacity-50"
+                  className="rounded-lg px-3.5 py-2 text-xs font-medium text-stone-600 transition hover:bg-stone-100 disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={creating}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-black px-4 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand-black px-4 py-2 text-xs font-medium text-white transition hover:bg-stone-800 disabled:opacity-50"
                 >
-                  {creating ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Plus className="h-3.5 w-3.5" />
-                  )}
-                  Create User
+                  {creating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Create
                 </button>
               </div>
             </form>

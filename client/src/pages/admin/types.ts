@@ -1,6 +1,14 @@
 import type { PaymentStatus } from '../../types';
 
-export type AdminSection = 'overview' | 'stock' | 'catalog' | 'orders' | 'staff' | 'content';
+export type AdminSection =
+  | 'overview'
+  | 'stock'
+  | 'catalog'
+  | 'orders'
+  | 'customers'
+  | 'staff'
+  | 'content'
+  | 'settings';
 
 export interface AdminVariant {
   id: string;
@@ -99,6 +107,49 @@ export interface AdminOrder {
   telegram_identity?: string | null;
   is_telegram_user?: boolean;
   order_items?: AdminOrderItem[];
+  customer_history?: AdminCustomerOrderSummary[];
+}
+
+export interface AdminCustomerOrderSummary {
+  id: string;
+  tran_id: string;
+  total_amount: number;
+  payment_status: PaymentStatus;
+  order_status: string;
+  created_at: string;
+}
+
+export interface AdminCustomer {
+  customer_key: string;
+  user_id: string | null;
+  customer_name: string;
+  customer_phone: string;
+  customer_email: string | null;
+  telegram_username: string | null;
+  telegram_identity: string | null;
+  is_telegram_user: boolean;
+  shipping_address: string | null;
+  orders_count: number;
+  paid_orders_count: number;
+  total_spent: number;
+  first_order_at: string;
+  last_order_at: string;
+  recent_orders: AdminCustomerOrderSummary[];
+}
+
+export interface AdminStoreSettings {
+  shipping_fee: number;
+  free_shipping_threshold: number | null;
+  bakong_account_id: string;
+  bakong_merchant_name: string;
+  bakong_merchant_city: string;
+  telegram_admin_chat_id: string;
+  notify_buyer_pending: boolean;
+  notify_admin_proof_submitted: boolean;
+  notify_buyer_paid: boolean;
+  notify_buyer_shipped: boolean;
+  notify_buyer_delivered: boolean;
+  updated_at: string | null;
 }
 
 export interface LowStockVariant {

@@ -592,7 +592,7 @@ export const en = {
   'home.tile.support.body':
     'Compression sleeves, braces, and tape for stability and recovery.',
   'home.shopNow': 'Shop now',
-  'home.featuredEyebrow': 'Recommend Gear',
+  'home.featuredEyebrow': 'Best Selling Gear',
   'home.featuredTitle': 'Featured',
   'home.featuredSubtitle':
     'Live stock and pricing from Glit — tap any card for details or add your size straight to the bag.',

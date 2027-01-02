@@ -30,7 +30,6 @@ const DEPARTMENTS: Array<{ value: DepartmentValue; label: string }> = [
 
 const AUDIENCES = ['Unisex', 'Men', 'Women', 'Accessories'];
 
-/** Product natures used by the admin create form, grouped by department. */
 const CREATE_PRODUCT_NATURES: Record<DepartmentValue, string[]> = {
   APPAREL: [
     'Short Sleeves T-Shirt',
@@ -73,7 +72,6 @@ const CREATE_PRODUCT_NATURES: Record<DepartmentValue, string[]> = {
   ],
 };
 
-/** "Generate Sizes for Color" size presets by department. */
 const SIZE_PRESETS: Record<DepartmentValue, string[]> = {
   APPAREL: ['XS', 'S', 'M', 'L', 'XL'],
   FOOTWEAR: [
@@ -102,10 +100,9 @@ const COLORWAY_SWATCH_PRESETS = [
   '#D6D3D1',
 ];
 
-const labelClass =
-  'block text-[11px] font-extrabold uppercase tracking-wider text-stone-500';
+const labelClass = 'block text-[11px] font-medium text-stone-500';
 const inputClass =
-  'w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-brand-black transition placeholder:text-stone-400 focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-volt/40 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-400';
+  'mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-brand-black transition placeholder:text-stone-400 focus:border-brand-black focus:outline-none disabled:cursor-not-allowed disabled:bg-stone-50 disabled:text-stone-400';
 
 function slugify(value: string): string {
   return value
@@ -127,7 +124,6 @@ function skuBaseFromProduct(slugValue: string, nameValue: string): string {
   return base.slice(0, 60);
 }
 
-/** Builds a suggested SKU from the product slug, colour, and size. */
 function buildSku(skuBase: string, color: string, size: string): string {
   const colorPart = slugify(color) || 'color';
   const sizePart = slugify(size) || 'size';
@@ -143,7 +139,6 @@ interface ColorwayDraft {
   error: string | null;
 }
 
-/** Keeps the cover on the preferred row only while it still has an image. */
 function pickCoverColorId(
   colorwayList: ColorwayDraft[],
   preferredId?: string | null
@@ -290,14 +285,12 @@ const FormSection: React.FC<{
   description?: string;
   children: React.ReactNode;
 }> = ({ step, title, description, children }) => (
-  <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
-    <div className="flex items-start gap-3">
-      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-black text-[11px] font-black text-brand-volt">
-        {step}
-      </span>
-      <div className="min-w-0">
-        <h2 className="text-sm font-black tracking-tight text-brand-black sm:text-base">{title}</h2>
-        {description && <p className="mt-0.5 text-xs text-stone-500">{description}</p>}
+  <section className="rounded-xl border border-stone-200/80 bg-white p-5">
+    <div className="flex items-baseline gap-2.5 border-b border-stone-100 pb-3">
+      <span className="font-mono text-[11px] text-stone-400">{step}</span>
+      <div>
+        <h2 className="text-sm font-semibold text-brand-black">{title}</h2>
+        {description && <p className="mt-0.5 text-xs text-stone-400">{description}</p>}
       </div>
     </div>
     <div className="mt-4 space-y-4">{children}</div>
@@ -745,12 +738,10 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
       fail('Product name (English) is required.');
       return;
     }
-
     if (isUploading) {
-      fail('Please wait for all colourway images to finish uploading.');
+      fail('Please wait for all images to finish uploading.');
       return;
     }
-
     if (basePrice.trim() === '') {
       fail('Base price is required.');
       return;
@@ -779,7 +770,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
       (colorway) => colorway.color.trim() && colorway.image_url.trim()
     );
     if (completeColorways.length === 0) {
-      fail('Add at least one complete colorway with a colour name and image before submitting.');
+      fail('Add at least one colorway with a colour name and image.');
       return;
     }
 
@@ -787,7 +778,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
     for (const colorway of completeColorways) {
       const key = colorway.color.trim().toLowerCase();
       if (seenColorNames.has(key)) {
-        fail(`Colour names must be unique across colorways ("${colorway.color.trim()}").`);
+        fail(`Duplicate colourway name "${colorway.color.trim()}".`);
         return;
       }
       seenColorNames.add(key);
@@ -801,7 +792,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
     );
 
     if (variants.length === 0) {
-      fail('Add at least one variant (use “Generate Sizes for Color”).');
+      fail('Add at least one variant.');
       return;
     }
 
@@ -823,9 +814,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
       const label = `Variant ${index + 1}`;
       const colorway = completeById.get(variant.colorId);
       if (!colorway) {
-        fail(
-          `${label} uses a colourway that needs both a colour name and an uploaded image.`
-        );
+        fail(`${label} references an incomplete colorway.`);
         return;
       }
       if (!variant.existingVariantId && !sizeOptions.includes(variant.size)) {
@@ -859,10 +848,9 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
       }
       seenVariantKeys.add(variantKey);
 
-      const sku =
-        variant.sku.trim() || buildSku(skuBase, colorName, variant.size);
+      const sku = variant.sku.trim() || buildSku(skuBase, colorName, variant.size);
       if (seenSkus.has(sku.toLowerCase())) {
-        fail(`Duplicate SKU "${sku}". Make sure every variant has a unique SKU.`);
+        fail(`Duplicate SKU "${sku}".`);
         return;
       }
       seenSkus.add(sku.toLowerCase());
@@ -896,9 +884,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
         hex: normalizeHex(colorway.hex),
         image_url: colorway.image_url.trim(),
       })),
-      detail_images: detailImages
-        .map((image) => image.image_url.trim())
-        .filter(Boolean),
+      detail_images: detailImages.map((image) => image.image_url.trim()).filter(Boolean),
       is_active: status === 'active',
       is_featured: isFeatured,
       is_best_seller: isBestSeller,
@@ -920,59 +906,46 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
           (id) => !keptExistingIds.has(id)
         );
 
-        // Delete removed variants first so recreated SKUs/size-color combos don't collide.
         for (let index = 0; index < deletedVariantIds.length; index += 1) {
-          setSubmitStage(
-            `Removing variants ${index + 1} of ${deletedVariantIds.length}...`
-          );
+          setSubmitStage(`Removing variants ${index + 1}/${deletedVariantIds.length}...`);
           await adminFetch<{ id: string }>(
             `/admin/products/${initialProduct.id}/variants/${deletedVariantIds[index]}`,
             { method: 'DELETE' }
           );
         }
 
-        setSubmitStage('Saving product changes...');
+        setSubmitStage('Saving product...');
         const updated = await adminFetch<AdminProduct>(
           `/admin/products/${initialProduct.id}`,
-          {
-            method: 'PATCH',
-            body: JSON.stringify(payload),
-          }
+          { method: 'PATCH', body: JSON.stringify(payload) }
         );
 
         const savedVariants: AdminVariant[] = [];
         for (let index = 0; index < preparedVariants.length; index += 1) {
           const { existingVariantId, ...variantPayload } = preparedVariants[index];
-          setSubmitStage(`Saving variants ${index + 1} of ${preparedVariants.length}...`);
+          setSubmitStage(`Saving variants ${index + 1}/${preparedVariants.length}...`);
           if (existingVariantId) {
             const saved = await adminFetch<AdminVariant>(
               `/admin/products/${initialProduct.id}/variants/${existingVariantId}`,
-              {
-                method: 'PATCH',
-                body: JSON.stringify(variantPayload),
-              }
+              { method: 'PATCH', body: JSON.stringify(variantPayload) }
             );
             savedVariants.push(saved);
           } else {
             const saved = await adminFetch<AdminVariant>(
               `/admin/products/${initialProduct.id}/variants`,
-              {
-                method: 'POST',
-                body: JSON.stringify(variantPayload),
-              }
+              { method: 'POST', body: JSON.stringify(variantPayload) }
             );
             savedVariants.push(saved);
           }
         }
 
-        const completeProduct: AdminProduct = {
+        showToast(`Updated "${updated.name}".`);
+        onCreated({
           ...updated,
           image_url: coverColorway.image_url.trim(),
           color_images: payload.color_images,
           variants: savedVariants,
-        };
-        showToast(`Updated "${updated.name}".`);
-        onCreated(completeProduct);
+        });
         return;
       }
 
@@ -981,7 +954,9 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
         method: 'POST',
         body: JSON.stringify({
           ...payload,
-          variants: preparedVariants.map(({ existingVariantId: _unused, ...variant }) => variant),
+          variants: preparedVariants.map(
+            ({ existingVariantId: _unused, ...variant }) => variant
+          ),
         }),
       });
 
@@ -991,11 +966,7 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
         color_images: payload.color_images,
         variants: created.variants || [],
       };
-      showToast(
-        `Created "${created.name}" with ${completeProduct.variants.length} variant${
-          completeProduct.variants.length === 1 ? '' : 's'
-        }.`
-      );
+      showToast(`Created "${created.name}".`);
       onCreated(completeProduct);
     } catch (err: any) {
       const text =
@@ -1013,981 +984,636 @@ export const CreateProductForm: React.FC<CreateProductFormProps> = ({
   const busy = submitting || isUploading;
 
   return (
-    <div className="mx-auto w-full max-w-5xl" aria-busy={submitting}>
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col">
-        <div className="space-y-5">
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <button
-                  type="button"
-                  onClick={onCancel}
-                  disabled={submitting}
-                  aria-label="Back to products"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-stone-300 bg-white text-stone-600 transition hover:border-brand-black hover:text-brand-black disabled:opacity-50"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                </button>
-                <div>
-                  <h1 className="text-2xl font-black tracking-tight text-brand-black sm:text-3xl">
-                    {isEditing ? 'Edit Product' : 'Create Product'}
-                  </h1>
-                  <p className="mt-0.5 text-xs font-medium text-stone-500 sm:text-sm">
-                    {isEditing
-                      ? 'Update catalog details, colorway images, and size variants.'
-                      : 'Add catalog details, colorway images, and size variants.'}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {formMessage && (
-              <div
-                role={formMessage.type === 'error' ? 'alert' : 'status'}
-                className={`flex items-start justify-between gap-3 rounded-2xl px-4 py-3 text-xs font-semibold ${
-                  formMessage.type === 'success'
-                    ? 'bg-emerald-50 text-emerald-800'
-                    : 'bg-red-50 text-red-700'
-                }`}
-              >
-                <span className="flex items-start gap-2">
-                  {formMessage.type === 'error' && (
-                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  )}
-                  {formMessage.text}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setFormMessage(null)}
-                  aria-label="Dismiss message"
-                  className="rounded-lg p-1 text-current opacity-70 transition hover:opacity-100"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-          </div>
-            {/* 1. Product details */}
-          <FormSection
-            step="1"
-            title="Product details"
-            description="Storefront name, categorization, pricing, and copy."
-          >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="cp-name" className={labelClass}>
-                  Product name (English) <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="cp-name"
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder="Mekong Aero Singlet"
-                  className={`${inputClass} mt-1.5`}
-                />
-              </div>
-              <div>
-                <label htmlFor="cp-name-km" className={labelClass}>
-                  Product name (Khmer) <span className="font-semibold normal-case">optional</span>
-                </label>
-                <input
-                  id="cp-name-km"
-                  type="text"
-                  lang="km"
-                  value={nameKm}
-                  onChange={(event) => setNameKm(event.target.value)}
-                  placeholder="ឈ្មោះផលិតផលជាភាសាខ្មែរ"
-                  className={`${inputClass} mt-1.5`}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="cp-slug" className={labelClass}>
-                Slug
-              </label>
-              <div className="mt-1.5 flex gap-2">
-                <input
-                  id="cp-slug"
-                  type="text"
-                  value={slug}
-                  onChange={(event) => {
-                    setSlugTouched(true);
-                    setSlug(event.target.value);
-                  }}
-                  placeholder="mekong-aero-singlet"
-                  className={`${inputClass} font-mono text-xs sm:text-sm`}
-                />
-                {slugTouched && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSlugTouched(false);
-                      setSlug(slugify(name));
-                    }}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-2 text-[11px] font-extrabold text-stone-600 transition hover:border-brand-black hover:text-brand-black"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    Auto
-                  </button>
-                )}
-              </div>
-              <p className="mt-1 text-[11px] text-stone-400">
-                Auto-generated from the English name. Edit it to customize.
-              </p>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <label htmlFor="cp-department" className={labelClass}>
-                  Department <span className="text-red-500">*</span>
-                </label>
-                <select
-                  id="cp-department"
-                  value={department}
-                  onChange={(event) =>
-                    handleDepartmentChange(event.target.value as DepartmentValue)
-                  }
-                  className={`${inputClass} mt-1.5`}
-                >
-                  {DEPARTMENTS.map((item) => (
-                    <option key={item.value} value={item.value}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="cp-category" className={labelClass}>
-                  Product nature <span className="text-red-500">*</span>
-                </label>
-                <select
-                  id="cp-category"
-                  value={category}
-                  onChange={(event) => handleCategoryChange(event.target.value)}
-                  className={`${inputClass} mt-1.5`}
-                >
-                  {!natureOptions.includes(category) && category && (
-                    <option value={category}>{category}</option>
-                  )}
-                  {natureOptions.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="cp-audience" className={labelClass}>
-                  Audience
-                </label>
-                <select
-                  id="cp-audience"
-                  value={audience}
-                  onChange={(event) => setAudience(event.target.value)}
-                  className={`${inputClass} mt-1.5`}
-                >
-                  {!AUDIENCES.includes(audience) && audience && (
-                    <option value={audience}>{audience}</option>
-                  )}
-                  {AUDIENCES.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="cp-base-price" className={labelClass}>
-                  Base price (USD) <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="cp-base-price"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  inputMode="decimal"
-                  required
-                  value={basePrice}
-                  onChange={(event) => setBasePrice(event.target.value)}
-                  placeholder="34.00"
-                  className={`${inputClass} mt-1.5`}
-                />
-              </div>
-              <div>
-                <label htmlFor="cp-compare-price" className={labelClass}>
-                  Compare-at price (USD){' '}
-                  <span className="font-semibold normal-case">optional</span>
-                </label>
-                <input
-                  id="cp-compare-price"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  inputMode="decimal"
-                  value={compareAtPrice}
-                  onChange={(event) => setCompareAtPrice(event.target.value)}
-                  placeholder="39.00"
-                  className={`${inputClass} mt-1.5`}
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="cp-description" className={labelClass}>
-                  Description (English)
-                </label>
-                <textarea
-                  id="cp-description"
-                  rows={3}
-                  value={description}
-                  onChange={(event) => setDescription(event.target.value)}
-                  placeholder="Featherweight micro-perforated mesh engineered to dump heat."
-                  className={`${inputClass} mt-1.5 resize-y`}
-                />
-              </div>
-              <div>
-                <label htmlFor="cp-description-km" className={labelClass}>
-                  Description (Khmer)
-                </label>
-                <textarea
-                  id="cp-description-km"
-                  rows={3}
-                  lang="km"
-                  value={descriptionKm}
-                  onChange={(event) => setDescriptionKm(event.target.value)}
-                  placeholder="ការពិពណ៌នាផលិតផលជាភាសាខ្មែរ"
-                  className={`${inputClass} mt-1.5 resize-y`}
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-4 lg:grid-cols-2">
-              <fieldset>
-                <legend className={labelClass}>Status</legend>
-                <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1">
-                  <button
-                    type="button"
-                    aria-pressed={status === 'active'}
-                    onClick={() => setStatus('active')}
-                    className={`rounded-lg px-3 py-2 text-xs font-extrabold transition ${
-                      status === 'active'
-                        ? 'bg-brand-black text-brand-volt shadow-sm'
-                        : 'text-stone-600 hover:text-brand-black'
-                    }`}
-                  >
-                    Active
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={status === 'draft'}
-                    onClick={() => setStatus('draft')}
-                    className={`rounded-lg px-3 py-2 text-xs font-extrabold transition ${
-                      status === 'draft'
-                        ? 'bg-brand-black text-brand-volt shadow-sm'
-                        : 'text-stone-600 hover:text-brand-black'
-                    }`}
-                  >
-                    Draft
-                  </button>
-                </div>
-                <p className="mt-1 text-[11px] text-stone-400">
-                  Active products are visible in the storefront. Drafts stay hidden.
-                </p>
-              </fieldset>
-
-              <fieldset>
-                <legend className={labelClass}>Merchandising flags</legend>
-                <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
-                  <label
-                    className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 transition ${
-                      isFeatured
-                        ? 'border-brand-black bg-stone-50'
-                        : 'border-stone-200 bg-white hover:border-stone-400'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isFeatured}
-                      onChange={(event) => setIsFeatured(event.target.checked)}
-                      className="h-4 w-4 accent-brand-black"
-                    />
-                    <Star
-                      className={`h-4 w-4 shrink-0 ${
-                        isFeatured ? 'fill-current text-brand-orange' : 'text-stone-400'
-                      }`}
-                    />
-                    <span className="text-xs font-extrabold text-brand-black">Featured</span>
-                  </label>
-                  <label
-                    className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 transition ${
-                      isBestSeller
-                        ? 'border-brand-black bg-stone-50'
-                        : 'border-stone-200 bg-white hover:border-stone-400'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isBestSeller}
-                      onChange={(event) => setIsBestSeller(event.target.checked)}
-                      className="h-4 w-4 accent-brand-black"
-                    />
-                    <Flame
-                      className={`h-4 w-4 shrink-0 ${
-                        isBestSeller ? 'fill-current text-brand-orange' : 'text-stone-400'
-                      }`}
-                    />
-                    <span className="text-xs font-extrabold text-brand-black">Best Seller</span>
-                  </label>
-                </div>
-              </fieldset>
-            </div>
-          </FormSection>
-
-          {/* 2. Colours & images */}
-          <FormSection
-            step="2"
-            title="Colours & images"
-            description="Upload a 4:5 image per colourway, then pick which image is the default product cover."
-          >
-            <div className="space-y-3">
-              {colorways.map((colorway, index) => {
-                const isCover = coverColorId === colorway.id;
-                const fileInputId = `color-file-${colorway.id}`;
-                const pickerValue = normalizeHex(colorway.hex);
-                return (
-                  <div
-                    key={colorway.id}
-                    className={`relative rounded-2xl border p-3 transition sm:p-4 ${
-                      isCover ? 'border-brand-black bg-stone-50/70' : 'border-stone-200 bg-white'
-                    }`}
-                  >
-                    <input
-                      id={fileInputId}
-                      type="file"
-                      accept="image/*"
-                      className="sr-only"
-                      disabled={colorway.uploading}
-                      onChange={(event) => handleColorFileInput(colorway.id, event)}
-                    />
-
-                    <div className="flex flex-col gap-3 sm:flex-row">
-                      {/* 4:5 live preview / dropzone */}
-                      <div
-                        onDragOver={(event) => {
-                          event.preventDefault();
-                          if (!colorway.uploading) setDragOverId(colorway.id);
-                        }}
-                        onDragLeave={() =>
-                          setDragOverId((prev) => (prev === colorway.id ? null : prev))
-                        }
-                        onDrop={(event) => {
-                          event.preventDefault();
-                          setDragOverId(null);
-                          if (colorway.uploading) return;
-                          const file = event.dataTransfer.files?.[0];
-                          if (file) void handleColorFile(colorway.id, file);
-                        }}
-                        className={`relative aspect-[4/5] w-full max-w-[160px] shrink-0 overflow-hidden rounded-xl border-2 border-dashed bg-stone-100 transition ${
-                          dragOverId === colorway.id
-                            ? 'border-brand-orange bg-orange-50'
-                            : colorway.error
-                              ? 'border-red-300'
-                              : 'border-stone-300'
-                        }`}
-                      >
-                        {colorway.image_url ? (
-                          <>
-                            <img
-                              src={colorway.image_url}
-                              alt={
-                                colorway.color.trim()
-                                  ? `${colorway.color} colourway preview`
-                                  : 'Colourway preview'
-                              }
-                              className="h-full w-full object-cover"
-                            />
-                            <div className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-1 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-1.5">
-                              <label
-                                htmlFor={fileInputId}
-                                title="Replace image"
-                                aria-label="Replace image"
-                                className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg bg-white/95 text-stone-700 shadow-sm transition hover:bg-white hover:text-brand-black ${
-                                  colorway.uploading ? 'pointer-events-none opacity-50' : ''
-                                }`}
-                              >
-                                <Upload className="h-3.5 w-3.5" />
-                              </label>
-                              <button
-                                type="button"
-                                onClick={() => removeColorImage(colorway.id)}
-                                disabled={colorway.uploading}
-                                title="Remove image"
-                                aria-label="Remove image"
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/95 text-stone-700 shadow-sm transition hover:bg-white hover:text-red-600 disabled:opacity-50"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                            {colorway.uploading && (
-                              <div className="absolute inset-0 flex items-center justify-center bg-white/75">
-                                <Loader2 className="h-5 w-5 animate-spin text-brand-black" />
-                              </div>
-                            )}
-                          </>
-                        ) : (
-                          <label
-                            htmlFor={fileInputId}
-                            className={`flex h-full w-full flex-col items-center justify-center gap-1.5 px-2 text-center transition ${
-                              colorway.uploading
-                                ? 'cursor-wait'
-                                : 'cursor-pointer hover:bg-stone-50'
-                            }`}
-                          >
-                            {colorway.uploading ? (
-                              <Loader2 className="h-5 w-5 animate-spin text-brand-black" />
-                            ) : (
-                              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white text-stone-500 shadow-sm">
-                                <Upload className="h-4 w-4" />
-                              </span>
-                            )}
-                            <span className="text-[10px] font-extrabold leading-tight text-stone-600">
-                              {colorway.uploading
-                                ? 'Compressing & uploading...'
-                                : dragOverId === colorway.id
-                                  ? 'Drop image here'
-                                  : 'Drag & drop or choose image'}
-                            </span>
-                            <span className="text-[9px] font-semibold leading-tight text-stone-400">
-                              4:5 · JPG, PNG, WebP · max 25MB
-                            </span>
-                          </label>
-                        )}
-                      </div>
-
-                      {/* Colour details */}
-                      <div className="min-w-0 flex-1 space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                            Colourway {index + 1}
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            {isCover && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-brand-black px-2 py-1 text-[9px] font-extrabold uppercase tracking-wide text-brand-volt">
-                                <Star className="h-2.5 w-2.5 fill-current" />
-                                Default cover
-                              </span>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => removeColorway(colorway.id)}
-                              disabled={colorways.length <= 1 || colorway.uploading}
-                              aria-label={`Remove colourway ${index + 1}`}
-                              title={
-                                colorways.length <= 1
-                                  ? 'At least one colourway is required'
-                                  : 'Remove colourway'
-                              }
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-500 transition hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                          <div>
-                            <label
-                              htmlFor={`color-name-${colorway.id}`}
-                              className={labelClass}
-                            >
-                              Colour name <span className="text-red-500">*</span>
-                            </label>
-                            <input
-                              id={`color-name-${colorway.id}`}
-                              type="text"
-                              value={colorway.color}
-                              onChange={(event) =>
-                                updateColorway(colorway.id, { color: event.target.value })
-                              }
-                              placeholder="e.g. Signal Orange"
-                              className={`${inputClass} mt-1.5`}
-                            />
-                          </div>
-                          <div>
-                            <label
-                              htmlFor={`color-hex-${colorway.id}`}
-                              className={labelClass}
-                            >
-                              Swatch
-                            </label>
-                            <div className="mt-1.5 flex items-center gap-2">
-                              <input
-                                type="color"
-                                value={pickerValue}
-                                aria-label={`Colour picker for colourway ${index + 1}`}
-                                onChange={(event) =>
-                                  updateColorway(colorway.id, {
-                                    hex: event.target.value.toUpperCase(),
-                                  })
-                                }
-                                className="h-10 w-10 shrink-0 cursor-pointer rounded-xl border border-stone-300 bg-white p-1"
-                              />
-                              <input
-                                id={`color-hex-${colorway.id}`}
-                                type="text"
-                                maxLength={7}
-                                value={colorway.hex}
-                                onChange={(event) =>
-                                  updateColorway(colorway.id, {
-                                    hex: event.target.value.toUpperCase(),
-                                  })
-                                }
-                                onBlur={() =>
-                                  updateColorway(colorway.id, {
-                                    hex: normalizeHex(colorway.hex),
-                                  })
-                                }
-                                placeholder="#0F1115"
-                                className={`${inputClass} w-24 px-2.5 font-mono text-xs uppercase`}
-                              />
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setCoverColorId(colorway.id)}
-                            disabled={isCover || !colorway.image_url}
-                            title={
-                              !colorway.image_url
-                                ? 'Upload an image first'
-                                : 'Use this image as the product cover'
-                            }
-                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold transition ${
-                              isCover
-                                ? 'border-brand-black bg-brand-black text-brand-volt'
-                                : 'border-stone-300 bg-white text-stone-600 hover:border-brand-black hover:text-brand-black'
-                            } disabled:cursor-not-allowed disabled:opacity-50`}
-                          >
-                            <Star
-                              className={`h-3.5 w-3.5 ${isCover ? 'fill-current' : ''}`}
-                            />
-                            {isCover ? 'Default Cover' : 'Set as Default Cover'}
-                          </button>
-                          <label
-                            htmlFor={fileInputId}
-                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-stone-600 transition hover:border-brand-black hover:text-brand-black ${
-                              colorway.uploading ? 'pointer-events-none opacity-50' : ''
-                            }`}
-                          >
-                            {colorway.uploading ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Upload className="h-3.5 w-3.5" />
-                            )}
-                            {colorway.uploading
-                              ? 'Uploading...'
-                              : colorway.image_url
-                                ? 'Replace image'
-                                : 'Upload image'}
-                          </label>
-                        </div>
-
-                        {colorway.error && (
-                          <p
-                            role="alert"
-                            className="flex items-start gap-1.5 rounded-lg bg-red-50 px-2.5 py-2 text-[11px] font-semibold text-red-700"
-                          >
-                            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                            {colorway.error}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
+    <div className="mx-auto w-full max-w-4xl pb-24" aria-busy={submitting}>
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={addColorway}
+              onClick={onCancel}
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-stone-400 bg-white px-3.5 py-2.5 text-xs font-extrabold text-stone-700 transition hover:border-brand-black hover:text-brand-black disabled:opacity-50"
+              aria-label="Back to products"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-600 transition hover:text-brand-black disabled:opacity-50"
             >
-              <Plus className="h-4 w-4" />
-              Add Colourway
+              <ArrowLeft className="h-4 w-4" />
             </button>
-          </FormSection>
-
-          {/* 3. Variants */}
-          <FormSection
-            step="3"
-            title="Variants"
-            description="Generate the department's sizes for a colour, then adjust SKUs, stock, or price overrides."
-          >
-            <div className="rounded-xl border border-stone-200 bg-stone-50 p-3">
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
-                <div className="min-w-0 flex-1">
-                  <label htmlFor="cp-generate-color" className={labelClass}>
-                    Colour
-                  </label>
-                  <select
-                    id="cp-generate-color"
-                    value={effectiveGenerateColorId}
-                    onChange={(event) => setGenerateColorId(event.target.value)}
-                    disabled={namedColorways.length === 0 || submitting}
-                    className={`${inputClass} mt-1.5`}
-                  >
-                    {namedColorways.length === 0 ? (
-                      <option value="">Add and name a colourway first</option>
-                    ) : (
-                      namedColorways.map((colorway) => (
-                        <option key={colorway.id} value={colorway.id}>
-                          {colorway.color}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (effectiveGenerateColorId) {
-                      generateVariantsForColor(effectiveGenerateColorId);
-                    }
-                  }}
-                  disabled={!effectiveGenerateColorId || submitting}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-black px-4 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Generate Sizes for Color
-                </button>
-              </div>
-              <p className="mt-2 text-[11px] font-medium text-stone-500">
-                {DEPARTMENTS.find((item) => item.value === department)?.label} preset:{' '}
-                {sizeOptions.join(', ')}
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-brand-black">
+                {isEditing ? 'Edit product' : 'New product'}
+              </h1>
+              <p className="text-xs text-stone-400">
+                {isEditing ? initialProduct?.name : 'Details, colorways, gallery, and variants.'}
               </p>
             </div>
+          </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-stone-600">
-                {variants.length} variant{variants.length === 1 ? '' : 's'}
-              </span>
-              <button
-                type="button"
-                onClick={addVariantRow}
-                disabled={submitting}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-stone-700 transition hover:border-brand-black hover:text-brand-black disabled:opacity-50"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add Variant
-              </button>
-            </div>
-
-            {variants.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-center">
-                <p className="text-xs font-extrabold text-brand-black">No variants yet</p>
-                <p className="mt-1 text-[11px] text-stone-500">
-                  Use “Generate Sizes for Color” or add variants one by one.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {variants.map((variant, index) => {
-                  const variantColorway = colorways.find(
-                    (colorway) => colorway.id === variant.colorId
-                  );
-                  return (
-                    <div
-                      key={variant.id}
-                      className="rounded-xl border border-stone-200 bg-stone-50/70 p-3"
-                    >
-                      <div className="grid gap-2.5 sm:grid-cols-12 sm:items-end">
-                        <div className="sm:col-span-3">
-                          <label
-                            htmlFor={`variant-color-${variant.id}`}
-                            className={labelClass}
-                          >
-                            Colour #{index + 1}
-                          </label>
-                          <div className="mt-1.5 flex items-center gap-2">
-                            <span
-                              aria-hidden="true"
-                              className="h-4 w-4 shrink-0 rounded-full border border-stone-300"
-                              style={{
-                                backgroundColor: normalizeHex(
-                                  variantColorway?.hex || '#D6D3D1',
-                                  '#D6D3D1'
-                                ),
-                              }}
-                            />
-                            <select
-                              id={`variant-color-${variant.id}`}
-                              value={variant.colorId}
-                              onChange={(event) =>
-                                updateVariant(variant.id, {
-                                  colorId: event.target.value,
-                                })
-                              }
-                              className={inputClass}
-                            >
-                              {!namedColorways.some(
-                                (colorway) => colorway.id === variant.colorId
-                              ) && <option value="">Select a colourway</option>}
-                              {namedColorways.map((colorway) => (
-                                <option key={colorway.id} value={colorway.id}>
-                                  {colorway.color}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        </div>
-
-                        <div className="sm:col-span-2">
-                          <label
-                            htmlFor={`variant-size-${variant.id}`}
-                            className={labelClass}
-                          >
-                            Size
-                          </label>
-                          <select
-                            id={`variant-size-${variant.id}`}
-                            value={variant.size}
-                            onChange={(event) =>
-                              updateVariant(variant.id, { size: event.target.value })
-                            }
-                            className={`${inputClass} mt-1.5`}
-                          >
-                            {!sizeOptions.includes(variant.size) && (
-                              <option value={variant.size}>{variant.size}</option>
-                            )}
-                            {sizeOptions.map((size) => (
-                              <option key={size} value={size}>
-                                {size}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div className="sm:col-span-3">
-                          <label
-                            htmlFor={`variant-sku-${variant.id}`}
-                            className={labelClass}
-                          >
-                            SKU{' '}
-                            <span className="font-semibold normal-case">
-                              {variant.skuTouched ? '(edited)' : '(auto)'}
-                            </span>
-                          </label>
-                          <div className="mt-1.5 flex gap-1.5">
-                            <input
-                              id={`variant-sku-${variant.id}`}
-                              type="text"
-                              value={variant.sku}
-                              onChange={(event) =>
-                                updateVariant(variant.id, {
-                                  sku: event.target.value,
-                                  skuTouched: true,
-                                })
-                              }
-                              placeholder="MEKONG-AERO-SINGLET-SIGNAL-ORANGE-M"
-                              className={`${inputClass} min-w-0 px-2.5 font-mono text-xs uppercase`}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => regenerateVariantSku(variant.id)}
-                              title="Reset to auto-generated SKU"
-                              aria-label="Reset SKU to auto-generated"
-                              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-stone-300 bg-white text-stone-500 transition hover:border-brand-black hover:text-brand-black"
-                            >
-                              <RefreshCw className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="sm:col-span-2">
-                          <label
-                            htmlFor={`variant-stock-${variant.id}`}
-                            className={labelClass}
-                          >
-                            Stock
-                          </label>
-                          <input
-                            id={`variant-stock-${variant.id}`}
-                            type="number"
-                            min="0"
-                            step="1"
-                            inputMode="numeric"
-                            value={variant.stock_quantity}
-                            onChange={(event) =>
-                              updateVariant(variant.id, {
-                                stock_quantity: event.target.value,
-                              })
-                            }
-                            className={`${inputClass} mt-1.5 px-2.5`}
-                          />
-                        </div>
-
-                        <div className="sm:col-span-2">
-                          <label
-                            htmlFor={`variant-price-${variant.id}`}
-                            className={labelClass}
-                          >
-                            Price override
-                          </label>
-                          <input
-                            id={`variant-price-${variant.id}`}
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            inputMode="decimal"
-                            value={variant.price_override}
-                            onChange={(event) =>
-                              updateVariant(variant.id, {
-                                price_override: event.target.value,
-                              })
-                            }
-                            placeholder="Optional"
-                            className={`${inputClass} mt-1.5 px-2.5`}
-                          />
-                        </div>
-                      </div>
-                      <div className="mt-2 flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => removeVariantRow(variant.id)}
-                          disabled={submitting}
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-stone-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                          Remove variant
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </FormSection>
-
-          {/* 4. Additional product gallery images */}
-          <FormSection
-            step="4"
-            title="Product gallery images"
-            description="Images shown as thumbnails beside the main product photo."
-          >
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {detailImages.map((image, index) => (
-                <div
-                  key={image.id}
-                  className="relative overflow-hidden rounded-xl border border-stone-200 bg-stone-50"
-                >
-                  {image.image_url ? (
-                    <img
-                      src={image.image_url}
-                      alt={`Product gallery image ${index + 1}`}
-                      className="aspect-[4/5] w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 text-stone-400">
-                      {image.uploading ? (
-                        <>
-                          <Loader2 className="h-5 w-5 animate-spin" />
-                          <span className="text-[11px] font-bold">Uploading...</span>
-                        </>
-                      ) : (
-                        <AlertCircle className="h-5 w-5 text-red-500" />
-                      )}
-                    </div>
-                  )}
-                  {!image.uploading && (
-                    <button
-                      type="button"
-                      onClick={() => removeDetailImage(image.id)}
-                      aria-label={`Remove gallery image ${index + 1}`}
-                      className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-stone-700 shadow-sm transition hover:text-red-600"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                  {image.error && (
-                    <p
-                      role="alert"
-                      className="bg-red-50 px-2.5 py-2 text-[11px] font-semibold text-red-700"
-                    >
-                      {image.error}
-                    </p>
-                  )}
-                </div>
-              ))}
-
-              <label className="relative flex aspect-[4/5] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-stone-300 bg-white text-center transition hover:border-brand-black hover:bg-stone-50">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-stone-100 text-stone-600">
-                  <Upload className="h-4 w-4" />
-                </span>
-                <span className="text-xs font-extrabold text-stone-700">
-                  Upload gallery images
-                </span>
-                <span className="px-3 text-[10px] font-semibold text-stone-400">
-                  JPG, PNG, WebP · max 25MB
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="sr-only"
-                  onChange={handleDetailFiles}
-                />
-              </label>
-            </div>
-          </FormSection>
-
-        </div>
-
-        {/* Bottom action section — in normal form flow, not fixed */}
-        <div className="mt-5 flex flex-col-reverse gap-2 rounded-2xl border border-stone-200 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-          <p
-            aria-live="polite"
-            className="text-[11px] font-semibold text-stone-500"
-          >
-            {submitStage ||
-              (isUploading
-                ? 'Uploading colourway images...'
-                : isEditing
-                  ? 'Changes to product details, colorways, and variants are saved together.'
-                  : 'The product is created first, then its variants are saved.')}
-          </p>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onCancel}
               disabled={submitting}
-              className="flex-1 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50 disabled:opacity-50 sm:flex-none"
+              className="rounded-lg px-3 py-2 text-xs font-medium text-stone-500 transition hover:bg-stone-100 hover:text-brand-black disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-black px-5 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate disabled:cursor-not-allowed disabled:opacity-60 sm:min-w-[190px] sm:flex-none"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-black px-4 py-2 text-xs font-medium text-white transition hover:bg-stone-800 disabled:opacity-50"
             >
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-              {submitting
-                ? submitStage || (isEditing ? 'Saving...' : 'Creating...')
-                : isUploading
-                  ? 'Uploading images...'
-                  : isEditing
-                    ? 'Save Changes'
-                    : 'Create Product'}
+              {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {submitting ? 'Saving...' : isEditing ? 'Save changes' : 'Create product'}
+            </button>
+          </div>
+        </div>
+
+        {formMessage && (
+          <div
+            role="alert"
+            className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-xs ${
+              formMessage.type === 'error'
+                ? 'border-red-200 bg-red-50 text-red-700'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+            }`}
+          >
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{formMessage.text}</span>
+          </div>
+        )}
+
+        {/* 01. Basics */}
+        <FormSection step="01" title="Basics">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="prod-name" className={labelClass}>
+                Name (EN) *
+              </label>
+              <input
+                id="prod-name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Aero Tempo Singlet"
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="prod-name-km" className={labelClass}>
+                Name (KM)
+              </label>
+              <input
+                id="prod-name-km"
+                type="text"
+                value={nameKm}
+                onChange={(e) => setNameKm(e.target.value)}
+                placeholder="អាវរត់..."
+                className={inputClass}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+            <div>
+              <label htmlFor="prod-dept" className={labelClass}>
+                Department
+              </label>
+              <select
+                id="prod-dept"
+                value={department}
+                onChange={(e) => handleDepartmentChange(e.target.value as DepartmentValue)}
+                className={inputClass}
+              >
+                {DEPARTMENTS.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="prod-nature" className={labelClass}>
+                Category
+              </label>
+              <select
+                id="prod-nature"
+                value={category}
+                onChange={(e) => handleCategoryChange(e.target.value)}
+                className={inputClass}
+              >
+                {natureOptions.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="prod-audience" className={labelClass}>
+                Audience
+              </label>
+              <select
+                id="prod-audience"
+                value={audience}
+                onChange={(e) => setAudience(e.target.value)}
+                className={inputClass}
+              >
+                {AUDIENCES.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="prod-slug" className={labelClass}>
+                Slug
+              </label>
+              <input
+                id="prod-slug"
+                type="text"
+                value={slug}
+                onChange={(e) => {
+                  setSlugTouched(true);
+                  setSlug(e.target.value);
+                }}
+                placeholder="auto-slug"
+                className={`${inputClass} font-mono`}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label htmlFor="prod-price" className={labelClass}>
+                Price (USD) *
+              </label>
+              <input
+                id="prod-price"
+                type="number"
+                step="0.01"
+                min="0"
+                value={basePrice}
+                onChange={(e) => setBasePrice(e.target.value)}
+                placeholder="24.00"
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="prod-compare" className={labelClass}>
+                Compare at
+              </label>
+              <input
+                id="prod-compare"
+                type="number"
+                step="0.01"
+                min="0"
+                value={compareAtPrice}
+                onChange={(e) => setCompareAtPrice(e.target.value)}
+                placeholder="Optional"
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="prod-status" className={labelClass}>
+                Status
+              </label>
+              <select
+                id="prod-status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as PublishStatus)}
+                className={inputClass}
+              >
+                <option value="active">Active</option>
+                <option value="draft">Draft</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-5 pt-1">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-stone-600">
+              <input
+                type="checkbox"
+                checked={isFeatured}
+                onChange={(e) => setIsFeatured(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-stone-300 accent-brand-black"
+              />
+              <Star className="h-3.5 w-3.5 text-stone-400" />
+              Featured
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-stone-600">
+              <input
+                type="checkbox"
+                checked={isBestSeller}
+                onChange={(e) => setIsBestSeller(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-stone-300 accent-brand-black"
+              />
+              <Flame className="h-3.5 w-3.5 text-stone-400" />
+              Best seller
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="prod-desc" className={labelClass}>
+                Description (EN)
+              </label>
+              <textarea
+                id="prod-desc"
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Breathable fabric for daily mileage..."
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="prod-desc-km" className={labelClass}>
+                Description (KM)
+              </label>
+              <textarea
+                id="prod-desc-km"
+                rows={3}
+                value={descriptionKm}
+                onChange={(e) => setDescriptionKm(e.target.value)}
+                placeholder="ការពិពណ៌នា..."
+                className={inputClass}
+              />
+            </div>
+          </div>
+        </FormSection>
+
+        {/* 02. Colorways */}
+        <FormSection
+          step="02"
+          title="Colorways"
+          description="Each colorway needs a name and image. Select one as the cover."
+        >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {colorways.map((colorway) => {
+              const isCover = coverColorId === colorway.id && Boolean(colorway.image_url);
+              const isDragOver = dragOverId === colorway.id;
+              return (
+                <div
+                  key={colorway.id}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragOverId(colorway.id);
+                  }}
+                  onDragLeave={() => setDragOverId(null)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragOverId(null);
+                    const file = e.dataTransfer.files?.[0];
+                    if (file) void handleColorFile(colorway.id, file);
+                  }}
+                  className={`rounded-xl border p-3.5 transition ${
+                    isDragOver
+                      ? 'border-brand-black bg-stone-50'
+                      : 'border-stone-200/80 bg-white'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-stone-200 bg-stone-50">
+                      {colorway.uploading ? (
+                        <div className="flex h-full items-center justify-center">
+                          <Loader2 className="h-4 w-4 animate-spin text-stone-400" />
+                        </div>
+                      ) : colorway.image_url ? (
+                        <>
+                          <img
+                            src={colorway.image_url}
+                            alt=""
+                            className="h-full w-full object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeColorImage(colorway.id)}
+                            aria-label="Remove image"
+                            className="absolute right-1 top-1 rounded bg-black/65 p-0.5 text-white hover:bg-black"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </>
+                      ) : (
+                        <label className="flex h-full cursor-pointer flex-col items-center justify-center gap-1 text-[10px] text-stone-400 hover:text-brand-black">
+                          <Upload className="h-4 w-4" />
+                          <span>Upload</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => handleColorFileInput(colorway.id, e)}
+                          />
+                        </label>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={normalizeHex(colorway.hex)}
+                          onChange={(e) =>
+                            updateColorway(colorway.id, { hex: e.target.value })
+                          }
+                          aria-label="Swatch color"
+                          className="h-7 w-7 cursor-pointer rounded border border-stone-200 bg-white p-0.5"
+                        />
+                        <input
+                          type="text"
+                          value={colorway.color}
+                          onChange={(e) =>
+                            updateColorway(colorway.id, { color: e.target.value })
+                          }
+                          placeholder="Color name (e.g. Volt Black)"
+                          className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs focus:border-brand-black focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          disabled={!colorway.image_url}
+                          onClick={() => setCoverColorId(colorway.id)}
+                          className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition ${
+                            isCover
+                              ? 'bg-brand-black text-white'
+                              : 'text-stone-400 hover:bg-stone-100 hover:text-brand-black disabled:opacity-40'
+                          }`}
+                        >
+                          {isCover ? 'Cover' : 'Set cover'}
+                        </button>
+
+                        {colorways.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeColorway(colorway.id)}
+                            aria-label="Remove colorway"
+                            className="rounded-md p-1 text-stone-400 hover:bg-red-50 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  {colorway.error && (
+                    <p className="mt-2 text-[11px] text-red-600">{colorway.error}</p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={addColorway}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-600 transition hover:border-stone-300 hover:text-brand-black"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add colorway
+          </button>
+        </FormSection>
+
+        {/* 03. Detail Gallery */}
+        <FormSection step="03" title="Detail gallery" description="Optional extra shots.">
+          <div className="flex flex-wrap items-center gap-3">
+            {detailImages.map((img) => (
+              <div
+                key={img.id}
+                className="relative h-20 w-20 overflow-hidden rounded-lg border border-stone-200 bg-stone-50"
+              >
+                {img.uploading ? (
+                  <div className="flex h-full items-center justify-center">
+                    <Loader2 className="h-4 w-4 animate-spin text-stone-400" />
+                  </div>
+                ) : img.image_url ? (
+                  <img src={img.image_url} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-red-500">
+                    <ImageIcon className="h-4 w-4" />
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => removeDetailImage(img.id)}
+                  aria-label="Remove detail image"
+                  className="absolute right-1 top-1 rounded bg-black/65 p-0.5 text-white hover:bg-black"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+
+            <label className="flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-stone-300 text-[11px] text-stone-400 transition hover:border-brand-black hover:text-brand-black">
+              <Plus className="h-4 w-4" />
+              <span>Add</span>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={handleDetailFiles}
+              />
+            </label>
+          </div>
+        </FormSection>
+
+        {/* 04. Variants */}
+        <FormSection
+          step="04"
+          title="Variants"
+          description="Generate preset sizes for a colorway or adjust individual rows."
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={effectiveGenerateColorId}
+              onChange={(e) => setGenerateColorId(e.target.value)}
+              aria-label="Colorway for size generation"
+              className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs text-brand-black focus:border-brand-black focus:outline-none"
+            >
+              {namedColorways.length === 0 ? (
+                <option value="">Name a colorway first</option>
+              ) : (
+                namedColorways.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.color}
+                  </option>
+                ))
+              )}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => generateVariantsForColor(effectiveGenerateColorId)}
+              disabled={!effectiveGenerateColorId}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:border-stone-300 hover:text-brand-black disabled:opacity-40"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Generate sizes
+            </button>
+
+            <button
+              type="button"
+              onClick={addVariantRow}
+              disabled={!effectiveGenerateColorId}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:border-stone-300 hover:text-brand-black disabled:opacity-40"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add row
+            </button>
+          </div>
+
+          {variants.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-stone-200 px-4 py-6 text-center text-xs text-stone-400">
+              No variants yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border border-stone-200/80">
+              <table className="min-w-full divide-y divide-stone-100 text-left text-xs">
+                <thead className="bg-stone-50/70 text-[11px] font-medium text-stone-400">
+                  <tr>
+                    <th className="px-3 py-2">Colorway</th>
+                    <th className="px-3 py-2">Size</th>
+                    <th className="px-3 py-2">SKU</th>
+                    <th className="px-3 py-2">Stock</th>
+                    <th className="px-3 py-2">Override</th>
+                    <th className="px-3 py-2 text-right" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {variants.map((variant) => (
+                    <tr key={variant.id}>
+                      <td className="px-3 py-2">
+                        <select
+                          value={variant.colorId}
+                          onChange={(e) =>
+                            updateVariant(variant.id, { colorId: e.target.value })
+                          }
+                          aria-label="Variant colorway"
+                          className="rounded-md border border-stone-200 bg-white px-2 py-1 text-xs"
+                        >
+                          {colorways.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.color || 'Untitled'}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-3 py-2">
+                        <select
+                          value={variant.size}
+                          onChange={(e) =>
+                            updateVariant(variant.id, { size: e.target.value })
+                          }
+                          aria-label="Variant size"
+                          className="rounded-md border border-stone-200 bg-white px-2 py-1 text-xs"
+                        >
+                          {!sizeOptions.includes(variant.size) && (
+                            <option value={variant.size}>{variant.size}</option>
+                          )}
+                          {sizeOptions.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            value={variant.sku}
+                            onChange={(e) =>
+                              updateVariant(variant.id, {
+                                sku: e.target.value,
+                                skuTouched: true,
+                              })
+                            }
+                            aria-label="Variant SKU"
+                            className="w-40 rounded-md border border-stone-200 px-2 py-1 font-mono text-[11px]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => regenerateVariantSku(variant.id)}
+                            aria-label="Reset SKU"
+                            className="rounded p-1 text-stone-400 hover:text-brand-black"
+                          >
+                            <RefreshCw className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={variant.stock_quantity}
+                          onChange={(e) =>
+                            updateVariant(variant.id, {
+                              stock_quantity: e.target.value,
+                            })
+                          }
+                          aria-label="Variant stock"
+                          className="w-20 rounded-md border border-stone-200 px-2 py-1 text-xs tabular-nums"
+                        />
+                      </td>
+                      <td className="px-3 py-2">
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={variant.price_override}
+                          onChange={(e) =>
+                            updateVariant(variant.id, {
+                              price_override: e.target.value,
+                            })
+                          }
+                          placeholder="—"
+                          aria-label="Price override"
+                          className="w-20 rounded-md border border-stone-200 px-2 py-1 text-xs tabular-nums"
+                        />
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() => removeVariantRow(variant.id)}
+                          aria-label="Remove variant"
+                          className="rounded p-1 text-stone-400 hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </FormSection>
+
+        {/* Sticky footer */}
+        <div className="sticky bottom-3 z-20 flex items-center justify-between rounded-xl border border-stone-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur-xs">
+          <div className="text-xs text-stone-500">
+            {submitStage || `${colorways.length} colorways · ${variants.length} variants`}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={submitting}
+              className="rounded-lg px-3 py-1.5 text-xs font-medium text-stone-600 hover:bg-stone-100 disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={busy}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-black px-4 py-2 text-xs font-medium text-white transition hover:bg-stone-800 disabled:opacity-50"
+            >
+              {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {submitting ? 'Saving...' : isEditing ? 'Save changes' : 'Create product'}
             </button>
           </div>
         </div>

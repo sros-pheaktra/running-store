@@ -13,8 +13,7 @@ import {
 import { useCartStore } from "../store/cartStore";
 import { useLanguage } from "../context/LanguageContext";
 import { useCartLocalizedNames } from "../hooks/useCartLocalizedNames";
-
-const FLAT_SHIPPING_FEE = 2.0;
+import { useShippingSettings } from "../hooks/useShippingSettings";
 
 export const Cart: React.FC = () => {
   const {
@@ -31,7 +30,9 @@ export const Cart: React.FC = () => {
 
   const subtotal = getSubtotal();
   const totalItems = getTotalItems();
-  const estimatedTotal = subtotal + FLAT_SHIPPING_FEE;
+  const { shippingFee, isFreeShipping, amountToFreeShipping } =
+    useShippingSettings(subtotal);
+  const estimatedTotal = subtotal + shippingFee;
 
   const handleConfirmClearCart = () => {
     clearCart();
@@ -257,9 +258,14 @@ export const Cart: React.FC = () => {
             <div className="flex justify-between gap-3">
               <span className="text-stone-600">{t("cart.shipping")}</span>
               <span className="shrink-0 font-semibold">
-                ${FLAT_SHIPPING_FEE.toFixed(2)}
+                {isFreeShipping ? "FREE" : `$${shippingFee.toFixed(2)}`}
               </span>
             </div>
+            {amountToFreeShipping !== null && (
+              <p className="rounded-lg bg-stone-50 px-2.5 py-1.5 text-[11px] font-medium text-stone-600">
+                Add ${amountToFreeShipping.toFixed(2)} more for free shipping
+              </p>
+            )}
             <div className="flex justify-between border-t border-stone-200 pt-3 text-base font-black">
               <span>{t("cart.estimatedTotal")}</span>
               <span>${estimatedTotal.toFixed(2)}</span>

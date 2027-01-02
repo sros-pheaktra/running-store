@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Loader2, Plus, Save, Search, X } from 'lucide-react';
+import { Loader2, Minus, Plus, Search, X } from 'lucide-react';
 import { adminFetch } from './adminApi';
 import { AdminProduct, AdminVariant } from './types';
 import { SectionState } from './AdminBadges';
@@ -10,24 +10,23 @@ const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'S/M', 'L/XL', 'OS'];
 
 type StockFilter = 'all' | 'in' | 'low' | 'out';
 
-function variantStatus(stock: number): { label: string; className: string } {
-  if (stock === 0) return { label: 'Out of stock', className: 'bg-red-100 text-red-700' };
-  if (stock <= 3) return { label: 'Low stock', className: 'bg-amber-100 text-amber-800' };
-  return { label: 'In stock', className: 'bg-emerald-100 text-emerald-800' };
+function statusMeta(stock: number): { label: string; dot: string; text: string } {
+  if (stock === 0) return { label: 'Out', dot: 'bg-red-500', text: 'text-red-600' };
+  if (stock <= 3) return { label: 'Low', dot: 'bg-amber-500', text: 'text-amber-700' };
+  return { label: 'In stock', dot: 'bg-emerald-500', text: 'text-stone-600' };
 }
 
 const ProductStockCard: React.FC<{
   product: AdminProduct;
   canManageVariants: boolean;
-  onProductChange: (product: AdminProduct) => void;
-}> = ({ product, canManageVariants, onProductChange }) => {
+  onVariantUpdate: (productId: string, updated: AdminVariant) => void;
+  onVariantAdd: (productId: string, created: AdminVariant) => void;
+}> = ({ product, canManageVariants, onVariantUpdate, onVariantAdd }) => {
   const { showToast } = useToast();
 
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(
-    null
-  );
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [showAddVariant, setShowAddVariant] = useState(false);
   const [newSize, setNewSize] = useState('M');
@@ -37,33 +36,41 @@ const ProductStockCard: React.FC<{
   const [addingVariant, setAddingVariant] = useState(false);
 
   const variants = product.variants || [];
-  const lowStockCount = variants.filter((v) => v.stock_quantity <= 3).length;
+
+  const setDraftValue = (variantId: string, value: string) => {
+    setDrafts((prev) => ({ ...prev, [variantId]: value }));
+  };
+
+  const adjustDraft = (variant: AdminVariant, delta: number) => {
+    const current = Number(drafts[variant.id] ?? variant.stock_quantity);
+    const next = Math.max(0, (Number.isFinite(current) ? current : variant.stock_quantity) + delta);
+    setDraftValue(variant.id, String(next));
+  };
 
   const saveStock = async (variant: AdminVariant) => {
     const raw = drafts[variant.id] ?? String(variant.stock_quantity);
     const nextStock = Number(raw);
     if (!Number.isFinite(nextStock) || !Number.isInteger(nextStock) || nextStock < 0) {
-      setMessage({ type: 'error', text: 'Stock must be a non-negative whole number.' });
+      setErrorMsg('Stock must be a non-negative whole number.');
       return;
     }
 
     setSavingId(variant.id);
-    setMessage(null);
+    setErrorMsg(null);
     try {
       const updated = await adminFetch<AdminVariant>(`/admin/variants/${variant.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ stock_quantity: nextStock }),
       });
-      onProductChange({
-        ...product,
-        variants: variants.map((v) => (v.id === variant.id ? updated : v)),
+      onVariantUpdate(product.id, updated);
+      setDrafts((prev) => {
+        const next = { ...prev };
+        delete next[variant.id];
+        return next;
       });
-      setDrafts((prev) => ({ ...prev, [variant.id]: String(updated.stock_quantity) }));
-      showToast(
-        `Updated ${variant.size} / ${variant.color} stock to ${updated.stock_quantity}.`
-      );
+      showToast(`Saved ${variant.size} / ${variant.color} (${updated.stock_quantity})`);
     } catch (err: any) {
-      setMessage({ type: 'error', text: err?.message || 'Failed to update stock.' });
+      setErrorMsg(err?.message || 'Failed to update stock.');
     } finally {
       setSavingId(null);
     }
@@ -73,16 +80,16 @@ const ProductStockCard: React.FC<{
     e.preventDefault();
     const stock = Number(newStock);
     if (!Number.isFinite(stock) || !Number.isInteger(stock) || stock < 0) {
-      setMessage({ type: 'error', text: 'Stock must be a non-negative whole number.' });
+      setErrorMsg('Stock must be a non-negative whole number.');
       return;
     }
     if (!newColor.trim()) {
-      setMessage({ type: 'error', text: 'Color is required.' });
+      setErrorMsg('Color is required.');
       return;
     }
 
     setAddingVariant(true);
-    setMessage(null);
+    setErrorMsg(null);
     try {
       const created = await adminFetch<AdminVariant>(
         `/admin/products/${product.id}/variants`,
@@ -96,197 +103,187 @@ const ProductStockCard: React.FC<{
           }),
         }
       );
-      onProductChange({ ...product, variants: [...variants, created] });
-      setDrafts((prev) => ({ ...prev, [created.id]: String(created.stock_quantity) }));
+      onVariantAdd(product.id, created);
       setShowAddVariant(false);
       setNewColor('');
       setNewSku('');
       setNewStock('10');
-      showToast(`Added variant ${created.size} / ${created.color}.`);
+      showToast(`Added ${created.size} / ${created.color}`);
     } catch (err: any) {
-      setMessage({ type: 'error', text: err?.message || 'Failed to add variant.' });
+      setErrorMsg(err?.message || 'Failed to add variant.');
     } finally {
       setAddingVariant(false);
     }
   };
 
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 p-4 sm:p-5">
-        <div className="flex min-w-0 items-center gap-2">
-          <h3 className="truncate text-sm font-black text-brand-black">{product.name}</h3>
-          <span className="shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-extrabold text-stone-600">
-            {variants.length} variant{variants.length === 1 ? '' : 's'}
-          </span>
-          {lowStockCount > 0 && (
-            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
-              {lowStockCount} low stock
-            </span>
-          )}
+    <section className="overflow-hidden rounded-xl border border-stone-200/80 bg-white">
+      <div className="flex items-center justify-between gap-3 px-5 py-3.5">
+        <div className="flex min-w-0 items-baseline gap-2.5">
+          <h3 className="truncate text-sm font-semibold text-brand-black">{product.name}</h3>
+          <span className="shrink-0 text-xs text-stone-400">{variants.length}</span>
         </div>
         {canManageVariants && (
           <button
             type="button"
             onClick={() => setShowAddVariant((prev) => !prev)}
-            className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-stone-300 px-3 py-1.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50"
+            className="shrink-0 text-xs font-medium text-stone-500 transition hover:text-brand-black"
           >
-            <Plus className="h-3.5 w-3.5" />
-            Add Variant
+            {showAddVariant ? 'Cancel' : '+ Variant'}
           </button>
         )}
       </div>
 
-      {message && (
-        <div
-          className={`mx-4 mt-4 rounded-xl px-3 py-2 text-xs font-semibold sm:mx-5 ${
-            message.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800'
-              : 'bg-red-50 text-red-700'
-          }`}
-        >
-          {message.text}
+      {errorMsg && (
+        <div className="mx-5 mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+          {errorMsg}
         </div>
       )}
 
       {canManageVariants && showAddVariant && (
         <form
           onSubmit={addVariant}
-          className="mx-4 mt-4 grid grid-cols-1 gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 sm:mx-5 sm:grid-cols-5"
+          className="grid grid-cols-1 gap-2.5 border-t border-stone-100 bg-stone-50/60 px-5 py-3.5 sm:grid-cols-5"
         >
-          <div>
-            <label className="block text-[11px] font-bold text-stone-600">Size</label>
-            <select
-              value={newSize}
-              onChange={(e) => setNewSize(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs"
-            >
-              {SIZES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] font-bold text-stone-600">Color</label>
-            <input
-              type="text"
-              required
-              value={newColor}
-              onChange={(e) => setNewColor(e.target.value)}
-              placeholder="Volt Black"
-              className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-bold text-stone-600">SKU</label>
-            <input
-              type="text"
-              value={newSku}
-              onChange={(e) => setNewSku(e.target.value)}
-              placeholder="Auto-generated"
-              className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-bold text-stone-600">Stock</label>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              required
-              value={newStock}
-              onChange={(e) => setNewStock(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs"
-            />
-          </div>
-          <div className="flex items-end">
-            <button
-              type="submit"
-              disabled={addingVariant}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-black px-3 py-2 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate disabled:opacity-50"
-            >
-              {addingVariant ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Plus className="h-3.5 w-3.5" />
-              )}
-              Save Variant
-            </button>
-          </div>
+          <select
+            value={newSize}
+            onChange={(e) => setNewSize(e.target.value)}
+            aria-label="Size"
+            className="rounded-lg border border-stone-200 bg-white px-2.5 py-2 text-xs focus:border-brand-black focus:outline-none"
+          >
+            {SIZES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            required
+            value={newColor}
+            onChange={(e) => setNewColor(e.target.value)}
+            placeholder="Color"
+            className="rounded-lg border border-stone-200 bg-white px-2.5 py-2 text-xs focus:border-brand-black focus:outline-none"
+          />
+          <input
+            type="text"
+            value={newSku}
+            onChange={(e) => setNewSku(e.target.value)}
+            placeholder="SKU (optional)"
+            className="rounded-lg border border-stone-200 bg-white px-2.5 py-2 text-xs focus:border-brand-black focus:outline-none"
+          />
+          <input
+            type="number"
+            min="0"
+            step="1"
+            required
+            value={newStock}
+            onChange={(e) => setNewStock(e.target.value)}
+            placeholder="Stock"
+            className="rounded-lg border border-stone-200 bg-white px-2.5 py-2 text-xs focus:border-brand-black focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={addingVariant}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-black px-3 py-2 text-xs font-medium text-white transition hover:bg-stone-800 disabled:opacity-50"
+          >
+            {addingVariant && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Add
+          </button>
         </form>
       )}
 
       {variants.length === 0 ? (
-        <div className="p-5 text-xs text-stone-500">No variants yet.</div>
+        <div className="border-t border-stone-100 px-5 py-4 text-xs text-stone-400">
+          No variants yet.
+        </div>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto border-t border-stone-100">
           <table className="min-w-full text-left text-xs">
-            <thead className="bg-stone-50 text-[10px] font-extrabold uppercase tracking-wider text-stone-500">
-              <tr>
-                <th className="px-5 py-2.5">Variant</th>
-                <th className="px-3 py-2.5">SKU</th>
-                <th className="px-3 py-2.5">Stock</th>
-                <th className="px-3 py-2.5">Status</th>
-                <th className="px-5 py-2.5 text-right">Save</th>
-              </tr>
-            </thead>
             <tbody className="divide-y divide-stone-100">
               {variants.map((variant) => {
                 const draft = drafts[variant.id] ?? String(variant.stock_quantity);
                 const dirty = draft !== String(variant.stock_quantity);
                 const saving = savingId === variant.id;
-                const status = variantStatus(variant.stock_quantity);
+                const status = statusMeta(variant.stock_quantity);
+
                 return (
-                  <tr key={variant.id}>
-                    <td className="whitespace-nowrap px-5 py-3">
-                      <div className="flex items-center gap-2">
+                  <tr
+                    key={variant.id}
+                    className={`transition-colors ${dirty ? 'bg-amber-50/40' : 'hover:bg-stone-50/50'}`}
+                  >
+                    <td className="whitespace-nowrap px-5 py-2.5">
+                      <div className="flex items-center gap-2.5">
                         <span
-                          className="h-3.5 w-3.5 rounded-full border border-stone-200"
+                          className="h-3 w-3 shrink-0 rounded-full border border-stone-200"
                           style={{ backgroundColor: variant.color_hex || '#0F1115' }}
                         />
-                        <span className="font-bold text-stone-800">
+                        <span className="font-medium text-stone-900">
                           {variant.size} · {variant.color}
                         </span>
                       </div>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 font-mono text-[11px] text-stone-500">
+
+                    <td className="hidden whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-stone-400 sm:table-cell">
                       {variant.sku}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3">
-                      <input
-                        type="number"
-                        min="0"
-                        step="1"
-                        value={draft}
-                        onChange={(e) =>
-                          setDrafts((prev) => ({ ...prev, [variant.id]: e.target.value }))
-                        }
-                        className="w-20 rounded-lg border border-stone-300 px-2 py-1.5 text-xs font-bold focus:border-brand-black focus:outline-none"
-                        aria-label={`Stock for ${variant.size} ${variant.color}`}
-                      />
+
+                    <td className="whitespace-nowrap px-3 py-2.5">
+                      <div className="inline-flex items-center rounded-lg border border-stone-200 bg-white">
+                        <button
+                          type="button"
+                          onClick={() => adjustDraft(variant, -1)}
+                          aria-label={`Decrease stock for ${variant.size} ${variant.color}`}
+                          className="flex h-7 w-7 items-center justify-center text-stone-400 transition hover:text-brand-black"
+                        >
+                          <Minus className="h-3 w-3" />
+                        </button>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={draft}
+                          onChange={(e) => setDraftValue(variant.id, e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && dirty && !saving) {
+                              void saveStock(variant);
+                            }
+                          }}
+                          className="h-7 w-12 text-center text-xs font-medium text-brand-black focus:outline-none"
+                          aria-label={`Stock for ${variant.size} ${variant.color}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => adjustDraft(variant, 1)}
+                          aria-label={`Increase stock for ${variant.size} ${variant.color}`}
+                          className="flex h-7 w-7 items-center justify-center text-stone-400 transition hover:text-brand-black"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      </div>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${status.className}`}
-                      >
+
+                    <td className="whitespace-nowrap px-3 py-2.5">
+                      <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${status.text}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
                         {status.label}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => void saveStock(variant)}
-                        disabled={!dirty || saving}
-                        className="inline-flex items-center gap-1 rounded-lg bg-brand-black px-2.5 py-1.5 text-[11px] font-bold text-brand-volt transition hover:bg-brand-slate disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        {saving ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <Save className="h-3 w-3" />
-                        )}
-                        Save
-                      </button>
+
+                    <td className="whitespace-nowrap px-5 py-2.5 text-right">
+                      {dirty || saving ? (
+                        <button
+                          type="button"
+                          onClick={() => void saveStock(variant)}
+                          disabled={saving}
+                          className="inline-flex items-center gap-1 rounded-md bg-brand-black px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-stone-800 disabled:opacity-50"
+                        >
+                          {saving && <Loader2 className="h-3 w-3 animate-spin" />}
+                          Save
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-stone-300">—</span>
+                      )}
                     </td>
                   </tr>
                 );
@@ -295,7 +292,7 @@ const ProductStockCard: React.FC<{
           </table>
         </div>
       )}
-    </div>
+    </section>
   );
 };
 
@@ -341,6 +338,7 @@ export const StockSection: React.FC<{
     const allVariants = products.flatMap((p) => p.variants || []);
     return {
       totalVariants: allVariants.length,
+      inStock: allVariants.filter((v) => v.stock_quantity > 3).length,
       lowStock: allVariants.filter((v) => v.stock_quantity > 0 && v.stock_quantity <= 3).length,
       outOfStock: allVariants.filter((v) => v.stock_quantity === 0).length,
       totalUnits: allVariants.reduce((sum, v) => sum + Number(v.stock_quantity || 0), 0),
@@ -376,58 +374,46 @@ export const StockSection: React.FC<{
     });
   }, [products, filter, searchQuery]);
 
-  const handleProductChange = (updated: AdminProduct) => {
-    setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-  };
+  const handleVariantUpdate = useCallback((productId: string, updated: AdminVariant) => {
+    setProducts((prev) =>
+      prev.map((p) =>
+        p.id === productId
+          ? {
+              ...p,
+              variants: (p.variants || []).map((v) => (v.id === updated.id ? updated : v)),
+            }
+          : p
+      )
+    );
+  }, []);
+
+  const handleVariantAdd = useCallback((productId: string, created: AdminVariant) => {
+    setProducts((prev) =>
+      prev.map((p) =>
+        p.id === productId ? { ...p, variants: [...(p.variants || []), created] } : p
+      )
+    );
+  }, []);
+
+  const filterTabs: Array<{ value: StockFilter; label: string; count: number }> = [
+    { value: 'all', label: 'All', count: stats.totalVariants },
+    { value: 'in', label: 'In stock', count: stats.inStock },
+    { value: 'low', label: 'Low', count: stats.lowStock },
+    { value: 'out', label: 'Out', count: stats.outOfStock },
+  ];
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-black tracking-tight text-brand-black sm:text-3xl">
-          Stock
-        </h1>
+      {/* Header + inline summary */}
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-2xl font-bold tracking-tight text-brand-black">Stock</h1>
+        <p className="text-xs text-stone-500">
+          {stats.totalUnits} units · {stats.totalVariants} variants
+        </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-            Total Variants
-          </div>
-          <div className="mt-2 text-2xl font-black text-brand-black">{stats.totalVariants}</div>
-        </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-            Total Units
-          </div>
-          <div className="mt-2 text-2xl font-black text-brand-black">{stats.totalUnits}</div>
-        </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-            Low Stock
-          </div>
-          <div
-            className={`mt-2 text-2xl font-black ${
-              stats.lowStock > 0 ? 'text-amber-700' : 'text-brand-black'
-            }`}
-          >
-            {stats.lowStock}
-          </div>
-        </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-            Out of Stock
-          </div>
-          <div
-            className={`mt-2 text-2xl font-black ${
-              stats.outOfStock > 0 ? 'text-red-700' : 'text-brand-black'
-            }`}
-          >
-            {stats.outOfStock}
-          </div>
-        </div>
-      </div>
-
-      <div className="space-y-3">
+      {/* Minimal search + underline filter tabs */}
+      <div className="space-y-4">
         <div className="relative">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
@@ -440,45 +426,42 @@ export const StockSection: React.FC<{
             placeholder="Search products, SKUs, sizes, colors..."
             aria-label="Search stock"
             enterKeyHint="search"
-            className="h-11 w-full rounded-xl border border-stone-200 bg-white pl-9 pr-10 text-sm font-medium text-brand-black shadow-sm transition placeholder:text-stone-400 focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-volt/50"
+            className="h-10 w-full rounded-lg border border-stone-200 bg-white pl-9 pr-9 text-sm text-brand-black transition placeholder:text-stone-400 focus:border-brand-black focus:outline-none"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label="Clear search"
-              className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-stone-400 transition hover:bg-stone-100 hover:text-brand-black"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-brand-black"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                { value: 'all', label: 'All' },
-                { value: 'in', label: 'In Stock' },
-                { value: 'low', label: 'Low Stock (1–3)' },
-                { value: 'out', label: 'Out of Stock' },
-              ] as const
-            ).map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => setFilter(option.value)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  filter === option.value
-                    ? 'bg-brand-black text-brand-volt'
-                    : 'border border-stone-200 bg-white text-stone-600 hover:border-stone-400'
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
+        <div className="flex items-center justify-between border-b border-stone-200">
+          <div className="flex gap-5">
+            {filterTabs.map((tab) => {
+              const active = filter === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => setFilter(tab.value)}
+                  className={`-mb-px border-b-2 pb-2.5 text-xs font-medium transition ${
+                    active
+                      ? 'border-brand-black text-brand-black'
+                      : 'border-transparent text-stone-500 hover:text-brand-black'
+                  }`}
+                >
+                  {tab.label}
+                  <span className="ml-1.5 text-stone-400">{tab.count}</span>
+                </button>
+              );
+            })}
           </div>
-          <span className="text-xs font-semibold text-stone-500">
+          <span className="pb-2.5 text-xs text-stone-400">
             {filteredProducts.length} product{filteredProducts.length === 1 ? '' : 's'}
           </span>
         </div>
@@ -497,13 +480,14 @@ export const StockSection: React.FC<{
               : 'No variants match this filter'
         }
       >
-        <div className="space-y-4">
+        <div className="space-y-3">
           {filteredProducts.map((product) => (
             <ProductStockCard
               key={product.id}
               product={product}
               canManageVariants={canManageVariants}
-              onProductChange={handleProductChange}
+              onVariantUpdate={handleVariantUpdate}
+              onVariantAdd={handleVariantAdd}
             />
           ))}
         </div>

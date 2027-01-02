@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '../config/supabase';
 import { getTelegramBotHealth } from './telegramHealth';
+import { getStoreSettings } from './storeSettings';
 
 export type OrderNotificationStage = 'PENDING' | 'PAID' | 'SHIPPED' | 'DELIVERED';
 
@@ -301,6 +302,16 @@ export async function notifyOrderStatus(input: {
   stage: OrderNotificationStage;
 }): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
   try {
+    const settings = await getStoreSettings();
+    const stageEnabled =
+      (input.stage === 'PENDING' && settings.notify_buyer_pending) ||
+      (input.stage === 'PAID' && settings.notify_buyer_paid) ||
+      (input.stage === 'SHIPPED' && settings.notify_buyer_shipped) ||
+      (input.stage === 'DELIVERED' && settings.notify_buyer_delivered);
+    if (!stageEnabled) {
+      return { ok: false, skipped: true };
+    }
+
     const context = await loadOrderContext(input);
     if (!context || !context.userId) {
       return { ok: false, skipped: true, error: 'Order is not linked to a customer account' };
@@ -351,7 +362,9 @@ export function queueOrderStatusNotification(input: {
 }
 
 async function resolveAdminChatIds(): Promise<string[]> {
+  const settings = await getStoreSettings();
   const configured = [
+    settings.telegram_admin_chat_id || '',
     process.env.TELEGRAM_ADMIN_CHAT_ID || '',
     process.env.TELEGRAM_OPS_CHAT_ID || '',
   ]
@@ -439,6 +452,11 @@ export async function notifyAdminPaymentProofSubmitted(input: {
   bankName?: string | null;
 }): Promise<{ ok: boolean; sentCount: number }> {
   try {
+    const settings = await getStoreSettings();
+    if (!settings.notify_admin_proof_submitted) {
+      return { ok: false, sentCount: 0 };
+    }
+
     const chatIds = await resolveAdminChatIds();
     if (chatIds.length === 0) return { ok: false, sentCount: 0 };
 

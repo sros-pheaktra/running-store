@@ -2,6 +2,7 @@ import QRCode from 'qrcode';
 import { KHQR, CURRENCY, TAG } from 'ts-khqr';
 import { bakongConfig } from '../config/bakong';
 import { bakongRequest, isBakongPaused } from './bakongQuota';
+import { getStoreSettings } from './storeSettings';
 
 export interface BakongKhqrResult {
   qrString: string;
@@ -52,7 +53,12 @@ export async function generateBakongKhqr(input: {
   tranId: string;
   amount: number;
 }): Promise<BakongKhqrResult> {
-  if (!bakongConfig.accountId) {
+  const settings = await getStoreSettings();
+  const accountId = settings.bakong_account_id || bakongConfig.accountId;
+  const merchantName = settings.bakong_merchant_name || bakongConfig.merchantName;
+  const merchantCity = settings.bakong_merchant_city || bakongConfig.merchantCity;
+
+  if (!accountId) {
     throw new Error('Bakong account is not configured (missing BAKONG_ACCOUNT_ID).');
   }
 
@@ -61,9 +67,9 @@ export async function generateBakongKhqr(input: {
 
   const result = KHQR.generate({
     tag: TAG.INDIVIDUAL,
-    accountID: bakongConfig.accountId,
-    merchantName: bakongConfig.merchantName,
-    merchantCity: bakongConfig.merchantCity,
+    accountID: accountId,
+    merchantName,
+    merchantCity,
     currency: CURRENCY.USD,
     amount: Number(input.amount.toFixed(2)),
     additionalData: {

@@ -290,9 +290,7 @@ export const OrderDetailSection: React.FC<{
       });
       showToast(
         result.message ||
-          (isResubmit
-            ? "Resubmission requested."
-            : "Payment rejected."),
+          (isResubmit ? "Resubmission requested." : "Payment rejected."),
       );
       await load(false);
     } catch (err: any) {
@@ -334,6 +332,10 @@ export const OrderDetailSection: React.FC<{
     order?.payment_submitted_at || paymentProof?.submitted_at || "";
   const rejectionReason = order?.payment_rejection_reason || "";
   const telegramIdentity = order ? getOrderTelegramIdentity(order) : null;
+  const telegramHref =
+    telegramIdentity && telegramIdentity.startsWith("@")
+      ? `https://t.me/${encodeURIComponent(telegramIdentity.slice(1))}`
+      : null;
   const receiptEmail = normalizeRealEmail(order?.customer_email);
   const canReviewPayment = Boolean(
     order &&
@@ -353,25 +355,30 @@ export const OrderDetailSection: React.FC<{
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Link
             to="/admin?section=orders"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-500 transition hover:text-brand-black"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 transition hover:text-brand-black"
           >
-            <ArrowLeft className="h-4 w-4" />
-            Back to orders
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Orders
           </Link>
-          <h1 className="mt-2 text-2xl font-black tracking-tight text-brand-black sm:text-3xl">
-            Order details
-          </h1>
-          {order && (
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <PaymentStatusBadge status={order.payment_status} />
-              <OrderStatusBadge status={order.order_status} />
-              <span className="text-xs text-stone-500">
+          <div className="mt-2 flex flex-wrap items-baseline gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-brand-black">
+              {order ? order.tran_id : "Order details"}
+            </h1>
+            {order && (
+              <span className="text-xs text-stone-400">
                 {formatDateTime(order.created_at)}
               </span>
+            )}
+          </div>
+          {order && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <PaymentStatusBadge status={order.payment_status} />
+              <OrderStatusBadge status={order.order_status} />
             </div>
           )}
         </div>
@@ -387,7 +394,7 @@ export const OrderDetailSection: React.FC<{
                 value={order.order_status}
                 disabled={updating}
                 onChange={(e) => void handleStatusChange(e.target.value)}
-                className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-800 focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-black/10 disabled:opacity-50"
+                className="h-9 rounded-lg border border-stone-200 bg-white px-3 text-xs font-medium text-brand-black focus:border-brand-black focus:outline-none disabled:opacity-50"
               >
                 {allowedStatuses.map((status) => (
                   <option key={status} value={status}>
@@ -396,7 +403,7 @@ export const OrderDetailSection: React.FC<{
                 ))}
               </select>
               {updating && (
-                <Loader2 className="h-4 w-4 animate-spin text-stone-500" />
+                <Loader2 className="h-4 w-4 animate-spin text-stone-400" />
               )}
             </div>
 
@@ -409,14 +416,10 @@ export const OrderDetailSection: React.FC<{
                   type="button"
                   onClick={() => void handleStatusChange("PACKED")}
                   disabled={updating}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-black px-4 py-2 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate disabled:opacity-50"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-black px-3.5 text-xs font-medium text-white transition hover:bg-stone-800 disabled:opacity-50"
                 >
-                  {updating ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Package className="h-3.5 w-3.5" />
-                  )}
-                  Prepare order (mark packed)
+                  <Package className="h-3.5 w-3.5" />
+                  Mark packed
                 </button>
               )}
           </div>
@@ -425,10 +428,10 @@ export const OrderDetailSection: React.FC<{
 
       {message && (
         <div
-          className={`rounded-xl px-4 py-3 text-xs font-semibold ${
+          className={`rounded-xl border px-4 py-3 text-xs ${
             message.type === "success"
-              ? "bg-emerald-50 text-emerald-800"
-              : "bg-red-50 text-red-700"
+              ? "border-emerald-200/80 bg-emerald-50/70 text-emerald-800"
+              : "border-red-200/80 bg-red-50/70 text-red-700"
           }`}
         >
           {message.text}
@@ -437,27 +440,24 @@ export const OrderDetailSection: React.FC<{
 
       <SectionState loading={loading} error={error} onRetry={() => void load()}>
         {order && (
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-            <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
-              <div className="flex items-center justify-between gap-3 border-b border-stone-200 px-5 py-4">
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            {/* Left column: Pick list */}
+            <div className="overflow-hidden rounded-xl border border-stone-200/80 bg-white">
+              <div className="flex items-center justify-between border-b border-stone-100 px-5 py-3.5">
                 <div>
-                  <h2 className="text-base font-black text-brand-black">
-                    Products to prepare
+                  <h2 className="text-xs font-semibold text-brand-black">
+                    Items to prepare
                   </h2>
-                  <p className="mt-0.5 text-xs text-stone-500">
-                    {itemCount} {itemCount === 1 ? "item" : "items"} in this
-                    order.
+                  <p className="text-[11px] text-stone-400">
+                    {itemCount} {itemCount === 1 ? "unit" : "units"} across{" "}
+                    {items.length} {items.length === 1 ? "line" : "lines"}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 rounded-xl bg-stone-100 px-3 py-2 text-xs font-bold text-stone-700">
-                  <Package className="h-4 w-4 text-brand-orange" />
-                  Pick list
-                </span>
               </div>
 
               {items.length === 0 ? (
-                <div className="p-8 text-center text-sm text-stone-500">
-                  No item snapshots recorded for this order.
+                <div className="p-8 text-center text-xs text-stone-400">
+                  No item snapshots recorded.
                 </div>
               ) : (
                 <div className="divide-y divide-stone-100">
@@ -467,8 +467,8 @@ export const OrderDetailSection: React.FC<{
                     const sku = variant?.sku;
                     const lineTotal = Number(item.unit_price) * item.quantity;
                     return (
-                      <div key={item.id} className="flex gap-4 p-4 sm:p-5">
-                        <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-stone-200 bg-stone-100 sm:h-24 sm:w-24">
+                      <div key={item.id} className="flex gap-4 px-5 py-4">
+                        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-stone-200/80 bg-stone-50 sm:h-20 sm:w-20">
                           {imageUrl ? (
                             <img
                               src={imageUrl}
@@ -477,44 +477,38 @@ export const OrderDetailSection: React.FC<{
                               loading="lazy"
                             />
                           ) : (
-                            <div className="flex h-full w-full items-center justify-center text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                            <div className="flex h-full w-full items-center justify-center text-[10px] text-stone-400">
                               No image
                             </div>
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
-                              <div className="text-sm font-black text-brand-black">
+                              <div className="text-xs font-semibold text-brand-black">
                                 {item.product_name_snapshot}
                               </div>
-                              <div className="mt-1 text-xs text-stone-600">
+                              <div className="mt-0.5 text-xs text-stone-500">
                                 {formatVariantSnapshot(item.variant_snapshot) ||
                                   item.variant_snapshot}
                               </div>
-                              {sku && (
-                                <div className="mt-1 text-[11px] font-semibold text-stone-500">
-                                  SKU: {sku}
-                                </div>
-                              )}
-                              {variant &&
-                                typeof variant.stock_quantity === "number" && (
-                                  <div className="mt-1 text-[11px] text-stone-400">
-                                    Current stock: {variant.stock_quantity}
-                                  </div>
-                                )}
+                              <div className="mt-1 flex flex-wrap items-center gap-x-3 text-[11px] text-stone-400">
+                                <span>Qty {item.quantity}</span>
+                                {sku && <span className="font-mono">{sku}</span>}
+                                {variant &&
+                                  typeof variant.stock_quantity === "number" && (
+                                    <span>Stock {variant.stock_quantity}</span>
+                                  )}
+                              </div>
                             </div>
-                            <div className="text-right">
-                              <div className="text-sm font-black text-brand-black">
+                            <div className="text-right tabular-nums">
+                              <div className="text-xs font-semibold text-brand-black">
                                 {formatUsd(lineTotal)}
                               </div>
-                              <div className="mt-1 text-[11px] text-stone-500">
-                                {formatUsd(item.unit_price)} × {item.quantity}
+                              <div className="text-[11px] text-stone-400">
+                                {formatUsd(item.unit_price)} ea
                               </div>
                             </div>
-                          </div>
-                          <div className="mt-3 inline-flex items-center rounded-lg bg-stone-100 px-2.5 py-1 text-[11px] font-extrabold text-stone-700">
-                            Qty: {item.quantity}
                           </div>
                         </div>
                       </div>
@@ -523,25 +517,25 @@ export const OrderDetailSection: React.FC<{
                 </div>
               )}
 
-              <div className="border-t border-stone-200 bg-stone-50 px-5 py-4">
-                <div className="ml-auto max-w-xs space-y-2 text-sm">
-                  <div className="flex items-center justify-between text-stone-600">
-                    <span>Items subtotal</span>
-                    <span className="font-semibold text-stone-800">
+              <div className="border-t border-stone-100 bg-stone-50/50 px-5 py-4">
+                <div className="ml-auto max-w-xs space-y-1.5 text-xs">
+                  <div className="flex justify-between text-stone-500">
+                    <span>Subtotal</span>
+                    <span className="tabular-nums text-stone-700">
                       {formatUsd(subtotal)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-stone-600">
+                  <div className="flex justify-between text-stone-500">
                     <span>Shipping</span>
-                    <span className="font-semibold text-stone-800">
+                    <span className="tabular-nums text-stone-700">
                       {formatUsd(order.shipping_fee)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between border-t border-stone-200 pt-2 text-base font-black text-brand-black">
+                  <div className="flex justify-between border-t border-stone-200/80 pt-2 text-sm font-semibold text-brand-black">
                     <span>Total</span>
-                    <span>
+                    <span className="tabular-nums">
                       {formatUsd(order.total_amount)}{" "}
-                      <span className="text-xs font-bold text-stone-500">
+                      <span className="text-[11px] font-normal text-stone-400">
                         {currency}
                       </span>
                     </span>
@@ -550,103 +544,70 @@ export const OrderDetailSection: React.FC<{
               </div>
             </div>
 
-            <div className="space-y-6">
-              {/* Payment review card */}
-              <div className="rounded-2xl border border-stone-200 bg-white p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-sm font-black text-brand-black">
+            {/* Right column */}
+            <div className="space-y-5">
+              {/* Payment review */}
+              <div className="rounded-xl border border-stone-200/80 bg-white p-5">
+                <div className="flex items-center justify-between gap-2 border-b border-stone-100 pb-3">
+                  <h2 className="text-xs font-semibold text-brand-black">
                     Payment review
                   </h2>
                   <PaymentStatusBadge status={order.payment_status} />
                 </div>
 
-                <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                <dl className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
                   <div>
-                    <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                      Expected amount
-                    </dt>
-                    <dd className="mt-0.5 font-black text-brand-black">
+                    <dt className="text-[11px] text-stone-400">Amount</dt>
+                    <dd className="mt-0.5 font-semibold tabular-nums text-brand-black">
                       {formatUsd(order.total_amount)} {currency}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                      Currency
-                    </dt>
-                    <dd className="mt-0.5 font-bold text-stone-800">{currency}</dd>
-                  </div>
-                  <div className="col-span-2">
-                    <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                      Transaction ID
-                    </dt>
-                    <dd className="mt-0.5 break-all font-mono text-xs font-semibold text-stone-800">
-                      {order.tran_id}
-                    </dd>
-                  </div>
-                  <div className="col-span-2">
-                    <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                      Reference / Hash ID
-                    </dt>
-                    <dd className="mt-0.5 break-all font-mono text-xs font-semibold text-stone-800">
+                    <dt className="text-[11px] text-stone-400">Reference</dt>
+                    <dd className="mt-0.5 break-all font-mono text-[11px] text-stone-700">
                       {referenceId || "—"}
                     </dd>
                   </div>
+                  {payerName && (
+                    <div>
+                      <dt className="text-[11px] text-stone-400">Payer</dt>
+                      <dd className="mt-0.5 text-stone-700">{payerName}</dd>
+                    </div>
+                  )}
+                  {bankName && (
+                    <div>
+                      <dt className="text-[11px] text-stone-400">Bank</dt>
+                      <dd className="mt-0.5 text-stone-700">{bankName}</dd>
+                    </div>
+                  )}
+                  {accountNumber && (
+                    <div>
+                      <dt className="text-[11px] text-stone-400">Account</dt>
+                      <dd className="mt-0.5 break-all font-mono text-[11px] text-stone-700">
+                        {accountNumber}
+                      </dd>
+                    </div>
+                  )}
                   {submittedAt && (
                     <div>
-                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                        Submitted at
-                      </dt>
-                      <dd className="mt-0.5 text-xs font-semibold text-stone-700">
+                      <dt className="text-[11px] text-stone-400">Submitted</dt>
+                      <dd className="mt-0.5 text-stone-600">
                         {formatDateTime(submittedAt)}
                       </dd>
                     </div>
                   )}
                   {order.stock_deducted_at && (
-                    <div>
-                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                        Stock locked at
-                      </dt>
-                      <dd className="mt-0.5 text-xs font-semibold text-stone-700">
+                    <div className="col-span-2">
+                      <dt className="text-[11px] text-stone-400">Stock locked</dt>
+                      <dd className="mt-0.5 text-stone-600">
                         {formatDateTime(order.stock_deducted_at)}
-                      </dd>
-                    </div>
-                  )}
-                  {payerName && (
-                    <div>
-                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                        Payer name
-                      </dt>
-                      <dd className="mt-0.5 text-xs font-semibold text-stone-700">
-                        {payerName}
-                      </dd>
-                    </div>
-                  )}
-                  {bankName && (
-                    <div>
-                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                        Bank
-                      </dt>
-                      <dd className="mt-0.5 text-xs font-semibold text-stone-700">
-                        {bankName}
-                      </dd>
-                    </div>
-                  )}
-                  {accountNumber && (
-                    <div>
-                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                        Account number
-                      </dt>
-                      <dd className="mt-0.5 break-all text-xs font-semibold text-stone-700">
-                        {accountNumber}
                       </dd>
                     </div>
                   )}
                   {bankNote && (
                     <div className="col-span-2">
-                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                        Payer / bank note
-                      </dt>
-                      <dd className="mt-0.5 whitespace-pre-wrap text-xs font-semibold text-stone-700">
+                      <dt className="text-[11px] text-stone-400">Bank note</dt>
+                      <dd className="mt-0.5 whitespace-pre-wrap text-stone-600">
                         {bankNote}
                       </dd>
                     </div>
@@ -654,32 +615,24 @@ export const OrderDetailSection: React.FC<{
                 </dl>
 
                 {rejectionReason && (
-                  <div className="mt-4 rounded-xl bg-amber-50 p-3">
-                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">
-                      Reviewer note
-                    </div>
-                    <p className="mt-1 whitespace-pre-wrap text-xs font-semibold leading-relaxed text-amber-900">
-                      {rejectionReason}
-                    </p>
+                  <div className="mt-3.5 rounded-lg border border-amber-200/80 bg-amber-50/60 px-3 py-2 text-xs text-amber-900">
+                    <span className="font-medium">Reviewer note: </span>
+                    {rejectionReason}
                   </div>
                 )}
 
                 {proofUrl ? (
                   <div className="mt-4">
-                    <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                      Payment screenshot
-                    </div>
                     <a
                       href={proofUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="block overflow-hidden rounded-xl border border-stone-200 bg-stone-50 transition hover:border-brand-black"
-                      title="Open full screenshot"
+                      className="block overflow-hidden rounded-lg border border-stone-200/80 bg-stone-50 transition hover:border-brand-black"
                     >
                       <img
                         src={proofUrl}
                         alt="Payment proof screenshot"
-                        className="max-h-72 w-full object-contain"
+                        className="max-h-64 w-full object-contain"
                         loading="lazy"
                       />
                     </a>
@@ -687,348 +640,294 @@ export const OrderDetailSection: React.FC<{
                       href={proofUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#005D7E] hover:underline"
+                      className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-brand-black"
                     >
-                      Open full screenshot
+                      Open screenshot
                       <ExternalLink className="h-3 w-3" />
                     </a>
                   </div>
                 ) : (
                   !hasProofDetails && (
-                    <p className="mt-4 rounded-xl bg-stone-50 px-3 py-2 text-xs text-stone-500">
-                      No payment proof submitted yet.
+                    <p className="mt-3.5 rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-400">
+                      No proof submitted yet.
                     </p>
                   )
                 )}
 
                 {canReviewPayment && (
-                  <div className="mt-5 space-y-2 border-t border-stone-100 pt-4">
+                  <div className="mt-4 space-y-2 border-t border-stone-100 pt-4">
                     <button
                       type="button"
                       onClick={() => openPaymentDialog("approve")}
                       disabled={paymentAction !== null}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-extrabold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-black px-3 py-2 text-xs font-medium text-white transition hover:bg-stone-800 disabled:opacity-50"
                     >
                       {paymentAction === "approve" ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
                         <CheckCircle2 className="h-3.5 w-3.5" />
                       )}
-                      Approve Payment
+                      Approve payment
                     </button>
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => openPaymentDialog("resubmit")}
                         disabled={paymentAction !== null}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-extrabold text-amber-800 transition hover:bg-amber-100 disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-700 transition hover:border-brand-black disabled:opacity-50"
                       >
-                        {paymentAction === "resubmit" ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <RotateCcw className="h-3.5 w-3.5" />
-                        )}
-                        Request Resubmit
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Resubmit
                       </button>
                       <button
                         type="button"
                         onClick={() => openPaymentDialog("reject")}
                         disabled={paymentAction !== null}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-300 bg-red-50 px-3 py-2.5 text-xs font-extrabold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-200/80 bg-white px-3 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-50"
                       >
-                        {paymentAction === "reject" ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <XCircle className="h-3.5 w-3.5" />
-                        )}
-                        Reject Payment
+                        <XCircle className="h-3.5 w-3.5" />
+                        Reject
                       </button>
                     </div>
-                    <p className="text-[10px] leading-relaxed text-stone-500">
-                      Approve marks the order PAID, moves it to PROCESSING, and deducts stock
-                      once. Reject sets FAILED; Request Resubmit sets NEEDS_PROOF. Both require
-                      a reason.
-                    </p>
                   </div>
                 )}
 
                 {order.payment_status === "PAID" && (
-                  <div className="mt-4 flex items-start gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-semibold text-emerald-800">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                    Payment approved. Fulfillment moved to PROCESSING and stock is locked.
+                  <div className="mt-4 flex items-center gap-2 rounded-lg bg-emerald-50/70 px-3 py-2 text-xs text-emerald-800">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    Paid · stock locked.
                   </div>
                 )}
               </div>
 
-              <div className="rounded-2xl border border-stone-200 bg-white p-5">
-                <h2 className="text-sm font-black text-brand-black">
+              {/* Customer & delivery */}
+              <div className="rounded-xl border border-stone-200/80 bg-white p-5">
+                <h2 className="border-b border-stone-100 pb-3 text-xs font-semibold text-brand-black">
                   Customer & delivery
                 </h2>
-                <dl className="mt-4 space-y-3 text-sm">
+                <dl className="mt-3.5 space-y-2.5 text-xs">
                   <div>
-                    <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                      Name
-                    </dt>
-                    <dd className="mt-1 font-semibold text-stone-800">
+                    <dt className="text-[11px] text-stone-400">Name</dt>
+                    <dd className="mt-0.5 font-medium text-brand-black">
                       {order.customer_name}
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                      Phone
-                    </dt>
-                    <dd className="mt-1 font-semibold tabular-nums text-stone-800">
-                      {order.customer_phone}
-                    </dd>
-                  </div>
+                  {order.customer_phone && (
+                    <div>
+                      <dt className="text-[11px] text-stone-400">Phone</dt>
+                      <dd className="mt-0.5 tabular-nums text-stone-700">
+                        <a
+                          href={`tel:${order.customer_phone}`}
+                          className="hover:underline"
+                        >
+                          {order.customer_phone}
+                        </a>
+                      </dd>
+                    </div>
+                  )}
                   {telegramIdentity && (
                     <div>
-                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                        Telegram
-                      </dt>
-                      <dd className="mt-1 font-semibold text-stone-800">
-                        {telegramIdentity}
+                      <dt className="text-[11px] text-stone-400">Telegram</dt>
+                      <dd className="mt-0.5 text-stone-700">
+                        {telegramHref ? (
+                          <a
+                            href={telegramHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 hover:underline"
+                          >
+                            {telegramIdentity}
+                            <ExternalLink className="h-3 w-3 text-stone-400" />
+                          </a>
+                        ) : (
+                          telegramIdentity
+                        )}
                       </dd>
                     </div>
                   )}
                   {receiptEmail && (
                     <div>
-                      <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                        Email for receipts
-                      </dt>
-                      <dd className="mt-1 break-all font-semibold text-stone-800">
+                      <dt className="text-[11px] text-stone-400">Email</dt>
+                      <dd className="mt-0.5 break-all text-stone-600">
                         {receiptEmail}
                       </dd>
                     </div>
                   )}
                   <div>
-                    <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                      Delivery address / notes
-                    </dt>
-                    <dd className="mt-1 whitespace-pre-wrap text-stone-700">
+                    <dt className="text-[11px] text-stone-400">Address</dt>
+                    <dd className="mt-0.5 text-stone-700">
                       {order.shipping_address || "—"}
                     </dd>
-                  </div>
-                  <div>
-                    <dt className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                      Map location
-                    </dt>
-                    <dd className="mt-1">
-                      {mapUrl ? (
-                        <a
-                          href={mapUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 font-bold text-[#005D7E] hover:underline"
-                        >
-                          <MapPin className="h-4 w-4" />
-                          Open in Google Maps
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      ) : (
-                        <span className="text-stone-500">
-                          No map location saved
-                        </span>
-                      )}
-                    </dd>
+                    {mapUrl && (
+                      <a
+                        href={mapUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 inline-flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-brand-black"
+                      >
+                        <MapPin className="h-3 w-3 text-stone-400" />
+                        Open map
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
                   </div>
                 </dl>
-              </div>
 
-              <form
-                onSubmit={(e) => void handleSaveShipping(e)}
-                className="rounded-2xl border border-stone-200 bg-white p-5"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-sm font-black text-brand-black">
-                      Shipping & tracking
-                    </h2>
-                    <p className="mt-0.5 text-[11px] text-stone-500">
-                      Used in the &quot;Shipped / On the Way&quot; Telegram notification.
-                    </p>
+                {/* Shipping / courier */}
+                <form
+                  onSubmit={handleSaveShipping}
+                  className="mt-4 space-y-2.5 border-t border-stone-100 pt-4"
+                >
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-stone-500">
+                    <Truck className="h-3.5 w-3.5 text-stone-400" />
+                    Courier & tracking
                   </div>
-                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-600">
-                    <Truck className="h-4 w-4" />
-                  </span>
-                </div>
-                <div className="mt-4 space-y-3">
-                  <div>
-                    <label
-                      htmlFor="order-courier-name"
-                      className="block text-[11px] font-extrabold uppercase tracking-wider text-stone-400"
-                    >
-                      Courier
-                    </label>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <input
-                      id="order-courier-name"
                       type="text"
                       value={courierName}
                       onChange={(e) => setCourierName(e.target.value)}
-                      placeholder="e.g. J&T Express"
-                      maxLength={120}
-                      className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs font-semibold text-stone-800 focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-black/10"
+                      placeholder="Courier (e.g. VET)"
+                      aria-label="Courier name"
+                      className="rounded-lg border border-stone-200 px-3 py-1.5 text-xs focus:border-brand-black focus:outline-none"
                     />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="order-tracking-number"
-                      className="block text-[11px] font-extrabold uppercase tracking-wider text-stone-400"
-                    >
-                      Tracking number
-                    </label>
                     <input
-                      id="order-tracking-number"
                       type="text"
                       value={trackingNumber}
                       onChange={(e) => setTrackingNumber(e.target.value)}
-                      placeholder="e.g. JT123456789"
-                      maxLength={120}
-                      className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs font-semibold text-stone-800 focus:border-brand-black focus:outline-none focus:ring-2 focus:ring-brand-black/10"
+                      placeholder="Tracking number"
+                      aria-label="Tracking number"
+                      className="rounded-lg border border-stone-200 px-3 py-1.5 text-xs font-mono focus:border-brand-black focus:outline-none"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={savingShipping}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-black px-3 py-2.5 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:border-brand-black disabled:opacity-50"
                   >
                     {savingShipping && (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Loader2 className="h-3 w-3 animate-spin" />
                     )}
-                    Save shipping details
+                    {savingShipping ? "Saving..." : "Save shipping"}
                   </button>
-                </div>
-              </form>
+                </form>
+
+                {Array.isArray(order.customer_history) &&
+                  order.customer_history.length > 0 && (
+                    <div className="mt-4 border-t border-stone-100 pt-4">
+                      <div className="text-[11px] text-stone-400">
+                        Previous orders ({order.customer_history.length})
+                      </div>
+                      <div className="mt-2 space-y-1.5">
+                        {order.customer_history.slice(0, 5).map((prev) => (
+                          <Link
+                            key={prev.id}
+                            to={`/admin/orders/${prev.id}`}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-stone-100 bg-stone-50/60 px-3 py-2 text-xs transition hover:border-brand-black hover:bg-white"
+                          >
+                            <span className="font-mono font-medium text-brand-black">
+                              {prev.tran_id}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="tabular-nums text-stone-600">
+                                {formatUsd(prev.total_amount)}
+                              </span>
+                              <PaymentStatusBadge status={prev.payment_status} />
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+              </div>
             </div>
           </div>
         )}
       </SectionState>
 
-      {paymentDialog && order && (
+      {/* Payment review dialog */}
+      {paymentDialog && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="payment-dialog-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) closePaymentDialog();
-          }}
         >
           <form
-            onSubmit={(e) => void handleDialogSubmit(e)}
-            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl sm:p-6"
+            onSubmit={handleDialogSubmit}
+            className="w-full max-w-md rounded-xl border border-stone-200 bg-white p-5 shadow-lg"
           >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2
-                  id="payment-dialog-title"
-                  className="text-base font-black text-brand-black"
-                >
-                  {paymentDialog.action === "approve"
-                    ? "Approve payment"
-                    : paymentDialog.action === "resubmit"
-                      ? "Request resubmission"
-                      : "Reject payment"}
-                </h2>
-                <p className="mt-1 text-xs leading-relaxed text-stone-500">
-                  {paymentDialog.action === "approve"
-                    ? `Approve ${formatUsd(order.total_amount)} ${currency} for ${order.tran_id}? This marks the payment PAID, moves fulfillment to PROCESSING, and deducts stock once.`
-                    : `${order.tran_id} · ${formatUsd(order.total_amount)} ${currency}. The reason below will be shown to the customer.`}
-                </p>
-              </div>
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+              <h3 className="text-sm font-semibold text-brand-black">
+                {paymentDialog.action === "approve"
+                  ? "Approve payment"
+                  : paymentDialog.action === "resubmit"
+                    ? "Request resubmission"
+                    : "Reject payment"}
+              </h3>
               <button
                 type="button"
                 onClick={closePaymentDialog}
-                aria-label="Close"
-                className="rounded-lg p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-brand-black"
+                aria-label="Close dialog"
+                className="rounded p-1 text-stone-400 hover:text-brand-black"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {paymentDialog.action === "approve" ? (
-              <div className="mt-4">
-                <label
-                  htmlFor="payment-dialog-note"
-                  className="block text-xs font-bold text-stone-700"
-                >
-                  Approval note (optional)
-                </label>
-                <textarea
-                  id="payment-dialog-note"
-                  rows={2}
-                  value={paymentDialog.note || ""}
-                  onChange={(e) =>
-                    setPaymentDialog({
-                      ...paymentDialog,
-                      note: e.target.value,
-                    })
-                  }
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs focus:border-brand-black focus:outline-none"
-                />
-              </div>
-            ) : (
-              <div className="mt-4">
-                <label
-                  htmlFor="payment-dialog-reason"
-                  className="block text-xs font-bold text-stone-700"
-                >
-                  Reason <span className="text-red-600">*</span>
-                </label>
-                <textarea
-                  id="payment-dialog-reason"
-                  rows={3}
-                  autoFocus
-                  placeholder={
-                    paymentDialog.action === "resubmit"
-                      ? "e.g. Screenshot is unclear, please upload a clearer one."
-                      : "e.g. Payment could not be found in our account."
-                  }
-                  value={paymentDialog.reason || ""}
-                  onChange={(e) => {
-                    setDialogError(null);
-                    setPaymentDialog({
-                      ...paymentDialog,
-                      reason: e.target.value,
-                    });
-                  }}
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs focus:border-brand-black focus:outline-none"
-                />
-              </div>
-            )}
+            <div className="mt-4 space-y-3 text-xs">
+              {paymentDialog.action === "approve" ? (
+                <div>
+                  <label className="block text-[11px] text-stone-500">
+                    Internal note (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={paymentDialog.note || ""}
+                    onChange={(e) =>
+                      setPaymentDialog({ ...paymentDialog, note: e.target.value })
+                    }
+                    className="mt-1 w-full rounded-lg border border-stone-200 px-3 py-2 text-xs focus:border-brand-black focus:outline-none"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-[11px] text-stone-500">
+                    Reason for buyer *
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={paymentDialog.reason || ""}
+                    onChange={(e) => {
+                      setDialogError(null);
+                      setPaymentDialog({
+                        ...paymentDialog,
+                        reason: e.target.value,
+                      });
+                    }}
+                    placeholder="e.g. Screenshot is cropped or amount does not match."
+                    className="mt-1 w-full rounded-lg border border-stone-200 px-3 py-2 text-xs focus:border-brand-black focus:outline-none"
+                  />
+                </div>
+              )}
 
-            {dialogError && (
-              <p
-                role="alert"
-                className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"
-              >
-                {dialogError}
-              </p>
-            )}
+              {dialogError && (
+                <p className="text-[11px] text-red-600">{dialogError}</p>
+              )}
+            </div>
 
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={closePaymentDialog}
-                className="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50"
+                className="rounded-lg px-3 py-2 text-xs font-medium text-stone-500 hover:bg-stone-100"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className={`rounded-xl px-4 py-2.5 text-xs font-extrabold text-white transition ${
-                  paymentDialog.action === "approve"
-                    ? "bg-emerald-600 hover:bg-emerald-700"
-                    : paymentDialog.action === "resubmit"
-                      ? "bg-amber-500 hover:bg-amber-600"
-                      : "bg-red-600 hover:bg-red-700"
-                }`}
+                className="rounded-lg bg-brand-black px-4 py-2 text-xs font-medium text-white transition hover:bg-stone-800"
               >
-                {paymentDialog.action === "approve"
-                  ? "Approve Payment"
-                  : paymentDialog.action === "resubmit"
-                    ? "Request Resubmit"
-                    : "Reject Payment"}
+                Confirm
               </button>
             </div>
           </form>

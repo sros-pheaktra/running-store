@@ -1,13 +1,15 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useMatch, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Boxes,
+  ContactRound,
   Images,
   LayoutDashboard,
   Lock,
   LogOut,
   Mail,
   Package,
+  Settings,
   ShieldCheck,
   ShoppingBag,
   UserRound,
@@ -17,15 +19,26 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { normalizeRole, type AppRole } from '../lib/roles';
 import { getUserDisplayName } from '../lib/identity';
-import { AdminSection } from './admin/types';
+import { AdminOrder, AdminSection } from './admin/types';
+import { adminFetch } from './admin/adminApi';
+import { useAdminRealtime } from './admin/useAdminRealtime';
 import { OverviewSection } from './admin/OverviewSection';
 import { StockSection } from './admin/StockSection';
 import { CatalogSection } from './admin/CatalogSection';
 import { OrdersSection } from './admin/OrdersSection';
 import { OrderDetailSection } from './admin/OrderDetailSection';
+import { CustomersSection } from './admin/CustomersSection';
 import { StaffSection } from './admin/StaffSection';
 import { HomeContentSection } from './admin/HomeContentSection';
+import { SettingsSection } from './admin/SettingsSection';
 import { ToastProvider } from './admin/Toast';
+
+const AWAITING_PROOF_STATUSES = new Set([
+  'PENDING',
+  'PENDING_VERIFICATION',
+  'SUBMITTED_FOR_REVIEW',
+  'NEEDS_PROOF',
+]);
 
 const NAV_ITEMS: Array<{
   id: AdminSection;
@@ -36,8 +49,10 @@ const NAV_ITEMS: Array<{
   { id: 'stock', label: 'Stock', icon: Boxes },
   { id: 'catalog', label: 'Product', icon: Package },
   { id: 'orders', label: 'Order', icon: ShoppingBag },
+  { id: 'customers', label: 'Customers', icon: ContactRound },
   { id: 'content', label: 'Home Content', icon: Images },
   { id: 'staff', label: 'Staff Control', icon: Users },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
 export const Admin: React.FC = () => {
@@ -58,6 +73,33 @@ export const Admin: React.FC = () => {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pendingProofCount, setPendingProofCount] = useState(0);
+
+  const loadPendingProofCount = useCallback(async () => {
+    if (!canAccessAdmin) return;
+    try {
+      const orders = await adminFetch<AdminOrder[]>('/admin/orders');
+      const count = (orders || []).filter(
+        (order) =>
+          order.order_status !== 'CANCELLED' &&
+          AWAITING_PROOF_STATUSES.has(String(order.payment_status || ''))
+      ).length;
+      setPendingProofCount(count);
+    } catch {
+      // Non-blocking badge update
+    }
+  }, [canAccessAdmin]);
+
+  useEffect(() => {
+    void loadPendingProofCount();
+  }, [loadPendingProofCount]);
+
+  useAdminRealtime({
+    channel: 'admin-order-badge',
+    tables: ['orders'],
+    onUpdate: loadPendingProofCount,
+    enabled: Boolean(user && canAccessAdmin),
+  });
 
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -213,7 +255,7 @@ export const Admin: React.FC = () => {
   const visibleNavItems = isAdmin
     ? NAV_ITEMS
     : NAV_ITEMS.filter((item) =>
-        ['overview', 'stock', 'catalog', 'orders'].includes(item.id)
+        ['overview', 'stock', 'catalog', 'orders', 'customers'].includes(item.id)
       );
   const defaultSection: AdminSection = 'overview';
   const requested = requestedSection && visibleNavItems.some((item) => item.id === requestedSection)
@@ -265,6 +307,18 @@ export const Admin: React.FC = () => {
                     <span className="whitespace-nowrap text-xs font-extrabold">
                       {item.label}
                     </span>
+                    {item.id === 'orders' && pendingProofCount > 0 && (
+                      <span
+                        aria-label={`${pendingProofCount} orders awaiting payment proof`}
+                        className={`ml-auto inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-black leading-none ${
+                          active
+                            ? 'bg-brand-volt text-brand-black'
+                            : 'bg-brand-orange text-white'
+                        }`}
+                      >
+                        {pendingProofCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -328,8 +382,10 @@ export const Admin: React.FC = () => {
                   canCancelOrders={isAdmin}
                 />
               )}
+              {activeSection === 'customers' && <CustomersSection />}
               {activeSection === 'content' && isAdmin && <HomeContentSection />}
               {activeSection === 'staff' && isAdmin && <StaffSection />}
+              {activeSection === 'settings' && isAdmin && <SettingsSection />}
             </>
           )}
         </main>

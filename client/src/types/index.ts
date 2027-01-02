@@ -346,8 +346,14 @@ export interface AnnouncementItem {
   updated_at?: string;
 }
 
+export interface PublicStoreSettings {
+  shipping_fee: number;
+  free_shipping_threshold: number | null;
+}
+
 export interface HomeContent {
   hero_slides: HeroSlide[];
   event_slides: EventSlide[];
   announcement_items?: AnnouncementItem[];
+  store_settings?: PublicStoreSettings;
 }

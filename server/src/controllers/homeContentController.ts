@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
+import { getPublicStoreSettings } from '../services/storeSettings';
 
 function asText(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
@@ -44,7 +45,7 @@ function asOptionalSafeLink(value: unknown): string | null {
 
 export async function getHomeContent(_req: Request, res: Response) {
   try {
-    const [heroRes, eventRes, announceRes] = await Promise.all([
+    const [heroRes, eventRes, announceRes, storeSettings] = await Promise.all([
       supabaseAdmin
         .from('hero_slides')
         .select('id, desktop_image_url, mobile_image_url, primary_to, sort_order, is_active')
@@ -63,6 +64,7 @@ export async function getHomeContent(_req: Request, res: Response) {
         .eq('is_active', true)
         .order('sort_order', { ascending: true })
         .order('created_at', { ascending: true }),
+      getPublicStoreSettings(),
     ]);
 
     const announcementMissing = Boolean(
@@ -79,6 +81,7 @@ export async function getHomeContent(_req: Request, res: Response) {
         data: {
           hero_slides: [],
           event_slides: [],
+          store_settings: storeSettings,
           ...(announcementMissing ? {} : { announcement_items: announceRes.data || [] }),
         },
       });
@@ -89,6 +92,7 @@ export async function getHomeContent(_req: Request, res: Response) {
         data: {
           hero_slides: heroRes.data || [],
           event_slides: [],
+          store_settings: storeSettings,
           ...(announcementMissing ? {} : { announcement_items: announceRes.data || [] }),
         },
       });
@@ -101,6 +105,7 @@ export async function getHomeContent(_req: Request, res: Response) {
       data: {
         hero_slides: heroRes.data || [],
         event_slides: eventRes.data || [],
+        store_settings: storeSettings,
         ...(announcementMissing ? {} : { announcement_items: announceRes.data || [] }),
       },
     });

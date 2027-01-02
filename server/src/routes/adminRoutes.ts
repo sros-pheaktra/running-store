@@ -8,6 +8,8 @@ import {
   deleteProductVariant,
   getAdminOrderById,
   getAdminOverview,
+  getAdminSettings,
+  listAdminCustomers,
   listAdminOrders,
   listAdminPayments,
   listAdminProducts,
@@ -19,6 +21,7 @@ import {
   rejectAdminPayment,
   markAdminPaymentPaid,
   updateAdminProduct,
+  updateAdminSettings,
   updateAdminUserRole,
   updateAdminUserStatus,
   updateOrderFulfillmentStatus,
@@ -60,6 +63,7 @@ router.post('/upload', uploadProductImage);
 router.patch('/variants/:variantId', updateVariantStock);
 router.get('/orders', listAdminOrders);
 router.get('/orders/:id', getAdminOrderById);
+router.get('/customers', listAdminCustomers);
 router.patch('/orders/:id/status', updateOrderFulfillmentStatus);
 router.get('/payments', requireAdmin, listAdminPayments);
 router.get('/payments/quota', requireAdmin, getAdminBakongQuota);
@@ -83,7 +87,9 @@ router.post('/home/event-slides', requireAdmin, createEventSlide);
 router.patch('/home/event-slides/:id', requireAdmin, updateEventSlide);
 router.delete('/home/event-slides/:id', requireAdmin, deleteEventSlide);
 
-// ADMIN only: staff & role management
+// ADMIN only: staff & role management, store settings
+router.get('/settings', requireAdmin, getAdminSettings);
+router.patch('/settings', requireAdmin, updateAdminSettings);
 router.get('/users', requireAdmin, listAdminUsers);
 router.post('/users', requireAdmin, createAdminUser);
 router.patch('/users/:userId/role', requireAdmin, updateAdminUserRole);

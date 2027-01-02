@@ -33,6 +33,7 @@ import {
   queueAdminPaymentProofSubmittedNotification,
   queueOrderStatusNotification,
 } from '../services/telegramNotifications';
+import { calculateShippingFee, getStoreSettings } from '../services/storeSettings';
 import {
   isSyntheticTelegramEmail,
   isValidEmail,
@@ -216,8 +217,9 @@ export async function createCheckout(req: AuthenticatedRequest, res: Response) {
       });
     }
 
-    // 3. Flat shipping fee across Phnom Penh and Provinces & grand total
-    const shippingFee = bakongConfig.shippingFee;
+    // 3. Shipping fee from live admin settings (supports free-shipping threshold) & grand total
+    const storeSettings = await getStoreSettings();
+    const shippingFee = calculateShippingFee(subtotal, storeSettings);
     const totalAmount = Number((subtotal + shippingFee).toFixed(2));
     const promoCode = String(
       req.body?.promo_code ?? req.body?.promoCode ?? req.body?.promo ?? ''

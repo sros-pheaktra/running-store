@@ -142,15 +142,15 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
 
   const wrapperClass = embedded
     ? "w-full"
-    : "mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8";
+    : "mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-12";
 
   const backButton = onBack && (
     <button
       type="button"
       onClick={onBack}
-      className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-stone-600 transition hover:text-brand-black"
+      className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 transition hover:text-brand-black"
     >
-      <ArrowLeft className="h-4 w-4" />
+      <ArrowLeft className="h-3.5 w-3.5" />
       Back to orders
     </button>
   );
@@ -167,7 +167,7 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
     return (
       <div className={wrapperClass}>
         {backButton}
-        <div className="rounded-2xl border border-stone-200 bg-white px-4 py-12 text-center text-sm text-stone-500">
+        <div className="rounded-xl border border-stone-200/80 bg-white px-4 py-12 text-center text-xs text-stone-400">
           {t("order.loadError")}
         </div>
       </div>
@@ -178,8 +178,8 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
     return (
       <div className={wrapperClass}>
         {backButton}
-        <div className="mx-auto max-w-4xl px-4 py-16 text-center">
-          <p className="text-sm font-semibold text-red-600">
+        <div className="rounded-xl border border-red-200/80 bg-red-50/60 px-4 py-10 text-center">
+          <p className="text-xs font-medium text-red-700">
             {t("order.loadError")}
           </p>
           <p className="mt-1 text-xs text-stone-500">{error}</p>
@@ -192,7 +192,7 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
     return (
       <div className={wrapperClass}>
         {backButton}
-        <div className="mx-auto max-w-4xl px-4 py-16 text-center text-sm text-stone-500">
+        <div className="rounded-xl border border-stone-200/80 bg-white px-4 py-12 text-center text-xs text-stone-400">
           {t("order.checking")}
         </div>
       </div>
@@ -267,55 +267,53 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
   );
 
   const headerTone = paid
-    ? "border-emerald-100 bg-emerald-50/60"
+    ? "bg-emerald-50/50"
     : underReview
-      ? "border-sky-100 bg-sky-50/70"
+      ? "bg-sky-50/50"
       : failed || cancelled
-        ? "border-red-100 bg-red-50/60"
-        : "border-amber-100 bg-amber-50/60";
+        ? "bg-red-50/50"
+        : "bg-stone-50/70";
 
   const noticeClass =
     checkNotice?.type === "success"
-      ? "bg-emerald-100/80 text-emerald-900"
+      ? "border-emerald-200/80 bg-emerald-50/70 text-emerald-800"
       : checkNotice?.type === "warning"
-        ? "bg-amber-100/80 text-amber-900"
+        ? "border-amber-200/80 bg-amber-50/70 text-amber-800"
         : checkNotice?.type === "error"
-          ? "bg-red-100 text-red-800"
-          : "bg-stone-100 text-stone-700";
+          ? "border-red-200/80 bg-red-50/70 text-red-700"
+          : "border-stone-200/80 bg-white text-stone-600";
 
   return (
     <div className={wrapperClass}>
       {backButton}
 
-      <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm divide-y divide-stone-100">
-        {/* Header: Status + Primary Action */}
-        <div className={`p-5 ${headerTone}`}>
+      <div className="divide-y divide-stone-100 overflow-hidden rounded-xl border border-stone-200/80 bg-white">
+        {/* Header */}
+        <div className={`px-5 py-4 ${headerTone}`}>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               {paid ? (
-                <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
               ) : underReview ? (
-                <FileCheck2 className="mt-0.5 h-6 w-6 shrink-0 text-sky-600" />
+                <FileCheck2 className="mt-0.5 h-5 w-5 shrink-0 text-sky-600" />
               ) : failed || cancelled ? (
-                <XCircle className="mt-0.5 h-6 w-6 shrink-0 text-red-600" />
+                <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
               ) : (
-                <Clock className="mt-0.5 h-6 w-6 shrink-0 text-amber-500" />
+                <Clock className="mt-0.5 h-5 w-5 shrink-0 text-stone-400" />
               )}
               <div className="min-w-0">
-                <h1 className="text-lg font-black leading-tight text-brand-black">
+                <h1 className="text-base font-bold tracking-tight text-brand-black">
                   {headline}
                 </h1>
-                <p className="mt-0.5 text-xs text-stone-600 line-clamp-2">
-                  {body}
-                </p>
+                <p className="mt-0.5 text-xs text-stone-500">{body}</p>
               </div>
             </div>
 
-            {!paid && !cancelled && (
+            {canSubmitProof && (
               <button
                 type="button"
                 onClick={() => setProofOpen(true)}
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand-black px-4 py-2 text-xs font-extrabold text-brand-volt transition hover:bg-brand-slate"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-brand-black px-3.5 py-2 text-xs font-medium text-white transition hover:bg-stone-800"
               >
                 <Upload className="h-3.5 w-3.5" />
                 {proofActionLabel}
@@ -325,7 +323,7 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
 
           {checkNotice && (
             <div
-              className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${noticeClass}`}
+              className={`mt-3 rounded-lg border px-3 py-2 text-xs ${noticeClass}`}
               role="status"
             >
               {checkNotice.text}
@@ -333,90 +331,84 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
           )}
         </div>
 
-        {/* Fulfillment Timeline (Paid orders only) */}
-        {paid && (
-          <div className="p-5">
+        {/* Fulfillment Timeline */}
+        {paid && !cancelled && (
+          <div className="px-5 py-4">
             <div className="flex items-center justify-between gap-2">
-              <span
-                className={`text-xs font-black uppercase tracking-wider ${
-                  cancelled ? "text-red-700" : "text-brand-black"
-                }`}
-              >
+              <span className="text-xs font-semibold text-brand-black">
                 {t(statusCopy.titleKey)}
               </span>
-              {!cancelled && currentStepIndex >= 0 && (
-                <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-bold text-stone-700">
+              {currentStepIndex >= 0 && (
+                <span className="text-[11px] tabular-nums text-stone-400">
                   {currentStepIndex + 1}/{ORDER_TIMELINE.length}
                 </span>
               )}
             </div>
 
-            {!cancelled && (
-              <ol
-                className="mt-4 grid grid-cols-4 gap-1.5"
-                aria-label={t("order.timelineLabel")}
-              >
-                {ORDER_TIMELINE.map((status, index) => {
-                  const stepCopy = ORDER_STATUS_COPY[status];
-                  const reached = currentStepIndex >= index;
-                  const isCurrent = currentStepIndex === index;
-                  return (
-                    <li key={status} className="min-w-0">
-                      <div className="flex items-center">
-                        <span
-                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-black ${
-                            reached
-                              ? "bg-brand-black text-brand-volt"
-                              : "bg-stone-100 text-stone-400"
-                          } ${isCurrent ? "ring-4 ring-brand-volt/30" : ""}`}
-                        >
-                          {reached ? <Check className="h-3 w-3" /> : index + 1}
-                        </span>
-                        {index < ORDER_TIMELINE.length - 1 && (
-                          <span
-                            className={`ml-1 h-0.5 flex-1 rounded ${
-                              currentStepIndex > index
-                                ? "bg-brand-black"
-                                : "bg-stone-200"
-                            }`}
-                          />
-                        )}
-                      </div>
-                      <p
-                        className={`mt-1.5 truncate text-[10px] font-bold ${
-                          isCurrent
-                            ? "text-brand-orange"
-                            : reached
-                              ? "text-brand-black"
-                              : "text-stone-400"
+            <ol
+              className="mt-3.5 grid grid-cols-4 gap-1.5"
+              aria-label={t("order.timelineLabel")}
+            >
+              {ORDER_TIMELINE.map((status, index) => {
+                const stepCopy = ORDER_STATUS_COPY[status];
+                const reached = currentStepIndex >= index;
+                const isCurrent = currentStepIndex === index;
+                return (
+                  <li key={status} className="min-w-0">
+                    <div className="flex items-center">
+                      <span
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-medium ${
+                          reached
+                            ? "bg-brand-black text-white"
+                            : "border border-stone-200 bg-white text-stone-400"
                         }`}
                       >
-                        {t(stepCopy.titleKey)}
-                      </p>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
+                        {reached ? <Check className="h-3 w-3" /> : index + 1}
+                      </span>
+                      {index < ORDER_TIMELINE.length - 1 && (
+                        <span
+                          className={`ml-1 h-px flex-1 ${
+                            currentStepIndex > index
+                              ? "bg-brand-black"
+                              : "bg-stone-200"
+                          }`}
+                        />
+                      )}
+                    </div>
+                    <p
+                      className={`mt-1.5 truncate text-[10px] ${
+                        isCurrent
+                          ? "font-semibold text-brand-black"
+                          : reached
+                            ? "text-stone-600"
+                            : "text-stone-400"
+                      }`}
+                    >
+                      {t(stepCopy.titleKey)}
+                    </p>
+                  </li>
+                );
+              })}
+            </ol>
           </div>
         )}
 
         {/* Customer & Delivery */}
-        <div className="grid grid-cols-1 gap-4 p-5 text-xs sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 px-5 py-4 text-xs sm:grid-cols-2">
           <div>
-            <span className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400">
+            <span className="block text-[11px] text-stone-400">
               {t("order.customer")}
             </span>
-            <span className="mt-1 block font-bold text-stone-900">
+            <span className="mt-0.5 block font-medium text-brand-black">
               {order.customer_name}
             </span>
           </div>
 
           <div>
-            <span className="block text-[10px] font-extrabold uppercase tracking-wider text-stone-400">
+            <span className="block text-[11px] text-stone-400">
               {t("order.delivery")}
             </span>
-            <span className="mt-1 block font-semibold text-stone-800">
+            <span className="mt-0.5 block text-stone-700">
               {order.shipping_address}
             </span>
             {safeMapUrl && (
@@ -424,9 +416,9 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
                 href={safeMapUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-1 inline-flex items-center gap-1 font-bold text-[#005D7E] hover:underline"
+                className="mt-1 inline-flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-brand-black"
               >
-                <MapPin className="h-3 w-3" />
+                <MapPin className="h-3 w-3 text-stone-400" />
                 {t("order.openInGoogleMaps")}
                 <ExternalLink className="h-2.5 w-2.5" />
               </a>
@@ -434,14 +426,14 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
           </div>
         </div>
 
-        {/* Payment Proof (only when relevant) */}
+        {/* Payment Proof */}
         {(hasProofData || !paid) && (
-          <div className="p-5">
+          <div className="px-5 py-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-xs font-black uppercase tracking-wider text-stone-500">
+              <h2 className="text-xs font-semibold text-brand-black">
                 {t("order.paymentProof")}
               </h2>
-              <span className="text-xs font-black text-brand-black">
+              <span className="text-xs font-medium tabular-nums text-stone-500">
                 {formatAmount(Number(order.total_amount || 0), currency)}
               </span>
             </div>
@@ -453,60 +445,60 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
                     href={order.payment_proof_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="shrink-0 overflow-hidden rounded-xl border border-stone-200 bg-stone-50"
+                    className="shrink-0 overflow-hidden rounded-lg border border-stone-200/80 bg-stone-50"
                   >
                     <img
                       src={order.payment_proof_url}
                       alt={t("proof.screenshotPreviewAlt")}
-                      className="h-24 w-24 object-cover"
+                      className="h-20 w-20 object-cover"
                     />
                   </a>
                 )}
 
-                <dl className="grid flex-1 grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                <dl className="grid flex-1 grid-cols-1 gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
                   {order.payment_reference && (
-                    <div className="col-span-2">
-                      <dt className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                    <div className="sm:col-span-2">
+                      <dt className="text-[11px] text-stone-400">
                         {t("order.paymentReference")}
                       </dt>
-                      <dd className="break-all font-mono font-bold text-stone-800">
+                      <dd className="break-all font-mono text-stone-700">
                         {order.payment_reference}
                       </dd>
                     </div>
                   )}
                   {order.payment_payer_name && (
                     <div>
-                      <dt className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                      <dt className="text-[11px] text-stone-400">
                         {t("order.payerName")}
                       </dt>
-                      <dd className="font-semibold text-stone-700">
+                      <dd className="text-stone-700">
                         {order.payment_payer_name}
                       </dd>
                     </div>
                   )}
                   {order.payment_submitted_at && (
                     <div>
-                      <dt className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                      <dt className="text-[11px] text-stone-400">
                         {t("order.submittedAt")}
                       </dt>
-                      <dd className="font-semibold text-stone-700">
+                      <dd className="text-stone-700">
                         {new Date(order.payment_submitted_at).toLocaleString()}
                       </dd>
                     </div>
                   )}
                   {order.payment_bank_note && (
-                    <div className="col-span-2">
-                      <dt className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                    <div className="sm:col-span-2">
+                      <dt className="text-[11px] text-stone-400">
                         {t("order.bankNote")}
                       </dt>
-                      <dd className="font-semibold text-stone-700">
+                      <dd className="text-stone-700">
                         {order.payment_bank_note}
                       </dd>
                     </div>
                   )}
                   {order.payment_rejection_reason && (needsProof || failed) && (
-                    <div className="col-span-2 rounded-lg bg-amber-50 px-3 py-2 text-amber-900">
-                      <span className="font-extrabold">
+                    <div className="rounded-lg border border-amber-200/80 bg-amber-50/60 px-3 py-2 text-amber-900 sm:col-span-2">
+                      <span className="font-medium">
                         {t("order.reviewerNote")}:{" "}
                       </span>
                       {order.payment_rejection_reason}
@@ -515,7 +507,7 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
                 </dl>
               </div>
             ) : (
-              <p className="mt-1.5 text-xs text-stone-500">
+              <p className="mt-1.5 text-xs text-stone-400">
                 {t("order.noPaymentProofYet")}
               </p>
             )}
@@ -523,12 +515,12 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
         )}
 
         {/* Order Summary */}
-        <div className="p-5">
+        <div className="px-5 py-4">
           <div className="space-y-2 text-xs">
             {(order.items || []).map((item) => (
               <div key={item.id} className="flex justify-between gap-3">
-                <span className="truncate text-stone-700">
-                  <span className="font-bold text-stone-900">
+                <span className="truncate text-stone-600">
+                  <span className="font-medium tabular-nums text-brand-black">
                     {item.quantity}×
                   </span>{" "}
                   {item.product_name_snapshot}{" "}
@@ -536,16 +528,16 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
                     ({localizeVariantSnapshot(item.variant_snapshot)})
                   </span>
                 </span>
-                <span className="shrink-0 font-bold text-stone-900">
+                <span className="shrink-0 font-medium tabular-nums text-brand-black">
                   ${(Number(item.unit_price || 0) * item.quantity).toFixed(2)}
                 </span>
               </div>
             ))}
           </div>
 
-          <div className="mt-3 flex items-center justify-between border-t border-stone-100 pt-3 text-sm font-black">
+          <div className="mt-3.5 flex items-center justify-between border-t border-stone-100 pt-3 text-xs font-semibold text-brand-black">
             <span>{paid ? t("order.totalPaid") : t("order.total")}</span>
-            <span>
+            <span className="tabular-nums">
               {formatAmount(Number(order.total_amount || 0), currency)}
             </span>
           </div>
@@ -553,7 +545,7 @@ export const OrderConfirmation: React.FC<OrderConfirmationProps> = ({
           {!embedded && (
             <Link
               to="/catalog"
-              className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-brand-black px-5 py-2.5 text-xs font-bold text-brand-volt transition hover:bg-brand-slate sm:w-auto"
+              className="mt-4 inline-flex w-full items-center justify-center rounded-lg border border-stone-200 bg-white px-4 py-2 text-xs font-medium text-brand-black transition hover:border-brand-black sm:w-auto"
             >
               {t("order.continueShopping")}
             </Link>

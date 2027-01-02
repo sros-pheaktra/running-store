@@ -599,8 +599,8 @@ export const km: Record<TranslationKey, string> = {
   'home.tile.support.body':
     'ស្រោមរឹតសាច់ដុំ ទ្រនាប់ជង្គង់ និងបង់បិទសម្រាប់លំនឹង និងការស្តារកម្លាំង។',
   'home.shopNow': 'ទិញឥឡូវនេះ',
-  'home.featuredEyebrow': 'សម្ភារៈណែនាំ',
-  'home.featuredTitle': 'ទំនិញលក់ដាច់',
+  'home.featuredEyebrow': 'ទំនិញដែលលក់ដាច់ជាងគេ',
+  'home.featuredTitle': 'ទំនិញលេចធ្លោ',
   'home.featuredSubtitle':
     'ស្តុក និងតម្លៃផ្ទាល់ពី Glit — ចុចលើកាតណាមួយដើម្បីមើលព័ត៌មានលម្អិត ឬដាក់ទំហំរបស់អ្នកចូលកាបូបបានភ្លាមៗ។',
   'home.browseCatalog': 'មើលសម្ភារៈទាំងអស់',

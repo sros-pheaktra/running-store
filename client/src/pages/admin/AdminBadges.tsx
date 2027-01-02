@@ -23,15 +23,15 @@ export function formatPaymentStatus(status: string): string {
     case 'PENDING':
       return 'Pending';
     case 'PENDING_VERIFICATION':
-      return 'Pending Verification';
+      return 'Verifying';
     case 'SUBMITTED_FOR_REVIEW':
-      return 'Under Review';
+      return 'Under review';
     case 'PAID':
       return 'Paid';
     case 'FAILED':
       return 'Failed';
     case 'NEEDS_PROOF':
-      return 'Needs Proof';
+      return 'Needs proof';
     default:
       return String(status || 'Unknown').replace(/_/g, ' ');
   }
@@ -46,42 +46,42 @@ export function formatOrderStatus(status: string): string {
 export function paymentBadgeClass(status: string): string {
   switch (status) {
     case 'PAID':
-      return 'bg-emerald-100 text-emerald-800 ring-emerald-200';
+      return 'border-emerald-200/80 bg-emerald-50/70 text-emerald-800';
     case 'SUBMITTED_FOR_REVIEW':
-      return 'bg-sky-100 text-sky-800 ring-sky-200';
+      return 'border-sky-200/80 bg-sky-50/70 text-sky-800';
     case 'NEEDS_PROOF':
-      return 'bg-orange-100 text-orange-800 ring-orange-200';
+      return 'border-orange-200/80 bg-orange-50/70 text-orange-800';
     case 'FAILED':
-      return 'bg-red-100 text-red-700 ring-red-200';
+      return 'border-red-200/80 bg-red-50/70 text-red-700';
     case 'PENDING':
     case 'PENDING_VERIFICATION':
     default:
-      return 'bg-amber-100 text-amber-800 ring-amber-200';
+      return 'border-amber-200/80 bg-amber-50/70 text-amber-800';
   }
 }
 
 export function orderBadgeClass(status: string): string {
   switch (status) {
     case 'PACKED':
-      return 'bg-violet-100 text-violet-800 ring-violet-200';
+      return 'border-violet-200/80 bg-violet-50/70 text-violet-800';
     case 'SHIPPED':
-      return 'bg-indigo-100 text-indigo-800 ring-indigo-200';
+      return 'border-indigo-200/80 bg-indigo-50/70 text-indigo-800';
     case 'DELIVERED':
-      return 'bg-emerald-100 text-emerald-800 ring-emerald-200';
+      return 'border-emerald-200/80 bg-emerald-50/70 text-emerald-800';
     case 'CANCELLED':
-      return 'bg-red-100 text-red-700 ring-red-200';
+      return 'border-red-200/80 bg-red-50/70 text-red-700';
     case 'PENDING_VERIFICATION':
-      return 'bg-amber-100 text-amber-800 ring-amber-200';
+      return 'border-amber-200/80 bg-amber-50/70 text-amber-800';
     case 'PROCESSING':
     default:
-      return 'bg-sky-100 text-sky-800 ring-sky-200';
+      return 'border-stone-200 bg-stone-100/80 text-stone-700';
   }
 }
 
 export const PaymentStatusBadge: React.FC<{ status: string }> = ({ status }) => (
   <span
     title={status}
-    className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ring-1 ring-inset ${paymentBadgeClass(
+    className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-medium ${paymentBadgeClass(
       status
     )}`}
   >
@@ -92,7 +92,7 @@ export const PaymentStatusBadge: React.FC<{ status: string }> = ({ status }) => 
 export const OrderStatusBadge: React.FC<{ status: string }> = ({ status }) => (
   <span
     title={status}
-    className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ring-1 ring-inset ${orderBadgeClass(
+    className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-medium ${orderBadgeClass(
       status
     )}`}
   >
@@ -111,11 +111,11 @@ export const SectionState: React.FC<{
 }> = ({ loading, error, empty, emptyTitle, emptyBody, onRetry, children }) => {
   if (loading) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {[0, 1, 2].map((i) => (
           <div
             key={i}
-            className="h-20 animate-pulse rounded-2xl border border-stone-200 bg-white"
+            className="h-16 animate-pulse rounded-xl border border-stone-200/80 bg-white"
           />
         ))}
       </div>
@@ -124,15 +124,15 @@ export const SectionState: React.FC<{
 
   if (error) {
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-5">
-        <p className="text-sm font-bold text-red-800">{error}</p>
+      <div className="rounded-xl border border-red-200/80 bg-red-50/60 px-5 py-4">
+        <p className="text-xs font-medium text-red-800">{error}</p>
         {onRetry && (
           <button
             type="button"
             onClick={onRetry}
-            className="mt-3 rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-red-800"
+            className="mt-2.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-50"
           >
-            Try Again
+            Try again
           </button>
         )}
       </div>
@@ -141,10 +141,12 @@ export const SectionState: React.FC<{
 
   if (empty) {
     return (
-      <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center">
-        <p className="text-sm font-extrabold text-brand-black">{emptyTitle || 'Nothing here yet'}</p>
+      <div className="rounded-xl border border-dashed border-stone-200 bg-white px-6 py-10 text-center">
+        <p className="text-xs font-semibold text-brand-black">
+          {emptyTitle || 'Nothing here yet'}
+        </p>
         {emptyBody && (
-          <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-stone-500">
+          <p className="mx-auto mt-1 max-w-md text-xs text-stone-400">
             {emptyBody}
           </p>
         )}

@@ -10,6 +10,7 @@ import { LocationPicker } from "../components/LocationPicker";
 import { KhqrPaymentModal } from "../components/KhqrPaymentModal";
 import { PendingPaymentBanner } from "../components/PendingPaymentBanner";
 import { usePendingPayment } from "../hooks/usePendingPayment";
+import { useShippingSettings } from "../hooks/useShippingSettings";
 import {
   checkoutResponseToKhqrSession,
   getStoredGuestPendingTranId,
@@ -26,7 +27,6 @@ import {
   normalizeRealEmail,
 } from "../lib/identity";
 
-const FLAT_SHIPPING_FEE = 2.0;
 const KHQR_TTL_MS = 15 * 60 * 1000; // fallback if the server omits expiresAt
 
 function generateIdempotencyKey(): string {
@@ -105,7 +105,7 @@ export const Checkout: React.FC = () => {
   }, [cartFingerprint]);
 
   const subtotal = getSubtotal();
-  const shippingFee = FLAT_SHIPPING_FEE;
+  const { shippingFee } = useShippingSettings(subtotal);
   const total = subtotal + shippingFee;
 
   // Logged-in customers track orders inside their profile; guests keep the

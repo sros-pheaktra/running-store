@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
-  BarChart3,
   Boxes,
   CalendarDays,
   CheckCircle2,
@@ -57,10 +56,6 @@ function getOrderTelegramDisplay(order: AdminOrder): string | null {
 type PeriodKey = 'today' | '7d' | '30d' | 'all';
 type StockFilter = 'all' | 'low' | 'out';
 
-/**
- * Keeps the dashboard safe if the API response is missing newer fields
- * (for example when a local client is pointed at an older deployed API).
- */
 function normalizeOverview(raw: Partial<OverviewData>): OverviewData {
   const totalOrders = Number(raw.total_orders || 0);
   const paidOrders = Number(raw.paid_orders || 0);
@@ -138,7 +133,7 @@ const PERIOD_OPTIONS: Array<{ value: PeriodKey; label: string }> = [
   { value: 'today', label: 'Today' },
   { value: '7d', label: '7D' },
   { value: '30d', label: '30D' },
-  { value: 'all', label: 'All Time' },
+  { value: 'all', label: 'All' },
 ];
 
 function aggregateMonthly(
@@ -172,21 +167,12 @@ function nextFulfillmentStep(
 ): { status: string; label: string; shortLabel: string } | null {
   switch (status) {
     case 'PENDING_VERIFICATION':
-      return {
-        status: 'PROCESSING',
-        label: 'Start Processing',
-        shortLabel: 'Process',
-      };
+      return { status: 'PROCESSING', label: 'Start Processing', shortLabel: 'Process' };
     case 'PROCESSING':
-      return { status: 'SHIPPED', label: 'Mark Shipped', shortLabel: 'Ship' };
     case 'PACKED':
       return { status: 'SHIPPED', label: 'Mark Shipped', shortLabel: 'Ship' };
     case 'SHIPPED':
-      return {
-        status: 'DELIVERED',
-        label: 'Mark Delivered',
-        shortLabel: 'Deliver',
-      };
+      return { status: 'DELIVERED', label: 'Mark Delivered', shortLabel: 'Deliver' };
     default:
       return null;
   }
@@ -213,34 +199,24 @@ function formatDayLabel(dateKey: string): string {
 
 function healthTone(status: string): {
   dot: string;
-  badge: string;
+  text: string;
   label: string;
 } {
   if (status === 'operational') {
-    return {
-      dot: 'bg-emerald-500',
-      badge: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-      label: 'Operational',
-    };
+    return { dot: 'bg-emerald-500', text: 'text-emerald-700', label: 'Healthy' };
   }
   if (status === 'disabled' || status === 'not_configured') {
     return {
       dot: 'bg-stone-400',
-      badge: 'bg-stone-100 text-stone-600 ring-stone-200',
-      label: status === 'disabled' ? 'Disabled' : 'Not configured',
+      text: 'text-stone-500',
+      label: status === 'disabled' ? 'Disabled' : 'Unset',
     };
   }
-  return {
-    dot: 'bg-red-500',
-    badge: 'bg-red-50 text-red-700 ring-red-200',
-    label: 'Degraded',
-  };
+  return { dot: 'bg-red-500', text: 'text-red-700', label: 'Degraded' };
 }
 
-function HealthPill({ health }: { health: OverviewData['system_health'] }) {
+function HealthIndicator({ health }: { health: OverviewData['system_health'] }) {
   const tone = healthTone(health.overall);
-  const label =
-    health.overall === 'operational' ? 'Systems healthy' : 'System degraded';
   const title = [
     `API (${health.api.host}): ${health.api.status}`,
     `Payments: ${health.payment.status}`,
@@ -249,10 +225,10 @@ function HealthPill({ health }: { health: OverviewData['system_health'] }) {
   return (
     <span
       title={title}
-      className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-extrabold ring-1 ring-inset ${tone.badge}`}
+      className="inline-flex items-center gap-1.5 rounded-full border border-stone-200/80 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-600"
     >
-      <span className={`h-2 w-2 rounded-full ${tone.dot}`} />
-      {label}
+      <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
+      {health.overall === 'operational' ? 'Systems healthy' : 'Degraded'}
     </span>
   );
 }
@@ -325,10 +301,10 @@ export const OverviewSection: React.FC<{
     period === 'today'
       ? 'Today'
       : period === '30d'
-        ? 'Last 30 days'
+        ? '30d'
         : period === 'all'
           ? 'All time'
-          : 'Last 7 days';
+          : '7d';
 
   const chartWindow = useMemo(() => {
     if (!data) return [];
@@ -403,7 +379,7 @@ export const OverviewSection: React.FC<{
         body: JSON.stringify({}),
       });
       showToast(
-        `Reconciliation checked ${summary.checked} order(s): ${summary.paid} paid, ${summary.failed} failed, ${summary.stillPending} pending.`
+        `Checked ${summary.checked}: ${summary.paid} paid, ${summary.failed} failed, ${summary.stillPending} pending.`
       );
       await load(false);
     } catch (err: any) {
@@ -415,21 +391,23 @@ export const OverviewSection: React.FC<{
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-brand-black sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight text-brand-black">
             Overview
           </h1>
-          <p className="mt-0.5 text-xs font-semibold text-stone-500">
-            Store performance, orders needing attention, and system status.
+          <p className="mt-1 text-xs text-stone-500">
+            Revenue, fulfillment queue, and service health.
           </p>
         </div>
+
         <div className="flex flex-wrap items-center gap-2">
-          {data && <HealthPill health={data.system_health} />}
+          {data && <HealthIndicator health={data.system_health} />}
           <div
             role="group"
             aria-label="Revenue period"
-            className="inline-flex rounded-xl border border-stone-200 bg-white p-1 shadow-sm"
+            className="inline-flex rounded-lg border border-stone-200/80 bg-white p-0.5"
           >
             {PERIOD_OPTIONS.map((option) => (
               <button
@@ -437,9 +415,9 @@ export const OverviewSection: React.FC<{
                 type="button"
                 onClick={() => setPeriod(option.value)}
                 aria-pressed={period === option.value}
-                className={`rounded-lg px-3 py-1.5 text-[11px] font-extrabold transition ${
+                className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
                   period === option.value
-                    ? 'bg-brand-black text-brand-volt'
+                    ? 'bg-brand-black text-white'
                     : 'text-stone-500 hover:text-brand-black'
                 }`}
               >
@@ -453,437 +431,324 @@ export const OverviewSection: React.FC<{
       <SectionState loading={loading && !data} error={error} onRetry={load}>
         {data && periodStats && (
           <>
-            {/* 1. KPI Summary Cards */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-              <div className="rounded-2xl border border-stone-200 bg-white p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                    Paid Revenue
-                  </span>
-                  <span className="rounded-lg bg-emerald-100 p-2 text-emerald-700">
-                    <DollarSign className="h-4 w-4" />
-                  </span>
-                </div>
-                <div className="mt-3 text-3xl font-black text-brand-black">
-                  {formatUsd(periodStats.revenue)}
-                </div>
-                <div className="mt-1 text-[11px] font-semibold text-stone-500">
-                  {periodLabel} · {periodStats.paid_orders} paid{' '}
-                  {periodStats.paid_orders === 1 ? 'order' : 'orders'}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-stone-200 bg-white p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                    Total Orders
-                  </span>
-                  <span className="rounded-lg bg-sky-100 p-2 text-sky-700">
-                    <ShoppingBag className="h-4 w-4" />
-                  </span>
-                </div>
-                <div className="mt-3 text-3xl font-black text-brand-black">
-                  {periodStats.orders}
-                </div>
-                <div className="mt-1 text-[11px] font-semibold text-stone-500">
-                  {periodLabel} ·{' '}
-                  {Math.max(periodStats.orders - periodStats.paid_orders, 0)} not
-                  paid
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-stone-200 bg-white p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                    Pending Verification
-                  </span>
-                  <span className="rounded-lg bg-amber-100 p-2 text-amber-700">
-                    <Clock className="h-4 w-4" />
-                  </span>
-                </div>
-                <div className="mt-3 text-3xl font-black text-brand-black">
-                  {data.pending_verification_count}
-                </div>
-                <div className="mt-1 text-[11px] font-semibold text-stone-500">
-                  Awaiting payment confirmation / KHQR
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-stone-200 bg-white p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                    Average Order Value
-                  </span>
-                  <span className="rounded-lg bg-violet-100 p-2 text-violet-700">
-                    <TrendingUp className="h-4 w-4" />
-                  </span>
-                </div>
-                <div className="mt-3 text-3xl font-black text-brand-black">
-                  {formatUsd(periodStats.aov)}
-                </div>
-                <div className="mt-1 text-[11px] font-semibold text-stone-500">
-                  Per paid order · {periodLabel}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-stone-200 bg-white p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
-                    Active Customers
-                  </span>
-                  <span className="rounded-lg bg-stone-100 p-2 text-stone-700">
-                    <Users className="h-4 w-4" />
-                  </span>
-                </div>
-                <div className="mt-3 text-3xl font-black text-brand-black">
-                  {data.customers.active_customers}
-                </div>
-                <div className="mt-1 text-[11px] font-semibold text-stone-500">
-                  +{data.customers.new_customers_30d} new (30d) ·{' '}
-                  {data.customers.returning_buyers} returning
-                </div>
-                <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-extrabold text-sky-700 ring-1 ring-sky-200">
-                  <Send className="h-3 w-3" />
-                  {data.customers.telegram_users} Telegram users
-                </div>
-              </div>
+            {/* 1. KPI Row */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+              {[
+                {
+                  label: 'Revenue',
+                  value: formatUsd(periodStats.revenue),
+                  sub: `${periodLabel} · ${periodStats.paid_orders} paid`,
+                  icon: DollarSign,
+                },
+                {
+                  label: 'Orders',
+                  value: String(periodStats.orders),
+                  sub: `${Math.max(periodStats.orders - periodStats.paid_orders, 0)} unpaid`,
+                  icon: ShoppingBag,
+                },
+                {
+                  label: 'Pending verify',
+                  value: String(data.pending_verification_count),
+                  sub: 'Awaiting KHQR check',
+                  icon: Clock,
+                },
+                {
+                  label: 'Avg order',
+                  value: formatUsd(periodStats.aov),
+                  sub: `Paid · ${periodLabel}`,
+                  icon: TrendingUp,
+                },
+                {
+                  label: 'Customers',
+                  value: String(data.customers.active_customers),
+                  sub: `+${data.customers.new_customers_30d} (30d) · ${data.customers.telegram_users} TG`,
+                  icon: Users,
+                },
+              ].map((kpi) => {
+                const Icon = kpi.icon;
+                return (
+                  <div
+                    key={kpi.label}
+                    className="rounded-xl border border-stone-200/80 bg-white px-4 py-3.5"
+                  >
+                    <div className="flex items-center justify-between text-[11px] text-stone-400">
+                      <span>{kpi.label}</span>
+                      <Icon className="h-3.5 w-3.5" />
+                    </div>
+                    <div className="mt-2 text-2xl font-bold tabular-nums text-brand-black">
+                      {kpi.value}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-stone-400">{kpi.sub}</div>
+                  </div>
+                );
+              })}
             </div>
 
             {/* 2. Action Queue */}
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-base font-black text-brand-black">
-                    Needs Attention
-                  </h2>
-                  <p className="text-[11px] font-semibold text-stone-500">
-                    Action queue for fulfillment, payments, and inventory.
-                  </p>
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+              {/* Orders to Fulfill */}
+              <div className="rounded-xl border border-stone-200/80 bg-white">
+                <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <Package className="h-3.5 w-3.5 text-stone-400" />
+                    <h2 className="text-xs font-semibold text-brand-black">
+                      To fulfill
+                    </h2>
+                  </div>
+                  <span className="text-xs tabular-nums text-stone-400">
+                    {data.action_queue.paid_unfulfilled_count}
+                  </span>
+                </div>
+                <div className="space-y-2 p-3.5">
+                  {data.action_queue.paid_unfulfilled.length === 0 ? (
+                    <div className="flex items-center gap-2 rounded-lg bg-stone-50 px-3 py-2.5 text-xs text-stone-500">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      All paid orders fulfilled.
+                    </div>
+                  ) : (
+                    data.action_queue.paid_unfulfilled.map((order) => {
+                      const step = nextFulfillmentStep(order.order_status);
+                      const busy = busyOrderId === order.id;
+                      return (
+                        <div
+                          key={order.id}
+                          className="rounded-lg border border-stone-100 bg-stone-50/50 p-2.5"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <Link
+                                to={`/admin/orders/${order.id}`}
+                                className="block truncate font-mono text-xs font-semibold text-brand-black hover:underline"
+                              >
+                                {order.tran_id}
+                              </Link>
+                              <div className="truncate text-[11px] text-stone-500">
+                                {order.customer_name}
+                                {getOrderTelegramDisplay(order)
+                                  ? ` · ${getOrderTelegramDisplay(order)}`
+                                  : ''}
+                              </div>
+                            </div>
+                            <span className="shrink-0 text-xs font-semibold tabular-nums text-brand-black">
+                              {formatUsd(order.total_amount)}
+                            </span>
+                          </div>
+                          <div className="mt-2 flex items-center justify-between gap-2">
+                            <OrderStatusBadge status={order.order_status} />
+                            {step && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleUpdateOrder(order)}
+                                className="inline-flex items-center gap-1 rounded-md bg-brand-black px-2 py-1 text-[11px] font-medium text-white transition hover:bg-stone-800 disabled:opacity-50"
+                              >
+                                {busy ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <ArrowRight className="h-3 w-3" />
+                                )}
+                                {step.shortLabel}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                  {data.action_queue.paid_unfulfilled_count >
+                    data.action_queue.paid_unfulfilled.length && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateSection?.('orders')}
+                      className="w-full rounded-lg py-1.5 text-[11px] text-stone-500 transition hover:bg-stone-50 hover:text-brand-black"
+                    >
+                      View all in orders
+                    </button>
+                  )}
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-                {/* Orders to Fulfill */}
-                <div className="rounded-2xl border border-stone-200 bg-white">
-                  <div className="flex items-start justify-between gap-3 border-b border-stone-100 p-4">
-                    <div className="flex items-start gap-2.5">
-                      <span className="rounded-lg bg-sky-100 p-2 text-sky-700">
-                        <Package className="h-4 w-4" />
-                      </span>
-                      <div>
-                        <h3 className="text-sm font-black text-brand-black">
-                          Orders to Fulfill
-                        </h3>
-                        <p className="text-[11px] font-semibold text-stone-500">
-                          Paid orders not yet delivered
-                        </p>
-                      </div>
-                    </div>
-                    <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-extrabold text-sky-800">
-                      {data.action_queue.paid_unfulfilled_count}
-                    </span>
+              {/* Unverified Payments */}
+              <div className="rounded-xl border border-stone-200/80 bg-white">
+                <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="h-3.5 w-3.5 text-stone-400" />
+                    <h2 className="text-xs font-semibold text-brand-black">
+                      Payments to check
+                    </h2>
                   </div>
-                  <div className="space-y-2 p-4">
-                    {data.action_queue.paid_unfulfilled.length === 0 ? (
-                      <div className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-800">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        All paid orders are fulfilled.
+                  <span className="text-xs tabular-nums text-stone-400">
+                    {data.action_queue.stuck_payments_count}
+                  </span>
+                </div>
+                <div className="space-y-2 p-3.5">
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-stone-100 bg-stone-50/70 px-3 py-2">
+                    <div className="min-w-0 text-[11px]">
+                      <div className="font-medium text-stone-700">
+                        Quota {data.system_health.payment.quota_used}/
+                        {data.system_health.payment.quota_limit}
                       </div>
-                    ) : (
-                      data.action_queue.paid_unfulfilled.map((order) => {
-                        const step = nextFulfillmentStep(order.order_status);
-                        const busy = busyOrderId === order.id;
-                        return (
-                          <div
-                            key={order.id}
-                            className="rounded-xl border border-stone-200 bg-stone-50/60 p-3"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <Link
-                                  to={`/admin/orders/${order.id}`}
-                                  className="block truncate text-xs font-black text-brand-black hover:underline"
-                                >
-                                  {order.tran_id}
-                                </Link>
-                                <div className="truncate text-[11px] font-semibold text-stone-500">
-                                  {order.customer_name}
-                                  {getOrderTelegramDisplay(order)
-                                    ? ` · ${getOrderTelegramDisplay(order)}`
-                                    : ''}
-                                </div>
-                              </div>
-                              <span className="shrink-0 text-xs font-black text-brand-black">
-                                {formatUsd(order.total_amount)}
-                              </span>
-                            </div>
-                            <div className="mt-2 flex items-center justify-between gap-2">
-                              <OrderStatusBadge status={order.order_status} />
-                              {step && (
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() => void handleUpdateOrder(order)}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-brand-black px-2.5 py-1.5 text-[11px] font-extrabold text-brand-volt transition hover:bg-brand-slate disabled:opacity-50"
-                                  title={step.label}
-                                >
-                                  {busy ? (
-                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                  ) : (
-                                    <ArrowRight className="h-3 w-3" />
-                                  )}
-                                  {step.shortLabel}
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-                    {data.action_queue.paid_unfulfilled_count >
-                      data.action_queue.paid_unfulfilled.length && (
+                      {data.system_health.payment.last_run_at && (
+                        <div className="truncate text-[10px] text-stone-400">
+                          Last run {formatDateTime(data.system_health.payment.last_run_at)}
+                        </div>
+                      )}
+                    </div>
+                    {canManagePayments && (
                       <button
                         type="button"
-                        onClick={() => onNavigateSection?.('orders')}
-                        className="w-full rounded-lg px-2 py-1.5 text-[11px] font-bold text-stone-500 transition hover:bg-stone-100 hover:text-brand-black"
+                        onClick={() => void handleRunReconciliation()}
+                        disabled={reconciling}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[10px] font-medium text-stone-700 transition hover:border-brand-black disabled:opacity-50"
                       >
-                        +
-                        {data.action_queue.paid_unfulfilled_count -
-                          data.action_queue.paid_unfulfilled.length}{' '}
-                        more in Orders
+                        {reconciling ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-3 w-3" />
+                        )}
+                        Recheck all
                       </button>
                     )}
                   </div>
-                </div>
 
-                {/* Unverified / Stuck Payments */}
-                <div className="rounded-2xl border border-stone-200 bg-white">
-                  <div className="flex items-start justify-between gap-3 border-b border-stone-100 p-4">
-                    <div className="flex items-start gap-2.5">
-                      <span className="rounded-lg bg-amber-100 p-2 text-amber-700">
-                        <AlertTriangle className="h-4 w-4" />
-                      </span>
-                      <div>
-                        <h3 className="text-sm font-black text-brand-black">
-                          Unverified / Stuck Payments
-                        </h3>
-                        <p className="text-[11px] font-semibold text-stone-500">
-                          Manual check or KHQR verification needed
-                        </p>
-                      </div>
+                  {data.action_queue.stuck_payments.length === 0 ? (
+                    <div className="flex items-center gap-2 rounded-lg bg-stone-50 px-3 py-2.5 text-xs text-stone-500">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      No stuck payments.
                     </div>
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
-                      {data.action_queue.stuck_payments_count}
-                    </span>
-                  </div>
-                  <div className="space-y-2 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          className={`h-2 w-2 shrink-0 rounded-full ${
-                            healthTone(data.system_health.payment.status).dot
-                          }`}
-                        />
-                        <div className="min-w-0">
-                          <div className="truncate text-[11px] font-extrabold text-stone-800">
-                            Reconciliation:{' '}
-                            {
-                              healthTone(data.system_health.payment.status)
-                                .label
-                            }
-                          </div>
-                          <div className="text-[10px] font-semibold text-stone-500">
-                            Quota {data.system_health.payment.quota_used}/
-                            {data.system_health.payment.quota_limit} today
-                            {data.system_health.payment.last_run_at
-                              ? ` · last run ${formatDateTime(
-                                  data.system_health.payment.last_run_at
-                                )}`
-                              : ''}
-                          </div>
-                        </div>
-                      </div>
-                      {canManagePayments && (
-                        <button
-                          type="button"
-                          onClick={() => void handleRunReconciliation()}
-                          disabled={reconciling}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-[10px] font-extrabold text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
-                        >
-                          {reconciling ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                          ) : (
-                            <RefreshCw className="h-3 w-3" />
-                          )}
-                          Recheck all
-                        </button>
-                      )}
-                    </div>
-
-                    {data.action_queue.stuck_payments.length === 0 ? (
-                      <div className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-800">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        No unverified or stuck payments.
-                      </div>
-                    ) : (
-                      data.action_queue.stuck_payments.map((order) => {
-                        const busy = recheckingId === order.id;
-                        return (
-                          <div
-                            key={order.id}
-                            className="rounded-xl border border-stone-200 bg-stone-50/60 p-3"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <Link
-                                  to={`/admin/orders/${order.id}`}
-                                  className="block truncate text-xs font-black text-brand-black hover:underline"
-                                >
-                                  {order.tran_id}
-                                </Link>
-                                <div className="truncate text-[11px] font-semibold text-stone-500">
-                                  {order.customer_name} ·{' '}
-                                  {formatDateTime(order.created_at)}
-                                </div>
-                              </div>
-                              <span className="shrink-0 text-xs font-black text-brand-black">
-                                {formatUsd(order.total_amount)}
-                              </span>
-                            </div>
-                            <div className="mt-2 flex items-center justify-between gap-2">
-                              <PaymentStatusBadge
-                                status={order.payment_status}
-                              />
-                              {canManagePayments && (
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    void handleRecheckPayment(order)
-                                  }
-                                  className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-[10px] font-extrabold text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
-                                >
-                                  {busy ? (
-                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                  ) : (
-                                    <RefreshCw className="h-3 w-3" />
-                                  )}
-                                  Recheck
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
-
-                {/* Low Stock Alerts */}
-                <div className="rounded-2xl border border-stone-200 bg-white">
-                  <div className="flex items-start justify-between gap-3 border-b border-stone-100 p-4">
-                    <div className="flex items-start gap-2.5">
-                      <span className="rounded-lg bg-red-100 p-2 text-red-700">
-                        <Boxes className="h-4 w-4" />
-                      </span>
-                      <div>
-                        <h3 className="text-sm font-black text-brand-black">
-                          Low Stock Alerts
-                        </h3>
-                        <p className="text-[11px] font-semibold text-stone-500">
-                          Variants with 3 or fewer left
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                        data.low_stock_count > 0
-                          ? 'bg-red-100 text-red-700'
-                          : 'bg-emerald-100 text-emerald-800'
-                      }`}
-                    >
-                      {data.low_stock_count}
-                    </span>
-                  </div>
-                  <div className="space-y-2 p-4">
-                    {data.low_stock_variants.length === 0 ? (
-                      <div className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-800">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        Stock levels look healthy.
-                      </div>
-                    ) : (
-                      data.low_stock_variants.slice(0, 6).map((variant) => (
+                  ) : (
+                    data.action_queue.stuck_payments.map((order) => {
+                      const busy = recheckingId === order.id;
+                      return (
                         <div
-                          key={variant.id}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50/60 px-3 py-2.5 text-xs"
+                          key={order.id}
+                          className="rounded-lg border border-stone-100 bg-stone-50/50 p-2.5"
                         >
-                          <div className="min-w-0">
-                            <div className="truncate font-bold text-stone-800">
-                              {variant.product_name}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <Link
+                                to={`/admin/orders/${order.id}`}
+                                className="block truncate font-mono text-xs font-semibold text-brand-black hover:underline"
+                              >
+                                {order.tran_id}
+                              </Link>
+                              <div className="truncate text-[11px] text-stone-500">
+                                {order.customer_name} ·{' '}
+                                {formatDateTime(order.created_at)}
+                              </div>
                             </div>
-                            <div className="truncate text-[11px] text-stone-500">
-                              {variant.size} · {variant.color} · {variant.sku}
-                            </div>
+                            <span className="shrink-0 text-xs font-semibold tabular-nums text-brand-black">
+                              {formatUsd(order.total_amount)}
+                            </span>
                           </div>
-                          <span
-                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                              variant.stock_quantity === 0
-                                ? 'bg-red-100 text-red-700'
-                                : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
-                            {variant.stock_quantity} left
-                          </span>
+                          <div className="mt-2 flex items-center justify-between gap-2">
+                            <PaymentStatusBadge status={order.payment_status} />
+                            {canManagePayments && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleRecheckPayment(order)}
+                                className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[10px] font-medium text-stone-700 transition hover:border-brand-black disabled:opacity-50"
+                              >
+                                {busy ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <RefreshCw className="h-3 w-3" />
+                                )}
+                                Recheck
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      ))
-                    )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onNavigateSection?.('stock', { stockFilter: 'low' })
-                      }
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-2 text-[11px] font-extrabold text-stone-700 transition hover:border-stone-400 hover:bg-stone-50"
-                    >
-                      <Boxes className="h-3.5 w-3.5" />
-                      Restock low inventory
-                    </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* Low Stock */}
+              <div className="rounded-xl border border-stone-200/80 bg-white">
+                <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <Boxes className="h-3.5 w-3.5 text-stone-400" />
+                    <h2 className="text-xs font-semibold text-brand-black">
+                      Low stock
+                    </h2>
                   </div>
+                  <span className="text-xs tabular-nums text-stone-400">
+                    {data.low_stock_count}
+                  </span>
+                </div>
+                <div className="space-y-2 p-3.5">
+                  {data.low_stock_variants.length === 0 ? (
+                    <div className="flex items-center gap-2 rounded-lg bg-stone-50 px-3 py-2.5 text-xs text-stone-500">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      Stock levels healthy.
+                    </div>
+                  ) : (
+                    data.low_stock_variants.slice(0, 5).map((variant) => (
+                      <div
+                        key={variant.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-stone-100 bg-stone-50/50 px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate font-medium text-brand-black">
+                            {variant.product_name}
+                          </div>
+                          <div className="truncate text-[11px] text-stone-400">
+                            {variant.size} · {variant.color}
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 text-[11px] font-medium tabular-nums ${
+                            variant.stock_quantity === 0
+                              ? 'text-red-600'
+                              : 'text-amber-700'
+                          }`}
+                        >
+                          {variant.stock_quantity} left
+                        </span>
+                      </div>
+                    ))
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onNavigateSection?.('stock', { stockFilter: 'low' })
+                    }
+                    className="w-full rounded-lg border border-stone-200/80 py-1.5 text-[11px] font-medium text-stone-600 transition hover:border-brand-black hover:text-brand-black"
+                  >
+                    Manage stock
+                  </button>
                 </div>
               </div>
             </div>
 
-            {/* 3. Sales & Product Insights */}
+            {/* 3. Revenue Chart & Top Products */}
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-              {/* Revenue Trend Chart */}
-              <div className="rounded-2xl border border-stone-200 bg-white xl:col-span-2">
-                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-stone-100 p-4 sm:p-5">
+              <div className="rounded-xl border border-stone-200/80 bg-white xl:col-span-2">
+                <div className="flex items-baseline justify-between border-b border-stone-100 px-5 py-3.5">
                   <div>
-                    <h2 className="flex items-center gap-2 text-base font-black text-brand-black">
-                      <BarChart3 className="h-4 w-4 text-stone-500" />
-                      Revenue Trend
+                    <h2 className="text-xs font-semibold text-brand-black">
+                      Revenue
                     </h2>
-                    <p className="mt-0.5 text-[11px] font-semibold text-stone-500">
+                    <p className="text-[11px] text-stone-400">
                       {period === 'all'
-                        ? chartWindow.some((point) => /^\d{4}-\d{2}$/.test(point.date))
-                          ? 'Paid revenue by month across all time'
-                          : 'Paid revenue by day across all time'
-                        : `Paid revenue for the last ${
-                            period === '30d' ? '30' : '7'
-                          } days`}
+                        ? 'All-time paid revenue'
+                        : `Paid · ${periodLabel}`}
                     </p>
                   </div>
                   <div className="text-right">
-                    <div className="text-sm font-black text-brand-black">
+                    <div className="text-sm font-semibold tabular-nums text-brand-black">
                       {formatUsd(chartTotal)}
                     </div>
-                    <div className="text-[10px] font-bold text-stone-500">
-                      {chartPaidOrders} paid{' '}
-                      {chartPaidOrders === 1 ? 'order' : 'orders'}
+                    <div className="text-[10px] text-stone-400">
+                      {chartPaidOrders} paid
                     </div>
                   </div>
                 </div>
-                <div className="p-4 sm:p-5">
-                  <div className="flex h-48 items-end gap-1 sm:gap-1.5">
+                <div className="p-5">
+                  <div className="flex h-44 items-end gap-1 sm:gap-1.5">
                     {chartWindow.map((point, index) => {
                       const height =
                         chartMax > 0
@@ -899,30 +764,24 @@ export const OverviewSection: React.FC<{
                         <div
                           key={point.date}
                           className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
-                          title={`${label}: ${formatUsd(
-                            point.revenue
-                          )} · ${point.paid_orders} paid order(s) · ${
-                            point.orders
-                          } total`}
+                          title={`${label}: ${formatUsd(point.revenue)} · ${point.paid_orders} paid`}
                         >
-                          <div className="relative flex w-full flex-1 items-end justify-center">
+                          <div className="flex w-full flex-1 items-end justify-center">
                             <div
-                              className={`w-full max-w-[28px] rounded-t-md transition-all ${
+                              className={`w-full max-w-[24px] rounded-t transition-colors ${
                                 point.revenue > 0
-                                  ? 'bg-brand-black group-hover:bg-brand-orange'
-                                  : 'bg-stone-200'
+                                  ? 'bg-brand-black group-hover:bg-stone-600'
+                                  : 'bg-stone-100'
                               }`}
                               style={{
                                 height: `${
-                                  point.revenue > 0
-                                    ? Math.max(height, 4)
-                                    : 2
+                                  point.revenue > 0 ? Math.max(height, 5) : 2
                                 }%`,
                               }}
                             />
                           </div>
                           <span
-                            className={`h-3 whitespace-nowrap text-[9px] font-bold text-stone-400 ${
+                            className={`h-3 whitespace-nowrap text-[9px] text-stone-400 ${
                               showLabel ? '' : 'invisible'
                             }`}
                           >
@@ -932,36 +791,23 @@ export const OverviewSection: React.FC<{
                       );
                     })}
                   </div>
-                  <div className="mt-2 flex items-center justify-between text-[10px] font-bold text-stone-400">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-sm bg-brand-black" />
-                      Paid revenue
-                    </span>
-                    <span>
-                      Peak {chartMax > 0 ? formatUsd(chartMax) : '$0.00'}
-                    </span>
-                  </div>
                 </div>
               </div>
 
-              {/* Top-Selling Products */}
-              <div className="rounded-2xl border border-stone-200 bg-white">
-                <div className="border-b border-stone-100 p-4 sm:p-5">
-                  <h2 className="flex items-center gap-2 text-base font-black text-brand-black">
-                    <TrendingUp className="h-4 w-4 text-stone-500" />
-                    Top-Selling Products
+              <div className="rounded-xl border border-stone-200/80 bg-white">
+                <div className="border-b border-stone-100 px-5 py-3.5">
+                  <h2 className="text-xs font-semibold text-brand-black">
+                    Top products
                   </h2>
-                  <p className="mt-0.5 text-[11px] font-semibold text-stone-500">
-                    By units sold on paid orders
-                  </p>
+                  <p className="text-[11px] text-stone-400">By units on paid orders</p>
                 </div>
-                <div className="p-4 sm:p-5">
+                <div className="p-5">
                   {data.top_products.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-stone-200 p-5 text-center text-xs font-semibold text-stone-500">
-                      No paid product sales yet.
-                    </div>
+                    <p className="py-6 text-center text-xs text-stone-400">
+                      No paid sales yet.
+                    </p>
                   ) : (
-                    <div className="space-y-3.5">
+                    <div className="space-y-3">
                       {data.top_products.map((product, index) => {
                         const maxUnits = Math.max(
                           ...data.top_products.map((item) => item.units_sold),
@@ -969,30 +815,22 @@ export const OverviewSection: React.FC<{
                         );
                         const width = Math.max(
                           Math.round((product.units_sold / maxUnits) * 100),
-                          4
+                          6
                         );
                         return (
                           <div key={product.name}>
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex min-w-0 items-start gap-2">
-                                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-stone-100 text-[10px] font-black text-stone-600">
-                                  {index + 1}
+                            <div className="flex items-baseline justify-between gap-2 text-xs">
+                              <span className="truncate text-stone-700">
+                                <span className="mr-1.5 font-mono text-[10px] text-stone-400">
+                                  {index + 1}.
                                 </span>
-                                <span className="truncate text-xs font-bold text-stone-800">
-                                  {product.name}
-                                </span>
-                              </div>
-                              <div className="shrink-0 text-right">
-                                <div className="text-xs font-black text-brand-black">
-                                  {formatUsd(product.revenue)}
-                                </div>
-                                <div className="text-[10px] font-bold text-stone-500">
-                                  {product.units_sold}{' '}
-                                  {product.units_sold === 1 ? 'unit' : 'units'}
-                                </div>
-                              </div>
+                                {product.name}
+                              </span>
+                              <span className="shrink-0 tabular-nums text-[11px] text-stone-500">
+                                {product.units_sold}u · {formatUsd(product.revenue)}
+                              </span>
                             </div>
-                            <div className="mt-1.5 ml-7 h-1.5 overflow-hidden rounded-full bg-stone-100">
+                            <div className="mt-1 h-1 overflow-hidden rounded-full bg-stone-100">
                               <div
                                 className="h-full rounded-full bg-brand-black"
                                 style={{ width: `${width}%` }}
@@ -1007,57 +845,38 @@ export const OverviewSection: React.FC<{
               </div>
             </div>
 
-            {/* Recent Orders Table */}
-            <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-5 py-4">
-                <div>
-                  <h2 className="text-base font-black text-brand-black">
-                    Recent Orders
-                  </h2>
-                  <p className="text-[11px] font-semibold text-stone-500">
-                    Latest orders across the store.
-                  </p>
-                </div>
+            {/* 4. Recent Orders */}
+            <div className="overflow-hidden rounded-xl border border-stone-200/80 bg-white">
+              <div className="flex items-center justify-between border-b border-stone-100 px-5 py-3.5">
+                <h2 className="text-xs font-semibold text-brand-black">
+                  Recent orders
+                </h2>
                 <button
                   type="button"
                   onClick={() => onNavigateSection?.('orders')}
-                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-[11px] font-extrabold text-stone-700 transition hover:border-stone-400 hover:bg-stone-50"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-stone-500 transition hover:text-brand-black"
                 >
-                  View all orders
+                  All orders
                   <ArrowRight className="h-3 w-3" />
                 </button>
               </div>
 
               {data.recent_orders.length === 0 ? (
-                <div className="p-8 text-center text-sm text-stone-500">
-                  No orders have been placed yet.
+                <div className="p-8 text-center text-xs text-stone-400">
+                  No orders yet.
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-stone-200 text-left text-xs">
-                    <thead className="bg-stone-50 text-[10px] font-extrabold uppercase tracking-wider text-stone-500">
+                  <table className="min-w-full divide-y divide-stone-100 text-left text-xs">
+                    <thead className="text-[11px] font-medium text-stone-400">
                       <tr>
-                        <th scope="col" className="px-4 py-3 sm:px-5">
-                          Order ID
-                        </th>
-                        <th scope="col" className="px-4 py-3">
-                          Customer
-                        </th>
-                        <th scope="col" className="px-4 py-3">
-                          Items
-                        </th>
-                        <th scope="col" className="px-4 py-3 text-right">
-                          Total
-                        </th>
-                        <th scope="col" className="px-4 py-3">
-                          Payment
-                        </th>
-                        <th scope="col" className="px-4 py-3">
-                          Fulfillment
-                        </th>
-                        <th scope="col" className="px-4 py-3">
-                          Timestamp
-                        </th>
+                        <th className="px-5 py-2.5">Order</th>
+                        <th className="px-4 py-2.5">Customer</th>
+                        <th className="hidden px-4 py-2.5 md:table-cell">Items</th>
+                        <th className="px-4 py-2.5 text-right">Total</th>
+                        <th className="px-4 py-2.5">Payment</th>
+                        <th className="px-4 py-2.5">Status</th>
+                        <th className="hidden px-5 py-2.5 sm:table-cell">Time</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-100">
@@ -1067,58 +886,46 @@ export const OverviewSection: React.FC<{
                           <tr
                             key={order.id}
                             onClick={() => navigate(`/admin/orders/${order.id}`)}
-                            className="cursor-pointer hover:bg-stone-50/70"
+                            className="cursor-pointer transition hover:bg-stone-50/70"
                           >
-                            <td className="whitespace-nowrap px-4 py-3 align-top sm:px-5">
+                            <td className="whitespace-nowrap px-5 py-3">
                               <Link
                                 to={`/admin/orders/${order.id}`}
-                                onClick={(event) => event.stopPropagation()}
-                                className="font-black text-brand-black underline decoration-stone-300 underline-offset-2 hover:text-brand-orange hover:decoration-brand-orange"
+                                onClick={(e) => e.stopPropagation()}
+                                className="font-mono font-medium text-brand-black hover:underline"
                               >
                                 {order.tran_id}
                               </Link>
                             </td>
-                            <td className="px-4 py-3 align-top">
-                              <div className="font-bold text-stone-800">
+                            <td className="px-4 py-3">
+                              <div className="font-medium text-brand-black">
                                 {order.customer_name}
                               </div>
-                              <div className="text-[11px] text-stone-500">
-                                {getOrderTelegramDisplay(order) ||
-                                  order.customer_phone}
+                              <div className="text-[11px] text-stone-400">
+                                {getOrderTelegramDisplay(order) || order.customer_phone}
                               </div>
                             </td>
-                            <td className="max-w-[220px] px-4 py-3 align-top">
+                            <td className="hidden max-w-[200px] px-4 py-3 text-[11px] text-stone-500 md:table-cell">
                               {items.length === 0 ? (
-                                <span className="text-[11px] italic text-stone-400">
-                                  No item snapshots
-                                </span>
+                                <span className="text-stone-300">—</span>
                               ) : (
-                                <div className="space-y-0.5">
-                                  {items.map((item) => (
-                                    <div
-                                      key={item.id}
-                                      className="truncate text-[11px] font-semibold text-stone-700"
-                                      title={item.product_name_snapshot}
-                                    >
-                                      {item.quantity}×{' '}
-                                      {item.product_name_snapshot}
-                                    </div>
-                                  ))}
+                                <div className="truncate">
+                                  {items
+                                    .map((i) => `${i.quantity}× ${i.product_name_snapshot}`)
+                                    .join(', ')}
                                 </div>
                               )}
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-right align-top font-black text-brand-black">
+                            <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-brand-black">
                               {formatUsd(order.total_amount)}
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3 align-top">
-                              <PaymentStatusBadge
-                                status={order.payment_status}
-                              />
+                            <td className="whitespace-nowrap px-4 py-3">
+                              <PaymentStatusBadge status={order.payment_status} />
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3 align-top">
+                            <td className="whitespace-nowrap px-4 py-3">
                               <OrderStatusBadge status={order.order_status} />
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3 align-top text-stone-500">
+                            <td className="hidden whitespace-nowrap px-5 py-3 text-[11px] text-stone-400 sm:table-cell">
                               {formatDateTime(order.created_at)}
                             </td>
                           </tr>
@@ -1130,19 +937,14 @@ export const OverviewSection: React.FC<{
               )}
             </div>
 
-            {/* 4. Quick Management Shortcuts & System Health */}
+            {/* 5. Shortcuts & Health */}
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-              <div className="rounded-2xl border border-stone-200 bg-white xl:col-span-2">
-                <div className="border-b border-stone-100 p-4 sm:p-5">
-                  <h2 className="text-base font-black text-brand-black">
-                    Quick Management
-                  </h2>
-                  <p className="mt-0.5 text-[11px] font-semibold text-stone-500">
-                    Jump straight to common store tasks.
-                  </p>
+              <div className="rounded-xl border border-stone-200/80 bg-white p-4 xl:col-span-2">
+                <div className="mb-3 text-xs font-semibold text-brand-black">
+                  Shortcuts
                 </div>
                 <div
-                  className={`grid grid-cols-1 gap-3 p-4 sm:p-5 ${
+                  className={`grid grid-cols-1 gap-2.5 ${
                     canManageContent ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
                   }`}
                 >
@@ -1151,19 +953,17 @@ export const OverviewSection: React.FC<{
                     onClick={() =>
                       onNavigateSection?.('catalog', { createProduct: true })
                     }
-                    className="group flex items-start gap-3 rounded-xl border border-stone-200 bg-stone-50/60 p-3.5 text-left transition hover:border-brand-black hover:bg-white"
+                    className="flex items-center gap-2.5 rounded-lg border border-stone-200/80 p-3 text-left transition hover:border-brand-black"
                   >
-                    <span className="rounded-lg bg-brand-black p-2 text-brand-volt">
-                      <Plus className="h-4 w-4" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-xs font-black text-brand-black">
-                        Add Product
-                      </span>
-                      <span className="mt-0.5 block text-[11px] font-semibold leading-relaxed text-stone-500">
-                        Create a new listing with variants and photos.
-                      </span>
-                    </span>
+                    <Plus className="h-4 w-4 shrink-0 text-stone-500" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-brand-black">
+                        New product
+                      </div>
+                      <div className="truncate text-[11px] text-stone-400">
+                        Variants & photos
+                      </div>
+                    </div>
                   </button>
 
                   <button
@@ -1171,105 +971,64 @@ export const OverviewSection: React.FC<{
                     onClick={() =>
                       onNavigateSection?.('stock', { stockFilter: 'low' })
                     }
-                    className="group flex items-start gap-3 rounded-xl border border-stone-200 bg-stone-50/60 p-3.5 text-left transition hover:border-brand-black hover:bg-white"
+                    className="flex items-center gap-2.5 rounded-lg border border-stone-200/80 p-3 text-left transition hover:border-brand-black"
                   >
-                    <span className="rounded-lg bg-amber-100 p-2 text-amber-700">
-                      <Boxes className="h-4 w-4" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-xs font-black text-brand-black">
-                        Restock Inventory
-                      </span>
-                      <span className="mt-0.5 block text-[11px] font-semibold leading-relaxed text-stone-500">
-                        Update variant stock and fix low-stock alerts.
-                      </span>
-                    </span>
+                    <Boxes className="h-4 w-4 shrink-0 text-stone-500" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-brand-black">
+                        Restock
+                      </div>
+                      <div className="truncate text-[11px] text-stone-400">
+                        Low-stock items
+                      </div>
+                    </div>
                   </button>
 
                   {canManageContent && (
                     <button
                       type="button"
                       onClick={() => onNavigateSection?.('content')}
-                      className="group flex items-start gap-3 rounded-xl border border-stone-200 bg-stone-50/60 p-3.5 text-left transition hover:border-brand-black hover:bg-white"
+                      className="flex items-center gap-2.5 rounded-lg border border-stone-200/80 p-3 text-left transition hover:border-brand-black"
                     >
-                      <span className="rounded-lg bg-violet-100 p-2 text-violet-700">
-                        <Images className="h-4 w-4" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-xs font-black text-brand-black">
-                          Home Content & Promo Events
-                        </span>
-                        <span className="mt-0.5 block text-[11px] font-semibold leading-relaxed text-stone-500">
-                          Update event banner, hero slides, and announcements.
-                        </span>
-                      </span>
+                      <Images className="h-4 w-4 shrink-0 text-stone-500" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-brand-black">
+                          Home content
+                        </div>
+                        <div className="truncate text-[11px] text-stone-400">
+                          Slides & promos
+                        </div>
+                      </div>
                     </button>
                   )}
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-stone-200 bg-white">
-                <div className="flex items-center justify-between gap-2 border-b border-stone-100 p-4 sm:p-5">
-                  <div>
-                    <h2 className="text-base font-black text-brand-black">
-                      System Health
-                    </h2>
-                    <p className="mt-0.5 text-[11px] font-semibold text-stone-500">
-                      Live service indicators
-                    </p>
-                  </div>
-                  <HealthPill health={data.system_health} />
+              <div className="rounded-xl border border-stone-200/80 bg-white p-4">
+                <div className="mb-3 text-xs font-semibold text-brand-black">
+                  Services
                 </div>
-                <div className="space-y-2.5 p-4 sm:p-5">
+                <div className="divide-y divide-stone-100">
                   {(
                     [
                       {
                         key: 'api',
-                        label: `API (${data.system_health.api.host})`,
+                        label: data.system_health.api.host,
                         status: data.system_health.api.status,
-                        detail: 'Overview endpoint responding',
                         icon: CalendarDays,
                       },
                       {
                         key: 'payment',
-                        label: 'Payment webhook & reconciliation',
+                        label: 'Bakong webhook',
                         status: data.system_health.payment.status,
-                        detail:
-                          data.system_health.payment.status === 'degraded'
-                            ? data.system_health.payment.paused
-                              ? `Paused until ${
-                                  data.system_health.payment.cooldown_until
-                                    ? formatDateTime(
-                                        data.system_health.payment.cooldown_until
-                                      )
-                                    : 'reset'
-                                }`
-                              : data.system_health.payment.last_error ||
-                                'Needs attention'
-                            : data.system_health.payment.status === 'disabled'
-                              ? 'Background reconciliation disabled'
-                              : `Webhook ready · quota ${data.system_health.payment.quota_used}/${data.system_health.payment.quota_limit}`,
                         icon: RefreshCw,
                       },
                       {
                         key: 'telegram',
-                        label: 'Telegram Bot',
-                        status:
-                          data.system_health.telegram.status === 'operational'
-                            ? 'operational'
-                            : data.system_health.telegram.status,
-                        detail:
-                          data.system_health.telegram.status === 'operational'
-                            ? data.system_health.telegram.username
-                              ? `@${data.system_health.telegram.username.replace(
-                                  /^@/,
-                                  ''
-                                )} online`
-                              : 'Bot connected'
-                            : data.system_health.telegram.status ===
-                                'not_configured'
-                              ? 'TELEGRAM_BOT_TOKEN not configured'
-                              : 'Bot unreachable',
+                        label: data.system_health.telegram.username
+                          ? `@${data.system_health.telegram.username.replace(/^@/, '')}`
+                          : 'Telegram bot',
+                        status: data.system_health.telegram.status,
                         icon: Send,
                       },
                     ] as const
@@ -1279,25 +1038,14 @@ export const OverviewSection: React.FC<{
                     return (
                       <div
                         key={item.key}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50/60 px-3 py-2.5"
+                        className="flex items-center justify-between py-2 text-xs"
                       >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <Icon className="h-4 w-4 shrink-0 text-stone-400" />
-                          <div className="min-w-0">
-                            <div className="truncate text-xs font-bold text-stone-800">
-                              {item.label}
-                            </div>
-                            <div className="truncate text-[10px] font-semibold text-stone-500">
-                              {item.detail}
-                            </div>
-                          </div>
-                        </div>
-                        <span
-                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-extrabold ring-1 ring-inset ${tone.badge}`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${tone.dot}`}
-                          />
+                        <span className="flex items-center gap-2 truncate text-stone-600">
+                          <Icon className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        <span className={`inline-flex items-center gap-1.5 text-[11px] ${tone.text}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
                           {tone.label}
                         </span>
                       </div>
