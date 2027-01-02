@@ -6,6 +6,7 @@ import {
   invalidateStoreSettingsCache,
   isMissingStoreSettingsTableError,
 } from '../services/storeSettings';
+import { sendAdminTelegramTestAlert } from '../services/telegramNotifications';
 import { PaymentSyncError, syncBakongPayment } from '../services/paymentSync';
 import {
   getPaymentReconciliationStatus,
@@ -2614,6 +2615,32 @@ export async function updateAdminSettings(req: AuthenticatedRequest, res: Respon
     return res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Update admin settings error:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+export async function testAdminTelegramAlert(req: Request, res: Response) {
+  try {
+    const chatIds =
+      typeof req.body?.telegram_admin_chat_id === 'string'
+        ? req.body.telegram_admin_chat_id
+        : undefined;
+    const result = await sendAdminTelegramTestAlert(chatIds);
+    if (!result.ok) {
+      const detail = result.errors.map((e) => `${e.chatId}: ${e.error}`).join('; ');
+      return res.status(400).json({
+        success: false,
+        message: detail || 'Could not send Telegram test alert.',
+        data: result,
+      });
+    }
+    return res.json({
+      success: true,
+      data: result,
+      message: `Test alert sent to ${result.sentCount} chat(s).`,
+    });
+  } catch (err: any) {
+    console.error('Test Telegram alert error:', err);
     return res.status(500).json({ success: false, message: err.message });
   }
 }

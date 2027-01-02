@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Send } from 'lucide-react';
 import { adminFetch } from './adminApi';
 import { AdminStoreSettings } from './types';
 import { SectionState } from './AdminBadges';
@@ -9,6 +9,11 @@ export const SettingsSection: React.FC = () => {
   const { showToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [testingTelegram, setTestingTelegram] = useState(false);
+  const [telegramTestResult, setTelegramTestResult] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [shippingFee, setShippingFee] = useState('2.00');
@@ -92,6 +97,34 @@ export const SettingsSection: React.FC = () => {
       showToast(err?.message || 'Failed to save settings.', 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleTestTelegram = async () => {
+    setTestingTelegram(true);
+    setTelegramTestResult(null);
+    try {
+      const result = await adminFetch<{ sentCount: number; chatIds: string[] }>(
+        '/admin/settings/test-telegram',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            telegram_admin_chat_id: telegramAdminChatId.trim(),
+          }),
+        }
+      );
+      setTelegramTestResult({
+        type: 'success',
+        text: `Test alert sent to ${result.chatIds.join(', ')}.`,
+      });
+      showToast('Telegram test alert sent.');
+    } catch (err: any) {
+      setTelegramTestResult({
+        type: 'error',
+        text: err?.message || 'Failed to send test alert.',
+      });
+    } finally {
+      setTestingTelegram(false);
     }
   };
 
@@ -266,14 +299,44 @@ export const SettingsSection: React.FC = () => {
               >
                 Admin / ops chat IDs
               </label>
-              <input
-                id="setting-tg-chats"
-                type="text"
-                value={telegramAdminChatId}
-                onChange={(e) => setTelegramAdminChatId(e.target.value)}
-                placeholder="-1001234567890, 987654321"
-                className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-brand-black placeholder:text-stone-400 focus:border-brand-black focus:outline-none"
-              />
+              <div className="mt-1 flex flex-col gap-2 sm:flex-row">
+                <input
+                  id="setting-tg-chats"
+                  type="text"
+                  value={telegramAdminChatId}
+                  onChange={(e) => setTelegramAdminChatId(e.target.value)}
+                  placeholder="-1001234567890, 987654321"
+                  className="flex-1 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-brand-black placeholder:text-stone-400 focus:border-brand-black focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleTestTelegram()}
+                  disabled={testingTelegram}
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3.5 py-2 text-xs font-bold text-brand-black transition hover:border-brand-black hover:bg-stone-50 disabled:opacity-50"
+                >
+                  {testingTelegram ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )}
+                  {testingTelegram ? 'Sending...' : 'Send Test Alert'}
+                </button>
+              </div>
+              {telegramTestResult && (
+                <p
+                  role={telegramTestResult.type === 'error' ? 'alert' : 'status'}
+                  className={`mt-2 rounded-lg px-3 py-2 text-xs font-semibold ${
+                    telegramTestResult.type === 'success'
+                      ? 'bg-emerald-50 text-emerald-800'
+                      : 'bg-red-50 text-red-700'
+                  }`}
+                >
+                  {telegramTestResult.text}
+                </p>
+              )}
+              <p className="mt-1 text-[11px] text-stone-400">
+                Ensure your Telegram bot is added to the supergroup with permission to send messages.
+              </p>
             </div>
 
             <div className="mt-4 divide-y divide-stone-100 rounded-xl border border-stone-100">

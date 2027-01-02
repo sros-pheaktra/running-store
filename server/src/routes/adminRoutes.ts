@@ -16,6 +16,7 @@ import {
   listAdminUsers,
   recheckAdminPayment,
   recheckAllPendingPayments,
+  testAdminTelegramAlert,
   getAdminBakongQuota,
   approveAdminPayment,
   rejectAdminPayment,
@@ -90,6 +91,7 @@ router.delete('/home/event-slides/:id', requireAdmin, deleteEventSlide);
 // ADMIN only: staff & role management, store settings
 router.get('/settings', requireAdmin, getAdminSettings);
 router.patch('/settings', requireAdmin, updateAdminSettings);
+router.post('/settings/test-telegram', requireAdmin, testAdminTelegramAlert);
 router.get('/users', requireAdmin, listAdminUsers);
 router.post('/users', requireAdmin, createAdminUser);
 router.patch('/users/:userId/role', requireAdmin, updateAdminUserRole);

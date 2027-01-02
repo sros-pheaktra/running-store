@@ -35,6 +35,26 @@ function escapeHtml(value: unknown): string {
     .replace(/>/g, '&gt;');
 }
 
+function isPublicTelegramButtonUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host === '[::1]' ||
+      host.endsWith('.local')
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function getClientOrigin(): string {
   const configured = (process.env.CLIENT_URL || 'https://glit.store')
     .split(',')
@@ -336,7 +356,10 @@ export async function notifyOrderStatus(input: {
       replyMarkup.inline_keyboard = [[{ text: '💳 Pay & Upload Proof', url: pendingUrl }]];
     }
 
-    const result = await sendTelegramMessage(telegramId, text, replyMarkup);
+    const buttonUrl = replyMarkup.inline_keyboard?.[0]?.[0]?.url || '';
+    const safeReplyMarkup = isPublicTelegramButtonUrl(buttonUrl) ? replyMarkup : undefined;
+
+    const result = await sendTelegramMessage(telegramId, text, safeReplyMarkup);
 
     if (!result.ok) {
       console.warn(
@@ -495,19 +518,34 @@ export async function notifyAdminPaymentProofSubmitted(input: {
     }
 
     const caption = lines.join('\n');
-    const replyMarkup: TelegramInlineKeyboardMarkup = {
-      inline_keyboard: [[{ text: '🔍 Review in Admin', url: adminOrdersUrl }]],
-    };
+    const replyMarkup: TelegramInlineKeyboardMarkup | undefined = isPublicTelegramButtonUrl(
+      adminOrdersUrl
+    )
+      ? {
+          inline_keyboard: [[{ text: '🔍 Review in Admin', url: adminOrdersUrl }]],
+        }
+      : undefined;
 
     let sentCount = 0;
     for (const chatId of chatIds) {
-      let res = proofUrl
+      let res: { ok: boolean; error?: string } = proofUrl
         ? await sendTelegramPhoto(chatId, proofUrl, caption, replyMarkup)
         : { ok: false };
       if (!res.ok) {
+        if (proofUrl && res.error) {
+          console.warn(
+            `[telegram] sendPhoto failed for chat ${chatId} (${res.error}), falling back to text`
+          );
+        }
         res = await sendTelegramMessage(chatId, caption, replyMarkup);
       }
-      if (res.ok) sentCount += 1;
+      if (res.ok) {
+        sentCount += 1;
+      } else {
+        console.warn(
+          `[telegram] Admin proof alert failed for chat ${chatId}: ${res.error || 'Unknown error'}`
+        );
+      }
     }
 
     return { ok: sentCount > 0, sentCount };
@@ -515,6 +553,53 @@ export async function notifyAdminPaymentProofSubmitted(input: {
     console.warn('Admin proof notification error:', err?.message || err);
     return { ok: false, sentCount: 0 };
   }
+}
+
+export async function sendAdminTelegramTestAlert(overrideChatIds?: string): Promise<{
+  ok: boolean;
+  sentCount: number;
+  chatIds: string[];
+  errors: Array<{ chatId: string; error: string }>;
+}> {
+  const overrideList = String(overrideChatIds || '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => /^-?\d+$/.test(id));
+  const chatIds =
+    overrideList.length > 0 ? Array.from(new Set(overrideList)) : await resolveAdminChatIds();
+
+  if (chatIds.length === 0) {
+    return {
+      ok: false,
+      sentCount: 0,
+      chatIds: [],
+      errors: [
+        {
+          chatId: 'none',
+          error: 'No valid Telegram chat ID configured (e.g. -1005672441565).',
+        },
+      ],
+    };
+  }
+
+  const text = [
+    '✅ <b>Glit Admin Alert Test</b>',
+    '',
+    'Your Telegram supergroup / admin chat is connected and ready to receive payment proof alerts.',
+  ].join('\n');
+
+  let sentCount = 0;
+  const errors: Array<{ chatId: string; error: string }> = [];
+  for (const chatId of chatIds) {
+    const res = await sendTelegramMessage(chatId, text);
+    if (res.ok) {
+      sentCount += 1;
+    } else {
+      errors.push({ chatId, error: res.error || 'Failed to send test message' });
+    }
+  }
+
+  return { ok: sentCount > 0, sentCount, chatIds, errors };
 }
 
 export function queueAdminPaymentProofSubmittedNotification(
